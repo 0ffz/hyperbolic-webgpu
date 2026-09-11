@@ -3,45 +3,7 @@ import Cube.cubeUVOffset
 import Cube.cubeVertexArray
 import Cube.cubeVertexCount
 import Cube.cubeVertexSize
-import io.ygdrasil.webgpu.AutoClosableContext
-import io.ygdrasil.webgpu.BindGroupDescriptor
-import io.ygdrasil.webgpu.BindGroupEntry
-import io.ygdrasil.webgpu.BufferBinding
-import io.ygdrasil.webgpu.BufferDescriptor
-import io.ygdrasil.webgpu.Color
-import io.ygdrasil.webgpu.ColorTargetState
-import io.ygdrasil.webgpu.DepthStencilState
-import io.ygdrasil.webgpu.Extent3D
-import io.ygdrasil.webgpu.FragmentState
-import io.ygdrasil.webgpu.GPUBindGroup
-import io.ygdrasil.webgpu.GPUBuffer
-import io.ygdrasil.webgpu.GPUBufferUsage
-import io.ygdrasil.webgpu.GPUCompareFunction
-import io.ygdrasil.webgpu.GPUCullMode
-import io.ygdrasil.webgpu.GPUDevice
-import io.ygdrasil.webgpu.GPULoadOp
-import io.ygdrasil.webgpu.GPUPrimitiveTopology
-import io.ygdrasil.webgpu.GPURenderPipeline
-import io.ygdrasil.webgpu.GPUStoreOp
-import io.ygdrasil.webgpu.GPUTextureFormat
-import io.ygdrasil.webgpu.GPUTextureUsage
-import io.ygdrasil.webgpu.GPUVertexFormat
-import io.ygdrasil.webgpu.MultisampleState
-import io.ygdrasil.webgpu.PrimitiveState
-import io.ygdrasil.webgpu.RenderPassColorAttachment
-import io.ygdrasil.webgpu.RenderPassDepthStencilAttachment
-import io.ygdrasil.webgpu.RenderPassDescriptor
-import io.ygdrasil.webgpu.RenderPipelineDescriptor
-import io.ygdrasil.webgpu.RenderingContext
-import io.ygdrasil.webgpu.ShaderModuleDescriptor
-import io.ygdrasil.webgpu.TextureDescriptor
-import io.ygdrasil.webgpu.VertexAttribute
-import io.ygdrasil.webgpu.VertexBufferLayout
-import io.ygdrasil.webgpu.VertexState
-import io.ygdrasil.webgpu.WGPUContext
-import io.ygdrasil.webgpu.asArraybuffer
-import io.ygdrasil.webgpu.beginRenderPass
-import io.ygdrasil.webgpu.writeInto
+import io.ygdrasil.webgpu.*
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
 import kotlin.math.PI
@@ -108,6 +70,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             )
         )
     }
+
     fun initialize() = with(autoClosableContext) {
 
         // Create a vertex buffer from the cube data.
@@ -119,19 +82,20 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             )
         ).bind()
 
-        cubeVertexArray
-            .writeInto(verticesBuffer.getMappedRange())
+        cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
         verticesBuffer.unmap()
+
+        val shaderModule = device.createShaderModule(
+            ShaderModuleDescriptor(
+                code = Shader.code
+            )
+        ).bind() // bind to autoClosableContext to release it later
 
         renderPipeline = device.createRenderPipeline(
             RenderPipelineDescriptor(
                 vertex = VertexState(
-                    entryPoint = "main",
-                    module = device.createShaderModule(
-                        ShaderModuleDescriptor(
-                            code = basicVertexShader
-                        )
-                    ).bind(), // bind to autoClosableContext to release it later
+                    entryPoint = Shader.vertexEntryPoint,
+                    module = shaderModule,
                     buffers = listOf(
                         VertexBufferLayout(
                             arrayStride = cubeVertexSize,
@@ -151,12 +115,8 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                     )
                 ),
                 fragment = FragmentState(
-                    entryPoint = "main",
-                    module = device.createShaderModule(
-                        ShaderModuleDescriptor(
-                            code = vertexPositionColorShader
-                        )
-                    ).bind(), // bind to autoClosableContext to release it later
+                    entryPoint = Shader.fragmentEntryPoint,
+                    module = shaderModule,
                     targets = listOf(
                         ColorTargetState(
                             format = renderingContext.textureFormat
@@ -261,6 +221,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     }
 
     override fun close() {
+        swapchainContext.close()
         autoClosableContext.close()
     }
 }
