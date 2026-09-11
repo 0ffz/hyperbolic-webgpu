@@ -18,7 +18,6 @@ kotlin {
     }
 
     jvm {
-        // On to make "JavaExec" work, else we got SourceSet with name 'main' not found, see https://youtrack.jetbrains.com/issue/KT-42683
         compilerOptions {
             jvmTarget = JvmTarget.JVM_22
         }
@@ -92,7 +91,9 @@ tasks.register<JavaExec>("runJvm") {
             "--enable-native-access=ALL-UNNAMED"
         )
     }
-    classpath = sourceSets["main"].runtimeClasspath
+    val jvmTarget = kotlin.targets.getByName<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>("jvm")
+    val mainCompilation = jvmTarget.compilations.getByName("main")
+    classpath = files(mainCompilation.output.allOutputs, mainCompilation.runtimeDependencyFiles)
 
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(22)

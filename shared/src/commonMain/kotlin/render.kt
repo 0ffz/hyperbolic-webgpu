@@ -21,7 +21,6 @@ fun AutoClosableContext.createScene(context: WGPUContext): RotatingCubeScene {
         )
 
     return RotatingCubeScene(context).also { scene ->
-        context.bind()
         scene.bind()
         scene.initialize()
     }

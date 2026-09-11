@@ -63,7 +63,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 )
             ),
             depthStencilAttachment = RenderPassDepthStencilAttachment(
-                view = depthTexture.createView(),
+                view = depthTexture.createView().bind(),
                 depthClearValue = 1.0f,
                 depthLoadOp = GPULoadOp.Clear,
                 depthStoreOp = GPUStoreOp.Store
@@ -188,8 +188,8 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             colorAttachments = listOf(
                 (renderPassDescriptor.colorAttachments[0] as RenderPassColorAttachment).copy(
                     view = renderingContext.getCurrentTexture()
-                        .bind()
                         .createView()
+                        .bind()
                 )
             )
         )
