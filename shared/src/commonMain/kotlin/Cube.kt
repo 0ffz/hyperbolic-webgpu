@@ -9,9 +9,9 @@ object Cube {
 
     val cubeVertexArray = arrayOf(
         // float4 position, float2 uv,
-        -1.0, 1.0, sqrt(2.0),  0.0, 0.0, 1.0,
-        -100.0, -100.0,  sqrt(20_000.0), 0.0, 0.0, 0.0,
-        1.0, -1.0, sqrt(2.0), 0.0,  1.0, 0.0,
+        0.0, 1.0, sqrt(1.0 + 1),  0.0, 0.0, 1.0,
+        -100.0, -100.0,  sqrt(20_000.0 + 1), 0.0, 0.0, 0.0,
+        1.0, 0.0, sqrt(1.0 + 1), 0.0,  1.0, 0.0,
 //        0.5, 0.5, 1.0, 1.0,
     ).let { FloatArray(it.size) { index -> it[index].toFloat() } }
 
