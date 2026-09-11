@@ -85,17 +85,22 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
         verticesBuffer.unmap()
 
-        val shaderModule = device.createShaderModule(
+        val vertModule = device.createShaderModule(
             ShaderModuleDescriptor(
-                code = Shader.code
+                code = Shader.vertexCode
             )
-        ).bind() // bind to autoClosableContext to release it later
+        ).bind()
+        val fragModule = device.createShaderModule(
+            ShaderModuleDescriptor(
+                code = Shader.fragmentCode
+            )
+        ).bind()
 
         renderPipeline = device.createRenderPipeline(
             RenderPipelineDescriptor(
                 vertex = VertexState(
                     entryPoint = Shader.vertexEntryPoint,
-                    module = shaderModule,
+                    module = vertModule,
                     buffers = listOf(
                         VertexBufferLayout(
                             arrayStride = cubeVertexSize,
@@ -103,7 +108,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                                 VertexAttribute(
                                     shaderLocation = 0u,
                                     offset = cubePositionOffset,
-                                    format = GPUVertexFormat.Float32x4
+                                    format = GPUVertexFormat.Float32x3
                                 ),
                                 VertexAttribute(
                                     shaderLocation = 1u,
@@ -116,7 +121,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 ),
                 fragment = FragmentState(
                     entryPoint = Shader.fragmentEntryPoint,
-                    module = shaderModule,
+                    module = fragModule,
                     targets = listOf(
                         ColorTargetState(
                             format = renderingContext.textureFormat
@@ -124,7 +129,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                     )
                 ),
                 primitive = PrimitiveState(
-                    topology = GPUPrimitiveTopology.TriangleList,
+                    topology = GPUPrimitiveTopology.TriangleStrip,
                     cullMode = GPUCullMode.Back
                 ),
                 depthStencil = DepthStencilState(
