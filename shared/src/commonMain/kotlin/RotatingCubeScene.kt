@@ -1,6 +1,5 @@
 import Cube.cubePositionOffset
 import Cube.cubeUVOffset
-import Cube.cubeVertexArray
 import Cube.cubeVertexCount
 import Cube.cubeVertexSize
 import io.ygdrasil.webgpu.*
@@ -58,7 +57,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 RenderPassColorAttachment(
                     view = dummyTexture.createView().bind(), // Assigned later
                     loadOp = GPULoadOp.Clear,
-                    clearValue = Color(0.5, 0.5, 0.5, 1.0),
+                    clearValue = Color(0.35, 0.35, 0.35, 1.0),
                     storeOp = GPUStoreOp.Store,
                 )
             ),
@@ -76,13 +75,12 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         // Create a vertex buffer from the cube data.
         verticesBuffer = device.createBuffer(
             BufferDescriptor(
-                size = (cubeVertexArray.size * Float.SIZE_BYTES).toULong(),
+                size = TODO(),//(cubeVertexArray.size * Float.SIZE_BYTES).toULong(),
                 usage = setOf(GPUBufferUsage.Vertex),
                 mappedAtCreation = true
             )
         ).bind()
-
-        cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
+//        cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
         verticesBuffer.unmap()
 
         val vertModule = device.createShaderModule(
@@ -124,7 +122,19 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                     module = fragModule,
                     targets = listOf(
                         ColorTargetState(
-                            format = renderingContext.textureFormat
+                            format = renderingContext.textureFormat,
+                            blend = BlendState(
+                                color = BlendComponent(
+                                    GPUBlendOperation.Add,
+                                    GPUBlendFactor.SrcAlpha,
+                                    GPUBlendFactor.OneMinusSrcAlpha
+                                ),
+                                alpha = BlendComponent(
+                                    GPUBlendOperation.Add,
+                                    GPUBlendFactor.One,
+                                    GPUBlendFactor.OneMinusSrcAlpha
+                                ),
+                            ),
                         )
                     )
                 ),
@@ -139,7 +149,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 ),
                 multisample = MultisampleState(
                     count = 1u,
-                    mask = 0xFFFFFFFu
+                    mask = 0xFFFFFFFu,
                 )
             )
         ).bind()

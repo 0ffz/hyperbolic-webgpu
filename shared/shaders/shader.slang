@@ -44,12 +44,15 @@ struct VertexOutput {
 [shader("vertex")]
 VertexOutput vertexMain(VertexInput input) {
   VertexOutput output;
-  output.position = float4(input.position.toPoincareDisk(), uniforms.modelViewProjectionMatrix[0][0] * 0.0, 1.0);
+  output.position = float4(input.position.toPoincareDisk(),
+                           uniforms.modelViewProjectionMatrix[0][0] * 0.0, 1.0);
   output.fragUV = input.uv;
   output.fragPosition = input.position.toPoincareDisk();
   output.n0 = crossM(float3(0, 1, sqrt(2)), float3(1, 0, sqrt(2)));
-  output.n1 = crossM(float3(1, 0, sqrt(2)), float3(-100, -100, sqrt(20000 + 1)));
-  output.n2 = crossM(float3(-100, -100, sqrt(20000 + 1)), float3(0, 1, sqrt(2)));
+  output.n1 =
+      crossM(float3(1, 0, sqrt(2)), float3(-100, -100, sqrt(20000 + 1)));
+  output.n2 =
+      crossM(float3(-100, -100, sqrt(20000 + 1)), float3(0, 1, sqrt(2)));
   return output;
 }
 // Minkowski inner product
@@ -66,20 +69,17 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
   HyperbolicPoint p = fromPoincare(input.fragPosition);
 
   // Test the fragment against the three planes
-  float d0 = dotM(p.position, input.n0);
-  float d1 = dotM(p.position, input.n1);
-  float d2 = dotM(p.position, input.n2);
-
-  // Check if the point is on the same side of all three planes.
-  // If your vertices are strictly ordered (e.g., CCW), you can just check
-  // if (d0 < 0 || d1 < 0 || d2 < 0) discard; (depending on your winding).
-  bool inside = d0 < 0 && d1 < 0 && d2 < 0;
-      // (d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0);
-
-  if (!inside) {
+  float d0 = -dotM(p.position, input.n0);
+  float d1 = -dotM(p.position, input.n1);
+  float d2 = -dotM(p.position, input.n2);
+  float minDist = min(min(d0, d1), d2);
+  float gradient = fwidth(minDist);
+  float alpha = saturate((minDist / gradient) + 0.5);
+  // (d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0);
+  if (alpha <= 0.0) {
     discard;
   }
   // discard when outside the hyperbolic triangle;
 
-  return float4(p.position.z, 0.0, 0.0, 1.0) / 100.0;
+  return float4(input.fragUV, 0, alpha);
 }
