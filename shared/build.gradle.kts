@@ -99,21 +99,19 @@ kotlin {
     }
 
     jvm {
-        compilerOptions {
-            jvmTarget = JvmTarget.JVM_22
-        }
     }
 
-    sourceSets {
-        commonMain {
-            kotlin.srcDir(compileSlangShaders.map { layout.buildDirectory.dir("generated/source/shaders/kotlin") })
-            dependencies {
-                api(libs.wgpu4k)
-                api(libs.korge.foundation)
-                api(libs.coroutines)
-            }
-        }
-        commonTest {
+	sourceSets {
+		commonMain {
+			kotlin.srcDir(compileSlangShaders.map { layout.buildDirectory.dir("generated/source/shaders/kotlin") })
+			dependencies {
+				api(libs.wgpu4k)
+				api(libs.korge.foundation)
+				api(libs.coroutines)
+                implementation(projects.memorysegment)
+			}
+		}
+	commonTest {
             dependencies {
                 implementation(kotlin("test"))
             }
@@ -160,8 +158,6 @@ tasks.named("jsBrowserTest") {
     dependsOn(fixMochaTestHtml)
 }
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(22))
-    }
+kotlin {
+    jvmToolchain(25)
 }

@@ -1,14 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
-
 plugins {
     id(libs.plugins.kotlin.multiplatform.get().pluginId)
-}
-
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(22))
-    }
 }
 
 kotlin {
@@ -18,9 +9,6 @@ kotlin {
     }
 
     jvm {
-        compilerOptions {
-            jvmTarget = JvmTarget.JVM_22
-        }
     }
 
 //    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -96,12 +84,10 @@ tasks.register<JavaExec>("runJvm") {
     classpath = files(mainCompilation.output.allOutputs, mainCompilation.runtimeDependencyFiles)
 
     javaLauncher = javaToolchains.launcherFor {
-        languageVersion = JavaLanguageVersion.of(22)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(22))
-    }
+kotlin {
+    jvmToolchain(25)
 }

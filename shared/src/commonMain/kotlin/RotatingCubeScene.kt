@@ -1,10 +1,11 @@
 import Cube.cubePositionOffset
 import Cube.cubeUVOffset
 import Cube.cubeVertexCount
-import Cube.cubeVertexSize
 import io.ygdrasil.webgpu.*
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
+import me.dvyy.memorysegment.byteSize
+import me.dvyy.memorysegment.copyTo
 import kotlin.math.PI
 
 class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
@@ -75,12 +76,13 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         // Create a vertex buffer from the cube data.
         verticesBuffer = device.createBuffer(
             BufferDescriptor(
-                size = TODO(),//(cubeVertexArray.size * Float.SIZE_BYTES).toULong(),
+                size = Cube.vertices.segment.byteSize.toULong(),
                 usage = setOf(GPUBufferUsage.Vertex),
                 mappedAtCreation = true
             )
         ).bind()
-//        cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
+        val segment = verticesBuffer.getMappedRange().asMemorySegment()
+        Cube.vertices.segment.copyTo(segment)
         verticesBuffer.unmap()
 
         val vertModule = device.createShaderModule(
@@ -101,7 +103,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                     module = vertModule,
                     buffers = listOf(
                         VertexBufferLayout(
-                            arrayStride = cubeVertexSize,
+                            arrayStride = TriangleVertex.byteSize.toULong(),
                             attributes = listOf(
                                 VertexAttribute(
                                     shaderLocation = 0u,

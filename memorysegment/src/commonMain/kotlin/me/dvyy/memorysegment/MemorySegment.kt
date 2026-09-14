@@ -1,0 +1,36 @@
+package me.dvyy.memorysegment
+
+expect sealed interface MemorySegment
+
+expect fun MemorySegment.slice(offset: Int, newSize: Int): MemorySegment
+expect fun MemorySegment.copy(srcOffset: Long, destination: MemorySegment, dstOffset: Long, bytes: Long)
+fun MemorySegment.copyTo(destination: MemorySegment) = copy(0, destination, 0, byteSize.toLong())
+
+expect val MemorySegment.byteSize: Int
+expect fun MemorySegment.getByte(byteOffset: Int): Byte
+expect fun MemorySegment.getShort(byteOffset: Int): Short
+expect fun MemorySegment.getInt(byteOffset: Int): Int
+expect fun MemorySegment.getFloat(byteOffset: Int): Float
+expect fun MemorySegment.getDouble(byteOffset: Int): Double
+expect fun MemorySegment.setByte(byteOffset: Int, value: Byte)
+expect fun MemorySegment.setShort(byteOffset: Int, value: Short)
+expect fun MemorySegment.setInt(byteOffset: Int, value: Int)
+expect fun MemorySegment.setFloat(byteOffset: Int, value: Float)
+expect fun MemorySegment.setDouble(byteOffset: Int, value: Double)
+
+expect fun memorySegmentOf(length: Int): MemorySegment
+
+interface SegmentWrapper {
+    val segment: MemorySegment
+}
+
+class Ptr<T : SegmentWrapper>(
+    val segment: MemorySegment,
+    val itemSize: Int,
+    val wrap: (MemorySegment) -> T,
+) {
+    operator fun get(index: Int): T = wrap(segment.slice(itemSize * index, itemSize))
+    operator fun set(index: Int, value: T) {
+        value.segment.copy(0, segment, index * itemSize.toLong(), itemSize.toLong())
+    }
+}

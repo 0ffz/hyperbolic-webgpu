@@ -55,12 +55,12 @@ VertexOutput vertexMain(VertexInput input) {
   VertexOutput output;
   output.position = float4(input.position.toPoincareDisk(),
                            uniforms.modelViewProjectionMatrix[0][0] * 0.0, 1.0);
-  var planes = planesBuffer[input.planesIndex];
+  // var planes = planesBuffer[input.planesIndex];
   output.fragUV = input.uv;
   output.fragPosition = input.position.toPoincareDisk();
-  output.n0 = planes.n0;//crossM(float3(0, 1, sqrt(2)), float3(1, 0, sqrt(2)));
-  output.n1 = planes.n2;// crossM(float3(1, 0, sqrt(2)), float3(-100, -100, sqrt(20000 + 1)));
-  output.n2 = planes.n1;// crossM(float3(-100, -100, sqrt(20000 + 1)), float3(0, 1, sqrt(2)));
+  output.n0 = crossM(float3(0, 1, sqrt(2)), float3(1, 0, sqrt(2))); // planes.n0;
+  output.n1 =  crossM(float3(1, 0, sqrt(2)), float3(-100, -100, sqrt(20000 + 1))); // planes.n2;
+  output.n2 =  crossM(float3(-100, -100, sqrt(20000 + 1)), float3(0, 1, sqrt(2))); // planes.n1;
   return output;
 }
 // Minkowski inner product

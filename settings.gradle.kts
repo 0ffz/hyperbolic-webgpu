@@ -29,3 +29,4 @@ val useAndroid: String by settings
 
 include("shared")
 include("application")
+include("memorysegment")
