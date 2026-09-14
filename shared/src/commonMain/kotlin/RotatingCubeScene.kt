@@ -76,13 +76,13 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         // Create a vertex buffer from the cube data.
         verticesBuffer = device.createBuffer(
             BufferDescriptor(
-                size = Cube.vertices.segment.byteSize.toULong(),
+                size = (Cube.vertices.segment.byteSize).toULong(),
                 usage = setOf(GPUBufferUsage.Vertex),
                 mappedAtCreation = true
             )
         ).bind()
-        val segment = verticesBuffer.getMappedRange().asMemorySegment()
-        Cube.vertices.segment.copyTo(segment)
+        Cube.vertices.segment.copyTo(verticesBuffer.getMappedRange().asMemorySegment())
+//        Cube.cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
         verticesBuffer.unmap()
 
         val vertModule = device.createShaderModule(
@@ -151,7 +151,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 ),
                 multisample = MultisampleState(
                     count = 1u,
-                    mask = 0xFFFFFFFu,
+                    mask = 0xFFFFFFFu
                 )
             )
         ).bind()

@@ -17,6 +17,14 @@ object Cube {
 
     infix fun Vector3F.crossM(b: Vector3F) = Vector3F(y * b.z - z * b.y, z * b.x - x * b.z, -(x * b.y - y * b.x))
 
+    val cubeVertexArray = arrayOf(
+        // float4 position, float2 uv,
+        0.0, 1.0, sqrt(1.0 + 1),  0.0, 0.0, 1.0,
+        -100.0, -100.0,  sqrt(20_000.0 + 1), 0.0, 0.0, 0.0,
+        1.0, 0.0, sqrt(1.0 + 1), 0.0,  1.0, 0.0,
+//        0.5, 0.5, 1.0, 1.0,
+    ).let { FloatArray(it.size) { index -> it[index].toFloat() } }
+
     val vertices = Ptr(memorySegmentOf(TriangleVertex.byteSize * 3), TriangleVertex.byteSize, ::TriangleVertex).also {
         it[0] {
             position.point(0f, 1f)
@@ -27,7 +35,7 @@ object Cube {
             uv { x = 0f; y = 0f }
         }
         it[2] {
-            position.point(0f, 1f)
+            position.point(1f, 0f)
             uv { x = 1f; y = 0f }
         }
     }
