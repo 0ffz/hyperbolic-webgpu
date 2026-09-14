@@ -69,7 +69,7 @@ actual fun MemorySegment.copy(
     Uint8Array(destination.view.buffer, dstOffset.toInt(), bytes.toInt()).set(sourceSegment)
 }
 
-actual val MemorySegment.byteSize: Int get() = view.byteLength
+actual val MemorySegment.byteSize: ULong get() = view.byteLength.toULong()
 actual fun memorySegmentOf(length: Int): MemorySegment {
     return MemorySegment.View(DataView(ArrayBuffer(length)))
 }

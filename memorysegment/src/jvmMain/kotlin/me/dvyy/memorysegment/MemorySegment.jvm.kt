@@ -54,7 +54,7 @@ actual fun MemorySegment.copy(srcOffset: Long, destination: MemorySegment, dstOf
     MemorySegment.copy(this, srcOffset, destination, dstOffset, bytes)
 }
 
-actual val me.dvyy.memorysegment.MemorySegment.byteSize: Int get() = this.byteSize().toInt()
+actual val me.dvyy.memorysegment.MemorySegment.byteSize: ULong get() = this.byteSize().toULong()
 actual fun memorySegmentOf(length: Int): me.dvyy.memorysegment.MemorySegment {
     return Arena.ofAuto().allocate(length.toLong())
 }

@@ -24,6 +24,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     lateinit var projectionMatrix: Matrix4
     lateinit var renderPassDescriptor: RenderPassDescriptor
     lateinit var uniformBuffer: GPUBuffer
+    lateinit var trianglePlanesBuffer: GPUBuffer
     lateinit var uniformBindGroup: GPUBindGroup
     lateinit var verticesBuffer: GPUBuffer
 
@@ -76,13 +77,12 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         // Create a vertex buffer from the cube data.
         verticesBuffer = device.createBuffer(
             BufferDescriptor(
-                size = (Cube.vertices.segment.byteSize).toULong(),
+                size = Cube.vertices.segment.byteSize,
                 usage = setOf(GPUBufferUsage.Vertex),
                 mappedAtCreation = true
             )
         ).bind()
         Cube.vertices.segment.copyTo(verticesBuffer.getMappedRange().asMemorySegment())
-//        Cube.cubeVertexArray.writeInto(verticesBuffer.getMappedRange())
         verticesBuffer.unmap()
 
         val vertModule = device.createShaderModule(
@@ -103,8 +103,9 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                     module = vertModule,
                     buffers = listOf(
                         VertexBufferLayout(
-                            arrayStride = TriangleVertex.byteSize.toULong(),
+                            arrayStride = TriangleVertex.byteSize,
                             attributes = listOf(
+                                //TODO convert struct layout automatically
                                 VertexAttribute(
                                     shaderLocation = 0u,
                                     offset = cubePositionOffset,
@@ -114,6 +115,11 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                                     shaderLocation = 1u,
                                     offset = cubeUVOffset,
                                     format = GPUVertexFormat.Float32x2
+                                ),
+                                VertexAttribute(
+                                    shaderLocation = 2u,
+                                    offset = cubeUVOffset + 8uL,
+                                    format = GPUVertexFormat.Sint32
                                 )
                             )
                         )
@@ -164,15 +170,26 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             )
         ).bind()
 
+        trianglePlanesBuffer = device.createBuffer(
+            BufferDescriptor(
+                size = Cube.planes.segment.byteSize,
+                usage = setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst)
+            )
+        ).bind()
+        device.queue.writeBuffer(trianglePlanesBuffer, 0uL, Cube.planes.segment.asArrayBuffer())
+
+
         uniformBindGroup = device.createBindGroup(
             BindGroupDescriptor(
                 layout = renderPipeline.getBindGroupLayout(0u),
                 entries = listOf(
                     BindGroupEntry(
                         binding = 0u,
-                        resource = BufferBinding(
-                            buffer = uniformBuffer
-                        )
+                        resource = BufferBinding(buffer = uniformBuffer)
+                    ),
+                    BindGroupEntry(
+                        binding = 1u,
+                        resource = BufferBinding(buffer = trianglePlanesBuffer)
                     )
                 )
             )

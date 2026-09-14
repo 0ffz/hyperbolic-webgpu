@@ -6,7 +6,7 @@ expect fun MemorySegment.slice(offset: Int, newSize: Int): MemorySegment
 expect fun MemorySegment.copy(srcOffset: Long, destination: MemorySegment, dstOffset: Long, bytes: Long)
 fun MemorySegment.copyTo(destination: MemorySegment) = copy(0, destination, 0, byteSize.toLong())
 
-expect val MemorySegment.byteSize: Int
+expect val MemorySegment.byteSize: ULong
 expect fun MemorySegment.getByte(byteOffset: Int): Byte
 expect fun MemorySegment.getShort(byteOffset: Int): Short
 expect fun MemorySegment.getInt(byteOffset: Int): Int
