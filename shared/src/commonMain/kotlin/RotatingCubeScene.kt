@@ -4,8 +4,7 @@ import Cube.cubeVertexCount
 import io.ygdrasil.webgpu.*
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
-import me.dvyy.memorysegment.byteSize
-import me.dvyy.memorysegment.copyTo
+import korlibs.math.geom.Vector2F
 import kotlin.math.PI
 
 class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
@@ -27,6 +26,28 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     lateinit var trianglePlanesBuffer: GPUBuffer
     lateinit var uniformBindGroup: GPUBindGroup
     lateinit var verticesBuffer: GPUBuffer
+
+    //    lateinit var uiQuadVerticesBuffer: GPUBuffer
+    lateinit var uiInstancesBuffer: GPUBuffer
+
+    var pos = Vector2F()
+    var leftClickPressed = false
+    fun onCursorMove(x: Double, y: Double) {
+        if (leftClickPressed)
+            pos = Vector2F(x, y).fromPxToScreen().toHyperbolic()
+    }
+
+    fun Vector2F.toHyperbolic(): Vector2F {
+        val a = x * x + y * y
+        return Vector2F(2 * x / (1 - a), 2 * y / (1 - a))
+    }
+
+    /** Transforms a position in pixels on screen to [-1, 1]^2 */
+    fun Vector2F.fromPxToScreen(): Vector2F {
+        val width = context.surface.width
+        val height = context.surface.height
+        return Vector2F(2 * x / width.toFloat() - 1, 1 - 2 * y / height.toFloat())
+    }
 
     // Create dummy texture, as we manipulate immutable data and we need to assign a texture early
     val dummyTexture by lazy {
@@ -73,28 +94,13 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     }
 
     fun initialize() = with(autoClosableContext) {
-
         // Create a vertex buffer from the cube data.
-        verticesBuffer = device.createBuffer(
-            BufferDescriptor(
-                size = Cube.vertices.segment.byteSize,
-                usage = setOf(GPUBufferUsage.Vertex),
-                mappedAtCreation = true
-            )
-        ).bind()
-        Cube.vertices.segment.copyTo(verticesBuffer.getMappedRange().asMemorySegment())
-        verticesBuffer.unmap()
+        verticesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Vertex, GPUBufferUsage.CopyDst), Cube.vertices).bind()
+        uiInstancesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.quadData).bind()
+        trianglePlanesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.planes).bind()
 
-        val vertModule = device.createShaderModule(
-            ShaderModuleDescriptor(
-                code = Shader.vertexCode
-            )
-        ).bind()
-        val fragModule = device.createShaderModule(
-            ShaderModuleDescriptor(
-                code = Shader.fragmentCode
-            )
-        ).bind()
+        val vertModule = device.createShaderModule(ShaderModuleDescriptor(code = Shader.vertexCode)).bind()
+        val fragModule = device.createShaderModule(ShaderModuleDescriptor(code = Shader.fragmentCode)).bind()
 
         renderPipeline = device.createRenderPipeline(
             RenderPipelineDescriptor(
@@ -148,7 +154,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 ),
                 primitive = PrimitiveState(
                     topology = GPUPrimitiveTopology.TriangleStrip,
-                    cullMode = GPUCullMode.Back
+                    cullMode = GPUCullMode.None
                 ),
                 depthStencil = DepthStencilState(
                     depthWriteEnabled = true,
@@ -170,28 +176,10 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             )
         ).bind()
 
-        trianglePlanesBuffer = device.createBuffer(
-            BufferDescriptor(
-                size = Cube.planes.segment.byteSize,
-                usage = setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst)
-            )
-        ).bind()
-        device.queue.writeBuffer(trianglePlanesBuffer, 0uL, Cube.planes.segment.asArrayBuffer())
-
-
         uniformBindGroup = device.createBindGroup(
             BindGroupDescriptor(
                 layout = renderPipeline.getBindGroupLayout(0u),
-                entries = listOf(
-                    BindGroupEntry(
-                        binding = 0u,
-                        resource = BufferBinding(buffer = uniformBuffer)
-                    ),
-                    BindGroupEntry(
-                        binding = 1u,
-                        resource = BufferBinding(buffer = trianglePlanesBuffer)
-                    )
-                )
+                entries = binds(uniformBuffer, trianglePlanesBuffer)
             )
         ).bind()
 
@@ -205,12 +193,13 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             projectionMatrix
         )
 
+        Cube.updateVertices(pos.x, pos.y)
+        Cube.recomputePlanes()
+        device.queue.writeBuffer(verticesBuffer, 0u, Cube.vertices.segment.asArrayBuffer())
+        device.queue.writeBuffer(trianglePlanesBuffer, 0u, Cube.planes.segment.asArrayBuffer())
+
         transformationMatrix.asArraybuffer {
-            device.queue.writeBuffer(
-                uniformBuffer,
-                0u,
-                it
-            )
+            device.queue.writeBuffer(uniformBuffer, 0u, it)
         }
 
         renderPassDescriptor = renderPassDescriptor.copy(
@@ -223,22 +212,17 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
             )
         )
 
-        val encoder = device.createCommandEncoder()
-            .bind()
 
-        encoder.beginRenderPass(renderPassDescriptor) {
-            setPipeline(renderPipeline)
-            setBindGroup(0u, uniformBindGroup)
-            setVertexBuffer(0u, verticesBuffer)
-            draw(cubeVertexCount)
-            end()
+        val commandBuffer = device.encodeCommand {
+            beginRenderPass(renderPassDescriptor) {
+                setPipeline(renderPipeline)
+                setBindGroup(0u, uniformBindGroup)
+                setVertexBuffer(0u, verticesBuffer)
+                draw(cubeVertexCount)
+                end()
+            }
         }
-
-        val commandBuffer = encoder.finish()
-            .bind()
-
         device.queue.submit(listOf(commandBuffer))
-
     }
 
     private fun getTransformationMatrix(angle: Double, projectionMatrix: Matrix4): FloatArray {

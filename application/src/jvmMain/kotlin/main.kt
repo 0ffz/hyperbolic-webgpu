@@ -16,8 +16,8 @@ fun main() {
         initLog()
         val glfwContext = glfwContextRenderer(
             width = 800,
-            height = 600,
-            title = "Hello cube"
+            height = 800,
+            title = "Hyperbolic plane"
         )
 
         autoClosableContext {
@@ -39,6 +39,21 @@ fun main() {
                     wgpuContext.renderingContext.width,
                     wgpuContext.renderingContext.height
                 )
+            }
+            glfwSetMouseButtonCallback(glfwContext.windowHandler) { window, button, action ,modifiers ->
+                if(action == GLFW_PRESS) {
+                    if(button == GLFW_MOUSE_BUTTON_LEFT) {
+                        scene.leftClickPressed = true
+                    }
+                } else if(action == GLFW_RELEASE) {
+                    if (button == GLFW_MOUSE_BUTTON_LEFT) {
+                        scene.leftClickPressed = false
+
+                    }
+                }
+            }
+            glfwSetCursorPosCallback(glfwContext.windowHandler) { window, x, y ->
+                scene.onCursorMove(x, y)
             }
             glfwShowWindow(glfwContext.windowHandler)
 

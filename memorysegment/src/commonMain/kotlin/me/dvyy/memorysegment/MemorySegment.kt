@@ -25,11 +25,13 @@ interface SegmentWrapper {
 }
 
 class Ptr<T : SegmentWrapper>(
-    val segment: MemorySegment,
-    val itemSize: Int,
+    override val segment: MemorySegment,
+    val itemSize: ULong,
     val wrap: (MemorySegment) -> T,
-) {
-    operator fun get(index: Int): T = wrap(segment.slice(itemSize * index, itemSize))
+): SegmentWrapper {
+    val byteSize get() = segment.byteSize
+    val count get() = byteSize / itemSize
+    operator fun get(index: Int): T = wrap(segment.slice(itemSize.toInt() * index, itemSize.toInt()))
     operator fun set(index: Int, value: T) {
         value.segment.copy(0, segment, index * itemSize.toLong(), itemSize.toLong())
     }

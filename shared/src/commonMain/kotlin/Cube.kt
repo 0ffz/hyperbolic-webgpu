@@ -1,3 +1,4 @@
+import TriangleVertex
 import io.ygdrasil.webgpu.GPUVertexFormat
 import me.dvyy.memorysegment.*
 import kotlin.jvm.JvmInline
@@ -6,7 +7,7 @@ import kotlin.math.sqrt
 object Cube {
     val cubePositionOffset = 0uL
     val cubeUVOffset = 16uL * 1uL
-    val cubeVertexCount = 3u
+    val cubeVertexCount = 4u
 
     fun Vec3fStruct.point(x: Float, y: Float) {
         this.x = x
@@ -28,7 +29,14 @@ object Cube {
 //        0.5, 0.5, 1.0, 1.0,
     ).let { FloatArray(it.size) { index -> it[index].toFloat() } }
 
-    val vertices = Ptr(memorySegmentOf(TriangleVertex.byteSize.toInt() * 3), TriangleVertex.byteSize.toInt(), ::TriangleVertex).also {
+    val quadVertex = floatArrayOf(-1f, 1f, 1f, 1f, -1f, -1f, 1f, -1f) // Single quad
+    val quadData = Ptr(memorySegmentOf(UiQuad.byteSize.toInt() * 1), UiQuad.byteSize, ::UiQuad).also {
+        it[0] {
+            rect { x = 0f; y = 0f; z = 1f; w = 1f; }
+            color { x = 1f; w = 1f}
+        }
+    }
+    val vertices = Ptr(memorySegmentOf(TriangleVertex.byteSize.toInt() * 4), TriangleVertex.byteSize, ::TriangleVertex).also {
         it[0] {
             position.point(0f, 1f)
             uv { x = 0f; y = 1f }
@@ -44,13 +52,26 @@ object Cube {
             uv { x = 1f; y = 0f }
             planesIndex = 0
         }
+        it[3] {
+            position.point(-100f, 100f)
+            uv { x = 1f; y = 0f }
+            planesIndex = 0
+        }
     }
 
-    val planes = Ptr(memorySegmentOf(TrianglePlanes.byteSize.toInt() * 1), TrianglePlanes.byteSize.toInt(), ::TrianglePlanes).also {
-        it[0] {
-            n0.crossM(vertices[0].position, vertices[2].position)
-            n1.crossM(vertices[2].position, vertices[1].position)
-            n2.crossM(vertices[1].position, vertices[0].position)
+    val planes = Ptr(memorySegmentOf(TrianglePlanes.byteSize.toInt() * 1), TrianglePlanes.byteSize, ::TrianglePlanes)
+
+    fun updateVertices(x: Float, y: Float) {
+        vertices[0].position.point(x, y)
+    }
+
+    fun recomputePlanes() {
+        planes.also {
+            it[0] {
+                n0.crossM(vertices[0].position, vertices[1].position)
+                n1.crossM(vertices[1].position, vertices[2].position)
+                n2.crossM(vertices[2].position, vertices[0].position)
+            }
         }
     }
 //    val vertices = arrayOf(
@@ -170,5 +191,27 @@ value class Vec3fStruct(override val segment: MemorySegment) : SegmentWrapper {
         override val byteSize = 12uL
         override val alignment = 16uL
         override val members = listOf(StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout)
+    }
+}
+
+@JvmInline
+value class Vec4fStruct(override val segment: MemorySegment) : SegmentWrapper {
+    var x
+        get() = segment.getFloat(0)
+        set(value) = segment.setFloat(0, value)
+    var y
+        get() = segment.getFloat(4)
+        set(value) = segment.setFloat(4, value)
+    var z
+        get() = segment.getFloat(8)
+        set(value) = segment.setFloat(8, value)
+    var w
+        get() = segment.getFloat(12)
+        set(value) = segment.setFloat(12, value)
+
+    companion object : StructLayout {
+        override val byteSize = 16uL
+        override val alignment = 16uL
+        override val members = listOf(StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout)
     }
 }
