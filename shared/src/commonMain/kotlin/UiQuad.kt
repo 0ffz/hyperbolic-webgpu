@@ -7,10 +7,12 @@ import kotlin.jvm.JvmInline
 value class UiQuad(override val segment: MemorySegment) : SegmentWrapper {
     val rect get() = Vec4fStruct(segment.slice(0, 16))
     val color get() = Vec4fStruct(segment.slice(16, 16))
+    val atlasBounds get() = Vec4fStruct(segment.slice(32, 16))
 
     companion object : StructLayout {
-        override val byteSize = 32uL
+        override val byteSize = 16uL * 3uL
         override val members: List<StructLayout> = listOf(
+            Vec4fStruct,
             Vec4fStruct,
             Vec4fStruct,
         )

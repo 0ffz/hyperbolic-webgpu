@@ -1,17 +1,26 @@
-import Cube.cubePositionOffset
-import Cube.cubeUVOffset
-import Cube.cubeVertexCount
 import io.ygdrasil.webgpu.*
+import korlibs.image.format.ImageFormat
+import korlibs.image.format.PNG
+import korlibs.io.async.runBlockingNoJs
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
+import kotlinx.serialization.json.Json
+import me.dvyy.engine.core.resources.ResourceHolder
+import me.dvyy.engine.core.resources.unaryPlus
+import me.dvyy.engine.core.text.MSDFAtlas
+import me.dvyy.memorysegment.asMemorySegment
+import me.dvyy.shared.generated.resources.Res
 import kotlin.math.PI
 
-class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
+data class Engine(val device: GPUDevice)
 
+class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     var frame = 0
-    protected val autoClosableContext = AutoClosableContext()
-    private val swapchainContext = AutoClosableContext()
+    private val resources = ResourceHolder()
+    private val swapchainResources = ResourceHolder()
+    private val frameResources = ResourceHolder()
+    val engine = Engine(context.device)
 
     internal val device: GPUDevice
         get() = context.device
@@ -19,13 +28,12 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     internal val renderingContext: RenderingContext
         get() = context.renderingContext
 
-    lateinit var renderPipeline: GPURenderPipeline
     lateinit var projectionMatrix: Matrix4
     lateinit var renderPassDescriptor: RenderPassDescriptor
     lateinit var uniformBuffer: GPUBuffer
     lateinit var trianglePlanesBuffer: GPUBuffer
-    lateinit var uniformBindGroup: GPUBindGroup
     lateinit var verticesBuffer: GPUBuffer
+    lateinit var uiUniformsBuffer: GPUBuffer
 
     //    lateinit var uiQuadVerticesBuffer: GPUBuffer
     lateinit var uiInstancesBuffer: GPUBuffer
@@ -57,35 +65,35 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
                 format = GPUTextureFormat.Depth24Plus,
                 usage = setOf(GPUTextureUsage.RenderAttachment),
             )
-        ).also { with(autoClosableContext) { it.bind() } }
+        ).also { resources += it }
     }
 
-    fun resize(width: UInt, height: UInt) = with(swapchainContext) {
-        swapchainContext.close()
+    fun resize(width: UInt, height: UInt) = with(swapchainResources) {
+        swapchainResources.close()
         println("New size is $width by $height")
         val aspect = width.toDouble() / height.toDouble()
         val fox = Angle.fromRadians((2 * PI) / 5)
         projectionMatrix = Matrix4.perspective(fox, aspect, 1.0, 100.0)
 
 
-        val depthTexture = device.createTexture(
+        val depthTexture = +device.createTexture(
             TextureDescriptor(
                 size = Extent3D(renderingContext.width, renderingContext.height),
                 format = GPUTextureFormat.Depth24Plus,
                 usage = setOf(GPUTextureUsage.RenderAttachment),
             )
-        ).bind()
+        )
         renderPassDescriptor = RenderPassDescriptor(
             colorAttachments = listOf(
                 RenderPassColorAttachment(
-                    view = dummyTexture.createView().bind(), // Assigned later
+                    view = +dummyTexture.createView(), // Assigned later
                     loadOp = GPULoadOp.Clear,
                     clearValue = Color(0.35, 0.35, 0.35, 1.0),
                     storeOp = GPUStoreOp.Store,
                 )
             ),
             depthStencilAttachment = RenderPassDepthStencilAttachment(
-                view = depthTexture.createView().bind(),
+                view = +depthTexture.createView(),
                 depthClearValue = 1.0f,
                 depthLoadOp = GPULoadOp.Clear,
                 depthStoreOp = GPUStoreOp.Store
@@ -93,101 +101,37 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         )
     }
 
-    fun initialize() = with(autoClosableContext) {
+    lateinit var hyperbolicPipeline: HyperbolicRenderingPipeline
+    lateinit var uiPipeline: UiRenderingPipeline
+
+    fun initialize() = context(resources, renderingContext, engine) {
         // Create a vertex buffer from the cube data.
-        verticesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Vertex, GPUBufferUsage.CopyDst), Cube.vertices).bind()
-        uiInstancesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.quadData).bind()
-        trianglePlanesBuffer = device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.planes).bind()
-
-        val vertModule = device.createShaderModule(ShaderModuleDescriptor(code = Shader.vertexCode)).bind()
-        val fragModule = device.createShaderModule(ShaderModuleDescriptor(code = Shader.fragmentCode)).bind()
-
-        renderPipeline = device.createRenderPipeline(
-            RenderPipelineDescriptor(
-                vertex = VertexState(
-                    entryPoint = Shader.vertexEntryPoint,
-                    module = vertModule,
-                    buffers = listOf(
-                        VertexBufferLayout(
-                            arrayStride = TriangleVertex.byteSize,
-                            attributes = listOf(
-                                //TODO convert struct layout automatically
-                                VertexAttribute(
-                                    shaderLocation = 0u,
-                                    offset = cubePositionOffset,
-                                    format = GPUVertexFormat.Float32x3
-                                ),
-                                VertexAttribute(
-                                    shaderLocation = 1u,
-                                    offset = cubeUVOffset,
-                                    format = GPUVertexFormat.Float32x2
-                                ),
-                                VertexAttribute(
-                                    shaderLocation = 2u,
-                                    offset = cubeUVOffset + 8uL,
-                                    format = GPUVertexFormat.Sint32
-                                )
-                            )
-                        )
-                    )
-                ),
-                fragment = FragmentState(
-                    entryPoint = Shader.fragmentEntryPoint,
-                    module = fragModule,
-                    targets = listOf(
-                        ColorTargetState(
-                            format = renderingContext.textureFormat,
-                            blend = BlendState(
-                                color = BlendComponent(
-                                    GPUBlendOperation.Add,
-                                    GPUBlendFactor.SrcAlpha,
-                                    GPUBlendFactor.OneMinusSrcAlpha
-                                ),
-                                alpha = BlendComponent(
-                                    GPUBlendOperation.Add,
-                                    GPUBlendFactor.One,
-                                    GPUBlendFactor.OneMinusSrcAlpha
-                                ),
-                            ),
-                        )
-                    )
-                ),
-                primitive = PrimitiveState(
-                    topology = GPUPrimitiveTopology.TriangleStrip,
-                    cullMode = GPUCullMode.None
-                ),
-                depthStencil = DepthStencilState(
-                    depthWriteEnabled = true,
-                    depthCompare = GPUCompareFunction.Less,
-                    format = GPUTextureFormat.Depth24Plus
-                ),
-                multisample = MultisampleState(
-                    count = 1u,
-                    mask = 0xFFFFFFFu
-                )
-            )
-        ).bind()
-
-        val uniformBufferSize = 4uL * 16uL; // 4x4 matrix
-        uniformBuffer = device.createBuffer(
+        verticesBuffer = +device.createAndWriteBuffer(setOf(GPUBufferUsage.Vertex, GPUBufferUsage.CopyDst), Cube.vertices)
+        uiInstancesBuffer = +device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.quadData)
+        trianglePlanesBuffer = +device.createAndWriteBuffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.planes)
+        uniformBuffer = +device.createBuffer(
             BufferDescriptor(
-                size = uniformBufferSize,
+                size = 4uL * 16uL, // 4x4 matrix
                 usage = setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst)
             )
-        ).bind()
+        )
+        uiUniformsBuffer = +device.createAndWriteBuffer(setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), Cube.uiUniforms)
+        hyperbolicPipeline = HyperbolicRenderingPipeline(uniformBuffer, trianglePlanesBuffer)
 
-        uniformBindGroup = device.createBindGroup(
-            BindGroupDescriptor(
-                layout = renderPipeline.getBindGroupLayout(0u),
-                entries = binds(uniformBuffer, trianglePlanesBuffer)
-            )
-        ).bind()
-
+        val texture =runBlockingNoJs {
+            PNG.read(Res.readBytes("files/font-hack-regular.png")).toBMP32().ints.asMemorySegment()
+        }
+        println(Cube.atlas)
+        uiPipeline = UiRenderingPipeline(
+            Cube.atlas, texture,
+            uiUniformsBuffer,
+            uiInstancesBuffer)
         resize(renderingContext.width, renderingContext.height)
     }
 
 
-    fun AutoClosableContext.render() {
+    fun AutoClosableContext.render() = with(frameResources) {
+        frameResources.close()
         val transformationMatrix = getTransformationMatrix(
             frame / 100.0,
             projectionMatrix
@@ -195,8 +139,10 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
 
         Cube.updateVertices(pos.x, pos.y)
         Cube.recomputePlanes()
+        Cube.uiUniforms.viewport { x = context.surface.width.toFloat() ; y = context.surface.height.toFloat() }
         device.queue.writeBuffer(verticesBuffer, 0u, Cube.vertices.segment.asArrayBuffer())
         device.queue.writeBuffer(trianglePlanesBuffer, 0u, Cube.planes.segment.asArrayBuffer())
+        device.queue.writeBuffer(uiUniformsBuffer, 0u, Cube.uiUniforms.segment.asArrayBuffer())
 
         transformationMatrix.asArraybuffer {
             device.queue.writeBuffer(uniformBuffer, 0u, it)
@@ -213,12 +159,15 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         )
 
 
-        val commandBuffer = device.encodeCommand {
+        val commandBuffer = +device.encodeCommand {
             beginRenderPass(renderPassDescriptor) {
-                setPipeline(renderPipeline)
-                setBindGroup(0u, uniformBindGroup)
+                setPipeline(hyperbolicPipeline.renderPipeline)
+                setBindGroup(0u, hyperbolicPipeline.bindGroup)
                 setVertexBuffer(0u, verticesBuffer)
-                draw(cubeVertexCount)
+                draw(Cube.vertices.count)
+                setPipeline(uiPipeline.renderPipeline)
+                setBindGroup(0u, uiPipeline.bindGroup)
+                draw(6u, instanceCount = Cube.quadData.count)
                 end()
             }
         }
@@ -239,8 +188,10 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
     }
 
     override fun close() {
-        swapchainContext.close()
-        autoClosableContext.close()
+        frameResources.close()
+        swapchainResources.close()
+        resources.close()
     }
 }
+
 

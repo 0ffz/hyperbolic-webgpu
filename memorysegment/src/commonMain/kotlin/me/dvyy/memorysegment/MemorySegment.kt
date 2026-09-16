@@ -20,6 +20,27 @@ expect fun MemorySegment.setDouble(byteOffset: Int, value: Double)
 
 expect fun memorySegmentOf(length: Int): MemorySegment
 
+fun FloatArray.asMemorySegment(): MemorySegment {
+    val segment = memorySegmentOf(size * 4)
+    for(i in indices) {
+        segment.setFloat(i * 4, this[i])
+    }
+    return segment
+}
+fun IntArray.asMemorySegment(): MemorySegment {
+    val segment = memorySegmentOf(size * 4)
+    for(i in indices) {
+        segment.setInt(i * 4, this[i])
+    }
+    return segment
+}
+fun ByteArray.asMemorySegment(): MemorySegment {
+    val segment = memorySegmentOf(size)
+    for(i in indices) {
+        segment.setByte(i, this[i])
+    }
+    return segment
+}
 interface SegmentWrapper {
     val segment: MemorySegment
 }
@@ -30,7 +51,7 @@ class Ptr<T : SegmentWrapper>(
     val wrap: (MemorySegment) -> T,
 ): SegmentWrapper {
     val byteSize get() = segment.byteSize
-    val count get() = byteSize / itemSize
+    val count: UInt get() = (byteSize / itemSize).toUInt()
     operator fun get(index: Int): T = wrap(segment.slice(itemSize.toInt() * index, itemSize.toInt()))
     operator fun set(index: Int, value: T) {
         value.segment.copy(0, segment, index * itemSize.toLong(), itemSize.toLong())
