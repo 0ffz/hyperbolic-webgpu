@@ -13,6 +13,11 @@ value class Vec2fStruct(override val segment: MemorySegment) : SegmentWrapper {
         get() = segment.getFloat(4)
         set(value) = segment.setFloat(4, value)
 
+    operator fun invoke(x: Float, y: Float) {
+        this.x = x
+        this.y = y
+    }
+
     companion object : StructLayout {
         override val byteSize = 8uL
         override val alignment = 8uL

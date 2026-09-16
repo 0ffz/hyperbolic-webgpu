@@ -1,5 +1,7 @@
 import io.ygdrasil.webgpu.GPUVertexFormat
 import korlibs.io.async.runBlockingNoJs
+import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector3F
 import kotlinx.serialization.json.Json
 import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.memorysegment.*
@@ -10,18 +12,16 @@ import kotlin.math.sqrt
 object Cube {
     private val json = Json { ignoreUnknownKeys = true }
     val atlas = runBlockingNoJs {
-        val data = Res.readBytes("files/font-hack-regular.json")
+        val data = Res.readBytes("files/font-gidole-regular.json")
         println("Read bytes!")
         json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString())
     }
 
-    fun Vec3fStruct.point(x: Float, y: Float) {
-        this.x = x
-        this.y = y
-        this.z = sqrt(x * x + y * y + 1f)
+    fun point(x: Float, y: Float): Vector3F {
+        return Vector3F(x, y, sqrt(x * x + y * y + 1f))
     }
 
-    fun Vec3fStruct.crossM(a: Vec3fStruct, b: Vec3fStruct) {
+    fun Vec3fStruct.crossM(a: Vector3F, b: Vector3F) {
         x = a.y * b.z - a.z * b.y
         y = a.z * b.x - a.x * b.z
         z = -(a.x * b.y - a.y * b.x)
@@ -34,68 +34,90 @@ object Cube {
         1.0, 0.0, sqrt(1.0 + 1), 0.0, 1.0, 0.0,
 //        0.5, 0.5, 1.0, 1.0,
     ).let { FloatArray(it.size) { index -> it[index].toFloat() } }
-
-    val quadData = Ptr(memorySegmentOf(UiQuad.byteSize.toInt() * 2), UiQuad.byteSize, ::UiQuad).also {
+    val text = "Hello world!".map { char -> atlas.glyphs.first { it.unicode == char.code } }
+    val quadData = Ptr(memorySegmentOf(UiQuad.byteSize.toInt() * text.size), UiQuad.byteSize, ::UiQuad).also {
         val glyph = atlas.glyphs.first { it.unicode == '?'.code }
-        it[0] {
-
-            rect {
-                val glyph = glyph.planeBounds!!
-                val fontSize = 100
-                x = 20f; y = 20f; z = glyph.width.toFloat() * fontSize; w = glyph.height.toFloat() * fontSize; }
-            color { x = 1f; y = 1f; z = 1f; w = 1f }
-
-            atlasBounds {
-                val glyph = glyph.atlasBounds!!
-                val width = atlas.atlas.width.toFloat()
-                val height = atlas.atlas.height.toFloat()
-                x = glyph.left.toFloat() / width
-                y = 1f - glyph.top.toFloat() / height
-                z = glyph.width.toFloat() / width
-                w = glyph.height.toFloat() / height
+        var xOffset = 0f
+        val fontSize = 100
+        text.forEachIndexed { index, glyph ->
+            it[index] {
+                rect {
+                    //TODO correctly skip adding triangles for whitespace but advance
+                    val glyph = glyph.planeBounds ?: return@rect
+                    x = xOffset * fontSize; y = 100f - glyph.top.toFloat() * fontSize; z = glyph.width.toFloat() * fontSize; w = glyph.height.toFloat() * fontSize;
+                }
+                color { x = 1f; y = 1f; z = 1f; w = 1f }
+                atlasBounds {
+                    val glyph = glyph.atlasBounds ?: return@atlasBounds
+                    val width = atlas.atlas.width.toFloat()
+                    val height = atlas.atlas.height.toFloat()
+                    x = glyph.left.toFloat() / width
+                    y = 1f - glyph.top.toFloat() / height
+                    z = glyph.width.toFloat() / width
+                    w = glyph.height.toFloat() / height
+                }
             }
+            xOffset += glyph.advance.toFloat()
         }
-        it[1] {
-            rect { x = 20f; y = 120f; z = 100f; w = 100f; }
-            color { x = 0f; y = 1f; w = 1f }
-        }
+//        it[0] {
+//        }
+//        it[1] {
+//            rect { x = 20f; y = 120f; z = 100f; w = 100f; }
+//            color { x = 0f; y = 1f; w = 1f }
+//        }
     }
+
+    fun Vector3F.toPoincareDisk(): Vector2F {
+        return Vector2F(x / (z + 1.0), y / (z + 1.0))
+    }
+
     val vertices = Ptr(memorySegmentOf(TriangleVertex.byteSize.toInt() * 4), TriangleVertex.byteSize, ::TriangleVertex).also {
         it[0] {
-            position.point(0f, 1f)
-            uv { x = 0f; y = 1f }
-            planesIndex = 0
-        }
-        it[1] {
-            position.point(-100f, -100f)
+            position(-1f, -1f) //.point(0f, 1f)
             uv { x = 0f; y = 0f }
             planesIndex = 0
         }
+        it[1] {
+            position(-1f, 1f) //(-100f, -100f)
+            uv { x = 0f; y = 1f }
+            planesIndex = 0
+        }
         it[2] {
-            position.point(1f, 0f)
+            position(1f, -1f)
             uv { x = 1f; y = 0f }
             planesIndex = 0
         }
         it[3] {
-            position.point(-100f, 100f)
-            uv { x = 1f; y = 0f }
+            position(1f, 1f)
+            uv { x = 1f; y = 1f }
             planesIndex = 0
         }
     }
+    val normalPositions = mutableListOf(point(0f, 1f), point(-100f, -100f), point(1f, 0f))
 
     val planes = Ptr(memorySegmentOf(TrianglePlanes.byteSize.toInt() * 1), TrianglePlanes.byteSize, ::TrianglePlanes)
     val uiUniforms = UiUniforms(memorySegmentOf(16))
 
     fun updateVertices(x: Float, y: Float) {
-        vertices[0].position.point(x, y)
+        normalPositions[0] = point(x, y)
+        val minX = normalPositions.minOf { it.toPoincareDisk().x }
+        val maxX = normalPositions.maxOf { it.toPoincareDisk().x }
+        val minY = normalPositions.minOf { it.toPoincareDisk().y }
+        val maxY = normalPositions.maxOf { it.toPoincareDisk().y }
+        // bound vertices to cube
+        //TODO handle cases where midpoints extend beyond each vertex position
+        vertices[0].position(minX, minY)
+        vertices[1].position(minX, maxY)
+        vertices[2].position(maxX, minY)
+        vertices[3].position(maxX, maxY)
     }
 
     fun recomputePlanes() {
         planes.also {
             it[0] {
-                n0.crossM(vertices[0].position, vertices[1].position)
-                n1.crossM(vertices[1].position, vertices[2].position)
-                n2.crossM(vertices[2].position, vertices[0].position)
+                n0.crossM(normalPositions[0], normalPositions[1])
+                n1.crossM(normalPositions[1], normalPositions[2])
+                n2.crossM(normalPositions[2], normalPositions[0])
             }
         }
     }

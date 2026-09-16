@@ -66,7 +66,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
   // msdf sampling
   float4 msdf = texture.Sample(sampler, input.fragUV);
   float sd = median(msdf.rgb);
-  float screenPxDistance = 8 * (sd - 0.5);
+  float screenPxDistance = 8 * (sd - 0.5); //TODO the 8 is hardcoded right now, switch to uniform defined in MSDF json file
   float opacity = clamp(screenPxDistance + 0.5, 0, 1);
   float4 bgColor = float4(input.color.rgb,0);
   float4 fgColor = input.color;

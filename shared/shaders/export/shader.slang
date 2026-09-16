@@ -19,7 +19,8 @@ ConstantBuffer<Uniforms> uniforms : register(b0, space0);
 StructuredBuffer<TrianglePlanes> planesBuffer;
 
 struct VertexInput {
-  HyperbolicPoint position : POSITION;
+  // HyperbolicPoint position : POSITION;
+  float2 position : POSITION;
   float2 uv : TEXCOORD0;
   int planesIndex : PLANES;
 };
@@ -38,10 +39,10 @@ struct VertexOutput {
 [shader("vertex")]
 VertexOutput vertexMain(VertexInput input) {
   VertexOutput output;
-  output.position = float4(input.position.toPoincareDisk(),
+  output.position = float4(input.position,
                            uniforms.modelViewProjectionMatrix[0][0] * 0.0, 1.0);
   output.fragUV = input.uv;
-  output.fragPosition = input.position.toPoincareDisk();
+  output.fragPosition = input.position;//.toPoincareDisk();
   var planes = planesBuffer[input.planesIndex];
   output.n0 = planes.n0.position;
   output.n1 = planes.n1.position;

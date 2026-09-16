@@ -10,21 +10,21 @@ import kotlin.jvm.JvmInline
 
 @JvmInline
 value class TriangleVertex(override val segment: MemorySegment) : SegmentWrapper {
-    val position get() = Vec3fStruct(segment.slice(0, 12))
-    val uv get() = Vec2fStruct(segment.slice(16, 8))
+    val position get() = Vec2fStruct(segment.slice(0, 8))
+    val uv get() = Vec2fStruct(segment.slice(8, 8))
     var planesIndex
-        get() = segment.getInt(24)
-        set(value) = segment.setInt(24, value)
+        get() = segment.getInt(16)
+        set(value) = segment.setInt(16, value)
 
     companion object : StructLayout {
-        override val byteSize = 28uL
+        override val byteSize = 20uL
         override val members: List<StructLayout> = listOf(
             Vec3fStruct,
             Vec2fStruct,
             StructLayout.FloatLayout,
         )
         val cubePositionOffset = 0uL
-        val cubeUVOffset = 16uL * 1uL
+        val cubeUVOffset = 8uL
         val vertexBufferLayout = VertexBufferLayout(
             arrayStride = byteSize,
             attributes = listOf(

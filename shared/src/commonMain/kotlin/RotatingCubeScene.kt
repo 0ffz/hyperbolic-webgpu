@@ -1,14 +1,11 @@
 import io.ygdrasil.webgpu.*
-import korlibs.image.format.ImageFormat
 import korlibs.image.format.PNG
 import korlibs.io.async.runBlockingNoJs
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
-import kotlinx.serialization.json.Json
 import me.dvyy.engine.core.resources.ResourceHolder
 import me.dvyy.engine.core.resources.unaryPlus
-import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.memorysegment.asMemorySegment
 import me.dvyy.shared.generated.resources.Res
 import kotlin.math.PI
@@ -118,14 +115,15 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         uiUniformsBuffer = +device.createAndWriteBuffer(setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), Cube.uiUniforms)
         hyperbolicPipeline = HyperbolicRenderingPipeline(uniformBuffer, trianglePlanesBuffer)
 
-        val texture =runBlockingNoJs {
-            PNG.read(Res.readBytes("files/font-hack-regular.png")).toBMP32().ints.asMemorySegment()
+        val texture = runBlockingNoJs {
+            PNG.read(Res.readBytes("files/font-gidole-regular.png")).toBMP32().ints.asMemorySegment()
         }
         println(Cube.atlas)
         uiPipeline = UiRenderingPipeline(
             Cube.atlas, texture,
             uiUniformsBuffer,
-            uiInstancesBuffer)
+            uiInstancesBuffer
+        )
         resize(renderingContext.width, renderingContext.height)
     }
 
@@ -139,7 +137,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
 
         Cube.updateVertices(pos.x, pos.y)
         Cube.recomputePlanes()
-        Cube.uiUniforms.viewport { x = context.surface.width.toFloat() ; y = context.surface.height.toFloat() }
+        Cube.uiUniforms.viewport { x = context.surface.width.toFloat(); y = context.surface.height.toFloat() }
         device.queue.writeBuffer(verticesBuffer, 0u, Cube.vertices.segment.asArrayBuffer())
         device.queue.writeBuffer(trianglePlanesBuffer, 0u, Cube.planes.segment.asArrayBuffer())
         device.queue.writeBuffer(uiUniformsBuffer, 0u, Cube.uiUniforms.segment.asArrayBuffer())
