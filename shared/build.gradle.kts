@@ -104,6 +104,7 @@ kotlin {
                 api(libs.korge.image)
                 api(libs.coroutines)
                 implementation(projects.memorysegment)
+                implementation(projects.composeUi)
                 implementation(miaLibs.kotlinx.serialization.json)
                 implementation(compose.components.resources)
                 implementation(compose.runtime)

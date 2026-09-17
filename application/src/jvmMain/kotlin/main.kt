@@ -4,6 +4,7 @@ import io.ygdrasil.webgpu.GPUTextureUsage
 import io.ygdrasil.webgpu.SurfaceConfiguration
 import io.ygdrasil.webgpu.autoClosableContext
 import io.ygdrasil.webgpu.glfwContextRenderer
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.runBlocking
 import org.lwjgl.glfw.GLFW.*
 

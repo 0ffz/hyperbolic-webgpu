@@ -1,9 +1,14 @@
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.snapshots.Snapshot
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
 import korlibs.io.async.runBlockingNoJs
 import korlibs.math.geom.Angle
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector4F
+import kotlinx.atomicfu.atomic
+import me.dvyy.engine.compose.MinimalComposition
 import me.dvyy.engine.core.resources.ResourceHolder
 import me.dvyy.engine.core.resources.unaryPlus
 import me.dvyy.memorysegment.asMemorySegment
@@ -34,24 +39,59 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
 
     //    lateinit var uiQuadVerticesBuffer: GPUBuffer
     lateinit var uiInstancesBuffer: GPUBuffer
+    private val applyScheduled = atomic(false)
+    private val snapshotHandle = Snapshot.registerGlobalWriteObserver {
+        applyScheduled.compareAndSet(expect = false, update = true)
+    }
+//    val composition = MinimalComposition(
+//        onNewFrame = {},
+//        wrapContent = { it() },
+//        createLayerNode = {},
+//        removeLayerNode = {},
+//        applierForNode = {}
+//    )
 
     var pos = Vector2F()
     var leftClickPressed = false
     fun onCursorMove(x: Double, y: Double) {
-        if (leftClickPressed)
-            pos = Vector2F(x, y).fromPxToScreen().toHyperbolic()
+        if (applyScheduled.compareAndSet(expect = true, update = false)) {
+            Snapshot.sendApplyNotifications()
+        }
+        if (leftClickPressed) {
+            val screenPos = Vector2F(x, y).fromPxToScreen()
+            val mag = screenPos.magnitude.coerceAtMost(0.99f)
+            pos = (screenPos.normalized * mag).fromPoincareDisk() // ensure inside poincare disk
+        }
     }
 
-    fun Vector2F.toHyperbolic(): Vector2F {
+
+    fun Vector2F.fromPoincareDisk(): Vector2F {
         val a = x * x + y * y
         return Vector2F(2 * x / (1 - a), 2 * y / (1 - a))
+    }
+
+    fun Vector2F.fromUpperHalfPlane(): Vector2F {
+        val a = x * x + y * y
+        return Vector2F(x / y, (a - 1) / (2 * y))
     }
 
     /** Transforms a position in pixels on screen to [-1, 1]^2 */
     fun Vector2F.fromPxToScreen(): Vector2F {
         val width = context.surface.width
         val height = context.surface.height
-        return Vector2F(2 * x / width.toFloat() - 1, 1 - 2 * y / height.toFloat())
+        val uv = Vector2F(2 * x / width.toFloat() - 1, 1 - 2 * y / height.toFloat()) // maps to [-1, 1] x [-1, 1]
+        // apply our transformation matrix on this result
+        val transformed = invTransformationMatrix * Vector4F(uv.x, uv.y, 0f, 1f)
+        return Vector2F(transformed.x, transformed.y)
+    }
+
+    operator fun Matrix4.times(vector: Vector4F): Vector4F {
+        return Vector4F(
+            x = v00 * vector.x + v01 * vector.y + v02 * vector.z + v03 * vector.w,
+            y = v10 * vector.x + v11 * vector.y + v12 * vector.z + v13 * vector.w,
+            z = v20 * vector.x + v21 * vector.y + v22 * vector.z + v23 * vector.w,
+            w = v30 * vector.x + v31 * vector.y + v32 * vector.z + v33 * vector.w
+        )
     }
 
     // Create dummy texture, as we manipulate immutable data and we need to assign a texture early
@@ -70,7 +110,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         println("New size is $width by $height")
         val aspect = width.toDouble() / height.toDouble()
         val fox = Angle.fromRadians((2 * PI) / 5)
-        projectionMatrix = Matrix4.perspective(fox, aspect, 1.0, 100.0)
+        projectionMatrix = Matrix4.IDENTITY//.perspective(fox, aspect, 1.0, 100.0)
 
 
         val depthTexture = +device.createTexture(
@@ -127,13 +167,17 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         resize(renderingContext.width, renderingContext.height)
     }
 
+    var transformationMatrix: Matrix4 = Matrix4.IDENTITY
+    var invTransformationMatrix: Matrix4 = Matrix4.IDENTITY
+    val composeFrameClock = BroadcastFrameClock()
 
     fun AutoClosableContext.render() = with(frameResources) {
         frameResources.close()
-        val transformationMatrix = getTransformationMatrix(
+        transformationMatrix = getTransformationMatrix(
             frame / 100.0,
             projectionMatrix
         )
+        invTransformationMatrix = transformationMatrix.inverted()
 
         Cube.updateVertices(pos.x, pos.y)
         Cube.recomputePlanes()
@@ -142,7 +186,7 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         device.queue.writeBuffer(trianglePlanesBuffer, 0u, Cube.planes.segment.asArrayBuffer())
         device.queue.writeBuffer(uiUniformsBuffer, 0u, Cube.uiUniforms.segment.asArrayBuffer())
 
-        transformationMatrix.asArraybuffer {
+        transformationMatrix.copyToColumns().asArraybuffer {
             device.queue.writeBuffer(uniformBuffer, 0u, it)
         }
 
@@ -172,17 +216,19 @@ class RotatingCubeScene(val context: WGPUContext) : AutoCloseable {
         device.queue.submit(listOf(commandBuffer))
     }
 
-    private fun getTransformationMatrix(angle: Double, projectionMatrix: Matrix4): FloatArray {
+    private fun getTransformationMatrix(angle: Double, projectionMatrix: Matrix4): Matrix4 {
         var viewMatrix = Matrix4.IDENTITY
-        viewMatrix = viewMatrix.translated(0, 0, -5)
+        val surface = context.surface
+        val ratio = surface.height.toFloat() / surface.width.toFloat()
+        viewMatrix = viewMatrix.translated(0, 0, 0).scaled(1f * ratio, 1f, 1f, 1f)
 
-        viewMatrix = viewMatrix.rotated(
-            Angle.fromRadians(Angle.fromRadians(angle).sine),
-            Angle.fromRadians(Angle.fromRadians(angle).cosine),
-            Angle.fromRadians(0)
-        )
+//        viewMatrix = viewMatrix.rotated(
+//            Angle.fromRadians(Angle.fromRadians(angle).sine),
+//            Angle.fromRadians(Angle.fromRadians(angle).cosine),
+//            Angle.fromRadians(0)
+//        )
 
-        return (projectionMatrix * viewMatrix).copyToColumns()
+        return (projectionMatrix * viewMatrix)
     }
 
     override fun close() {

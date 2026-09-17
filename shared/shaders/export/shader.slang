@@ -36,13 +36,14 @@ struct VertexOutput {
   nointerpolation float3 n2 : NORMAL2;
 };
 
+let projection = PoincareDiskProjection();
+
 [shader("vertex")]
 VertexOutput vertexMain(VertexInput input) {
   VertexOutput output;
-  output.position = float4(input.position,
-                           uniforms.modelViewProjectionMatrix[0][0] * 0.0, 1.0);
+  output.position = mul(uniforms.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
   output.fragUV = input.uv;
-  output.fragPosition = input.position;//.toPoincareDisk();
+  output.fragPosition = input.position;
   var planes = planesBuffer[input.planesIndex];
   output.n0 = planes.n0.position;
   output.n1 = planes.n1.position;
@@ -60,20 +61,15 @@ float3 crossM(float3 a, float3 b) {
 
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
-  HyperbolicPoint p = fromPoincare(input.fragPosition);
+  HyperbolicPoint p = projection.invProject(input.fragPosition);
 
   // Test the fragment against the three planes
   float d0 = p.dotM(input.n0);
   float d1 = p.dotM(input.n1);
   float d2 = p.dotM(input.n2);
-  // float minDist = min(min(d0, d1), d2);
-  // float gradient = fwidth(minDist);
-  // float alpha = saturate((minDist / gradient) + 0.5);
   if(!((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0))) {
-  // if (alpha <= 0.0) {
     discard;
   }
-  // discard when outside the hyperbolic triangle;
 
   return float4(input.fragUV, 0, 1);
 }

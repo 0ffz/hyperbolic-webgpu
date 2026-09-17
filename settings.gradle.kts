@@ -36,6 +36,4 @@ plugins {
 
 val useAndroid: String by settings
 
-include("shared")
-include("application")
-include("memorysegment")
+include("shared", "application", "memorysegment", "compose-ui")

@@ -47,11 +47,6 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint vertexId: SV_Vertex
   // Remaps indices [0, 1, 2, 3, 4, 5] -> [0, 1, 2, 2, 1, 3]
   uint corner_idx = (idx < 3) ? idx : (6 - idx);
   float2 uv = float2(float(corner_idx & 1), float((corner_idx >> 1) & 1));
-
-  // float width = quad.rect.z;
-  // float height = quad.rect.w;
-  // float xOffset = quad.rect.x - 1 + width / 2;
-  // float yOffset = -quad.rect.y - 1 + height / 2;
   float2 pixelPos = quad.rect.xy + (uv * quad.rect.zw);
 
   output.position = screen_to_ndc(pixelPos, uniforms.viewport);

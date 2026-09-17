@@ -7,7 +7,6 @@ import me.dvyy.memorysegment.asMemorySegment
 
 data class UiRenderingPipeline(val renderPipeline: GPURenderPipeline, val bindGroup: GPUBindGroup) {
     companion object {
-        @OptIn(ExperimentalUnsignedTypes::class)
         context(resources: UsesResources, engine: Engine, renderingContext: RenderingContext)
         operator fun invoke(
             msdfAtlas: MSDFAtlas,

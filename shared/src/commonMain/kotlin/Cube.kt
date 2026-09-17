@@ -1,5 +1,7 @@
 import io.ygdrasil.webgpu.GPUVertexFormat
 import korlibs.io.async.runBlockingNoJs
+import korlibs.math.geom.Matrix3
+import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector3F
 import kotlinx.serialization.json.Json
@@ -7,6 +9,7 @@ import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.memorysegment.*
 import me.dvyy.shared.generated.resources.Res
 import kotlin.jvm.JvmInline
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 object Cube {
@@ -34,11 +37,10 @@ object Cube {
         1.0, 0.0, sqrt(1.0 + 1), 0.0, 1.0, 0.0,
 //        0.5, 0.5, 1.0, 1.0,
     ).let { FloatArray(it.size) { index -> it[index].toFloat() } }
-    val text = "Hello world!".map { char -> atlas.glyphs.first { it.unicode == char.code } }
+    val text = "Test text".map { char -> atlas.glyphs.first { it.unicode == char.code } }
     val quadData = Ptr(memorySegmentOf(UiQuad.byteSize.toInt() * text.size), UiQuad.byteSize, ::UiQuad).also {
-        val glyph = atlas.glyphs.first { it.unicode == '?'.code }
         var xOffset = 0f
-        val fontSize = 100
+        val fontSize = 50
         text.forEachIndexed { index, glyph ->
             it[index] {
                 rect {
@@ -70,6 +72,9 @@ object Cube {
     fun Vector3F.toPoincareDisk(): Vector2F {
         return Vector2F(x / (z + 1.0), y / (z + 1.0))
     }
+    fun Vector3F.toUpperHalfPlane(): Vector2F {
+        return Vector2F(x / (z + y), 1 / (z - y))
+    }
 
     val vertices = Ptr(memorySegmentOf(TriangleVertex.byteSize.toInt() * 4), TriangleVertex.byteSize, ::TriangleVertex).also {
         it[0] {
@@ -93,17 +98,22 @@ object Cube {
             planesIndex = 0
         }
     }
-    val normalPositions = mutableListOf(point(0f, 1f), point(-100f, -100f), point(1f, 0f))
+    val hyperbolicPoints = mutableListOf(point(0f, 1f), point(-100f, -100f), point(1f, 0f))
 
     val planes = Ptr(memorySegmentOf(TrianglePlanes.byteSize.toInt() * 1), TrianglePlanes.byteSize, ::TrianglePlanes)
     val uiUniforms = UiUniforms(memorySegmentOf(16))
 
     fun updateVertices(x: Float, y: Float) {
-        normalPositions[0] = point(x, y)
-        val minX = normalPositions.minOf { it.toPoincareDisk().x }
-        val maxX = normalPositions.maxOf { it.toPoincareDisk().x }
-        val minY = normalPositions.minOf { it.toPoincareDisk().y }
-        val maxY = normalPositions.maxOf { it.toPoincareDisk().y }
+        val closestPoint = hyperbolicPoints.minBy {
+            val screen = it.toPoincareDisk()
+            screen.distanceTo(Vector2F(x, y))
+        }
+        val index = hyperbolicPoints.indexOf(closestPoint)
+        hyperbolicPoints[index] = point(x, y)
+        val minX = hyperbolicPoints.minOf { it.toPoincareDisk().x }
+        val maxX = hyperbolicPoints.maxOf { it.toPoincareDisk().x }
+        val minY = hyperbolicPoints.minOf { it.toPoincareDisk().y }
+        val maxY = hyperbolicPoints.maxOf { it.toPoincareDisk().y }
         // bound vertices to cube
         //TODO handle cases where midpoints extend beyond each vertex position
         vertices[0].position(minX, minY)
@@ -115,9 +125,9 @@ object Cube {
     fun recomputePlanes() {
         planes.also {
             it[0] {
-                n0.crossM(normalPositions[0], normalPositions[1])
-                n1.crossM(normalPositions[1], normalPositions[2])
-                n2.crossM(normalPositions[2], normalPositions[0])
+                n0.crossM(hyperbolicPoints[0], hyperbolicPoints[1])
+                n1.crossM(hyperbolicPoints[1], hyperbolicPoints[2])
+                n2.crossM(hyperbolicPoints[2], hyperbolicPoints[0])
             }
         }
     }
@@ -168,3 +178,13 @@ value class TrianglePlanes(override val segment: MemorySegment) : SegmentWrapper
     }
 }
 
+/**
+ * Hyperbolic point modelled on hyperboloid, position satisfies satisfying x^2 + y^2 - t^2 = -1
+ */
+data class HyperbolicPoint(val x: Float, val y: Float) {
+    val t: Float = sqrt(x * x + y * y + 1f)
+
+    fun distanceTo(other: HyperbolicPoint) {
+
+    }
+}
