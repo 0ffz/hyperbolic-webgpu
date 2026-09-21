@@ -4,6 +4,7 @@ import io.ygdrasil.webgpu.*
 import korlibs.math.geom.Vector2I
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import me.dvyy.engine.InputEvent
 import me.dvyy.engine.InputState
 import me.dvyy.engine.core.coroutines.TriggeredCoroutineDispatcher
 import me.dvyy.engine.core.resources.GPUResourceManager
@@ -47,7 +48,8 @@ class Engine(
         return SceneHandle(scenes.lastIndex.toLong()) //TODO generations
     }
 
-    private var windowSize: Vector2I = Vector2I.ZERO
+    private var windowSize: Vector2I = Vector2I.ZERO //TODO single source of truth for this is lower down
+
     fun resizeWindow(size: Vector2I) { // TODO not sure if this can be called off thread, maybe resize in update loop?
         if (size.x <= 0 || size.y <= 0) return // Ignore minimization
 //        val wgpuContext = glfwContext.wgpuContext
@@ -64,7 +66,7 @@ class Engine(
 
     fun processEvents() {
         inputState.events.forEach { event ->
-            scenes.forEach { it.onInput.forEach { it() } }
+            scenes.forEach { it.onInput[event]?.invoke(inputState) }
         }
         inputState.events.clear()
     }
@@ -75,7 +77,7 @@ class Engine(
         scenes.forEach {
             it.onUpdate.forEach { it(updateContext) }
         }
-        with(RenderStage()) {
+        with(RenderStage(wgpuContext.device)) {
             graph.setup()
             graph.compile()
             graph.execute()
@@ -96,7 +98,7 @@ annotation class RenderGraphDSL
  * Stage when we prepare and call rendering operations, single thread, should be safe to read/write GPU resources, create new ones, send commands.
  */
 @RenderGraphDSL
-class RenderStage
+class RenderStage(val device: GPUDevice)
 
 sealed interface LoadOp {
     val gpuLoadOp: GPULoadOp
@@ -147,8 +149,9 @@ class RenderPassBuilder {
 
 @RenderGraphDSL
 class InputContext() {
+    val map = mutableMapOf<InputEvent, InputState.() -> Unit>()
     fun onCursorMove(block: InputState.() -> Unit) {
-        TODO()
+        map[InputEvent.MOUSE_MOVE] = block
     }
 }
 

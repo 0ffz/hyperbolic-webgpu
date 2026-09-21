@@ -39,7 +39,7 @@ let projection = PoincareDiskProjection();
 VertexOutput vertexMain(uint vertexId: SV_VertexID) {
   VertexInput input = vertexBuffer[vertexId];
   VertexOutput output;
-  output.position = float4(input.position, uniforms.viewport.x * 0.0, 1.0);
+  output.position = mul(uniforms.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
   output.fragUV = input.uv;
   output.fragPosition = input.position;
   var planes = planesBuffer[input.planesIndex];

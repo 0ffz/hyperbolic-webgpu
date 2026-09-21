@@ -1,3 +1,5 @@
+package me.dvyy.engine.ui
+
 import me.dvyy.engine.structs.Struct
 import me.dvyy.engine.structs.Vec4fStruct
 import me.dvyy.memorysegment.MemorySegment
@@ -13,6 +15,8 @@ value class UiQuad(override val segment: MemorySegment) : SegmentWrapper {
 
     companion object : Struct<UiQuad> {
         override val byteSize = 16uL * 3uL
+        override fun wrap(segment: MemorySegment): UiQuad = UiQuad(segment)
+
         override val members = listOf(
             Vec4fStruct,
             Vec4fStruct,

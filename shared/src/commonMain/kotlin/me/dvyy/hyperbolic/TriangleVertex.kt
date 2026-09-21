@@ -1,14 +1,12 @@
+package me.dvyy.hyperbolic
+
 import io.ygdrasil.webgpu.GPUVertexFormat
 import io.ygdrasil.webgpu.VertexAttribute
 import io.ygdrasil.webgpu.VertexBufferLayout
 import me.dvyy.engine.structs.Struct
 import me.dvyy.engine.structs.Vec2fStruct
 import me.dvyy.engine.structs.Vec3fStruct
-import me.dvyy.memorysegment.MemorySegment
-import me.dvyy.memorysegment.SegmentWrapper
-import me.dvyy.memorysegment.getInt
-import me.dvyy.memorysegment.setInt
-import me.dvyy.memorysegment.slice
+import me.dvyy.memorysegment.*
 import kotlin.jvm.JvmInline
 
 @JvmInline
@@ -21,6 +19,8 @@ value class TriangleVertex(override val segment: MemorySegment) : SegmentWrapper
 
     companion object : Struct<TriangleVertex> {
         override val byteSize = 24uL
+        override fun wrap(segment: MemorySegment): TriangleVertex = TriangleVertex(segment)
+
         override val members = listOf(
             Vec3fStruct,
             Vec2fStruct,

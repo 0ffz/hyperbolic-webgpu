@@ -1,13 +1,12 @@
 import io.ygdrasil.webgpu.writeInto
 import korlibs.memory.buildByteArray
+import me.dvyy.hyperbolic.BufferData
+import me.dvyy.hyperbolic.TriangleVertex
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.copyTo
 import me.dvyy.memorysegment.memorySegmentOf
-import me.dvyy.memorysegment.setFloat
-import me.dvyy.memorysegment.slice
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.DataView
-import org.khronos.webgl.Float32Array
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -42,8 +41,8 @@ class ArrayTests {
     @Test
     fun `should layout bytes correctly`() {
         val dest = memorySegmentOf(24 * 3)
-        val created = Cube.vertices.segment
-        Cube.cubeVertexArray.writeInto(dest.view.buffer)
+        val created = BufferData.vertices.segment
+        BufferData.cubeVertexArray.writeInto(dest.view.buffer)
         assertEquals(
             created.view.buffer.toByteArray().toList(),
             dest.view.buffer.toByteArray().toList()

@@ -11,7 +11,10 @@ abstract class InputState {
         protected set
     var isMiddleClick: Boolean = false
         protected set
-
+    var released: Boolean = true
+        protected set
+    var started: Boolean = true
+        protected set
     val events = mutableListOf<InputEvent>()
 
     fun receiveEvent(inputEvent: InputEvent) {

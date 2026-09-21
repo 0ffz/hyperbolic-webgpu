@@ -10,6 +10,7 @@ import me.dvyy.engine.core.Engine
 import me.dvyy.engine.InputEvent
 import me.dvyy.engine.InputState
 import me.dvyy.engine.core.Scene
+import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*
 
 // ~60 Frame per second
@@ -26,6 +27,8 @@ fun main() {
         )
         val glfwInputState = object : InputState() {
             fun onMouseButton(button: Int, action: Int) {
+                released = action == GLFW_RELEASE
+                started = action == GLFW_PRESS
                 when (button) {
                     GLFW_MOUSE_BUTTON_LEFT -> isLeftClick = action != GLFW_RELEASE
                     GLFW_MOUSE_BUTTON_RIGHT -> isRightClick = action != GLFW_RELEASE
@@ -42,6 +45,7 @@ fun main() {
 
         val engine = Engine(glfwContext.wgpuContext, glfwInputState)
 
+        engine.resizeWindow(Vector2I(glfwContext.wgpuContext.renderingContext.width.toInt(), glfwContext.wgpuContext.renderingContext.height.toInt()))
         // Handle inputs
         glfwSetMouseButtonCallback(glfwContext.windowHandler) { _, button, action, modifiers -> glfwInputState.onMouseButton(button, action) }
         glfwSetCursorPosCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onMouseMove(x, y) }
@@ -52,14 +56,14 @@ fun main() {
         glfwSetFramebufferSizeCallback(glfwContext.windowHandler) { window, width, height ->
             if (width <= 0 || height <= 0) return@glfwSetFramebufferSizeCallback // Ignore minimization
             val wgpuContext = glfwContext.wgpuContext
-            wgpuContext.surface.configure(
-                SurfaceConfiguration(
-                    device = wgpuContext.device,
-                    format = wgpuContext.renderingContext.textureFormat,
-                    usage = setOf(GPUTextureUsage.RenderAttachment),
-                    alphaMode = CompositeAlphaMode.Opaque
-                )
-            )
+//            wgpuContext.surface.configure(
+//                SurfaceConfiguration(
+//                    device = wgpuContext.device,
+//                    format = wgpuContext.renderingContext.textureFormat,
+//                    usage = setOf(GPUTextureUsage.RenderAttachment),
+//                    alphaMode = CompositeAlphaMode.Opaque
+//                )
+//            )
             engine.resizeWindow(Vector2I(wgpuContext.renderingContext.width.toInt(), wgpuContext.renderingContext.height.toInt()))
         }
 

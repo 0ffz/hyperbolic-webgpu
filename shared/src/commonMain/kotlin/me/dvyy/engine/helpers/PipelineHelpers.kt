@@ -1,3 +1,6 @@
+package me.dvyy.engine.helpers
+
+import asMemorySegment
 import io.ygdrasil.webgpu.*
 import me.dvyy.engine.core.resources.Resource
 import me.dvyy.engine.core.resources.asResource

@@ -3,11 +3,9 @@ package me.dvyy.engine.core
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import me.dvyy.engine.core.resources.GPUResourceManager
-import me.dvyy.engine.core.resources.ResourceOwner
-import me.dvyy.engine.core.resources.ResourceScope
-import me.dvyy.engine.core.resources.closing
-import me.dvyy.engine.core.resources.unaryPlus
+import me.dvyy.engine.InputEvent
+import me.dvyy.engine.InputState
+import me.dvyy.engine.core.resources.*
 
 @RenderGraphDSL
 data class Scene(
@@ -16,14 +14,15 @@ data class Scene(
     override val resources: ResourceOwner = ResourceOwner(),
 ) : ResourceScope {
     internal val onUpdate = mutableListOf<FrameContext.() -> Unit>()
-    internal val onInput = mutableListOf<() -> Unit>()
+    //TODO multiple input declarations
+    internal val onInput = mutableMapOf<InputEvent, InputState.() -> Unit>()
 
     fun onUpdate(block: FrameContext.() -> Unit) {
         onUpdate += block
     }
 
     fun input(block: InputContext.() -> Unit) {
-
+        onInput.putAll(InputContext().apply(block).map)
     }
 
     private val job = Job(ApplicationScope.job)

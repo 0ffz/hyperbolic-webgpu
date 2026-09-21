@@ -1,14 +1,20 @@
 package me.dvyy.engine.core.resources
 
-import createAndWriteBuffer
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
 import korlibs.io.async.runBlockingNoJs
 import korlibs.math.geom.SizeI
 import kotlinx.coroutines.CoroutineScope
+import me.dvyy.engine.buffers.StorageBuffer
+import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.AppDispatchers
+import me.dvyy.engine.helpers.createAndWriteBuffer
+import me.dvyy.engine.structs.Struct
+import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.asMemorySegment
+import me.dvyy.memorysegment.memorySegmentOf
+import me.dvyy.memorysegment.wrap
 import me.dvyy.shared.generated.resources.Res
 import kotlin.jvm.JvmInline
 
@@ -62,13 +68,26 @@ class GPUResourceManager(
 
     // Persistent - lifetime tied to caller
     context(resources: ResourceScope)
-    fun buffer(
+    private fun buffer(
         usage: GPUBufferUsageFlags,
         initialData: SegmentWrapper,
     ): BufferHandle {
         val buffer = +device.createAndWriteBuffer(usage = usage, initialData)
         buffers.add(buffer)
         return BufferHandle(buffers.lastIndex.toLong())
+    }
+
+    context(resources: ResourceScope)
+    fun <T: SegmentWrapper> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
+        val data = memorySegmentOf(count * struct.byteSize.toInt())
+        val gpuBuffer = buffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
+        return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
+    }
+    context(resources: ResourceScope)
+    fun <T: SegmentWrapper> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
+        val data = memorySegmentOf(struct.byteSize.toInt())
+        val gpuBuffer = buffer(setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
+        return UniformBuffer(struct, data, resolve(gpuBuffer), gpuBuffer)
     }
 
     context(resources: ResourceScope)

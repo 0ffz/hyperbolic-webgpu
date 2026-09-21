@@ -1,13 +1,12 @@
 package me.dvyy.engine.core
 
-import encodeCommand
 import io.ygdrasil.webgpu.*
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResolvedTexture
 import me.dvyy.engine.core.resources.ResourceOwner
-import me.dvyy.engine.core.resources.TextureHandle
 import me.dvyy.engine.core.resources.unaryPlus
-import renderPass
+import me.dvyy.engine.helpers.encodeCommand
+import me.dvyy.hyperbolic.renderPass
 import kotlin.jvm.JvmInline
 
 @JvmInline

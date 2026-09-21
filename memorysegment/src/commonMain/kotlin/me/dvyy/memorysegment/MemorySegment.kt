@@ -45,6 +45,15 @@ interface SegmentWrapper {
     val segment: MemorySegment
 }
 
+fun MemorySegment.wrap() = object:SegmentWrapper {
+    override val segment: MemorySegment = this@wrap
+}
+inline operator fun <T : SegmentWrapper> T.invoke(block: T.() -> Unit) {
+    apply { block(this) }
+}
+
+
+
 class Ptr<T : SegmentWrapper>(
     override val segment: MemorySegment,
     val itemSize: ULong,
