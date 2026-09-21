@@ -1,0 +1,163 @@
+package me.dvyy.engine.core.resources
+
+import createAndWriteBuffer
+import io.ygdrasil.webgpu.*
+import korlibs.image.format.PNG
+import korlibs.io.async.runBlockingNoJs
+import korlibs.math.geom.SizeI
+import kotlinx.coroutines.CoroutineScope
+import me.dvyy.engine.core.AppDispatchers
+import me.dvyy.memorysegment.SegmentWrapper
+import me.dvyy.memorysegment.asMemorySegment
+import me.dvyy.shared.generated.resources.Res
+import kotlin.jvm.JvmInline
+
+sealed interface Size {
+    data class Relative(val widthPercent: Float = 1f, val heightPercent: Float = 1f) : Size
+    data class Fixed(val width: Int, val height: Int) : Size
+}
+
+interface ResourceKey {
+    data class Texture(
+        val size: SizeI,
+        val format: GPUTextureFormat,
+    )
+
+    data class Buffer(val size: Int, val usage: GPUBufferUsageFlags)
+}
+
+interface Recipes {
+    data class Texture(
+        val size: Size,
+    )
+}
+
+/**
+ * Helper class most GPU-related things are allocated by, ensures a resource is always
+ * assigned to a [ResourceScope] when created.
+ *
+ * All resources here are **physical**, i.e. they map to real GPU objects and do real allocations.
+ * Transient resources (ex. swapchain image) are declared in and managed by the [me.dvyy.engine.core.FrameGraph].
+ */
+class GPUResourceManager(
+    private val device: GPUDevice,
+) {
+    val scope = CoroutineScope(AppDispatchers.Frontend)
+
+    //    val physicalBuffers = ResourcePool<ResourceKey.Buffer, GPUBuffer>(4096)
+    val buffers = mutableListOf<GPUBuffer>() // TODO resource reuse
+
+//    context(resources: ResourceScope)
+//    fun texture(descriptor: TextureDescriptor): TextureHandle {
+//        device.createTexture(descriptor)
+//    }
+
+    context(resources: ResourceScope)
+    fun loadTexture(path: String): TextureHandle {
+        val texture = runBlockingNoJs {
+            PNG.read(Res.readBytes(path)).toBMP32().ints.asMemorySegment()
+        }
+        TODO()
+    }
+
+    // Persistent - lifetime tied to caller
+    context(resources: ResourceScope)
+    fun buffer(
+        usage: GPUBufferUsageFlags,
+        initialData: SegmentWrapper,
+    ): BufferHandle {
+        val buffer = +device.createAndWriteBuffer(usage = usage, initialData)
+        buffers.add(buffer)
+        return BufferHandle(buffers.lastIndex.toLong())
+    }
+
+    context(resources: ResourceScope)
+    fun sampler(code: String, entry: String): ShaderDefinition {
+        TODO()
+    }
+
+    fun resolve(buffer: BufferHandle): GPUBuffer {
+        return buffers[buffer.id.toInt()]
+    }
+
+//    context(renderContext: RenderStage)
+//    fun resolve(resizable: TextureHandle): ResolvedTexture {
+//        val recipe = getRecipe(resizable)
+//        renderContext.windowSize
+////        device.createTexture(
+////            TextureDescriptor(
+////                size = extent,
+////                format = GPUTextureFormat.Depth24Plus,
+////                usage = setOf(GPUTextureUsage.RenderAttachment),
+////            )
+////        )
+//        TODO()
+//    }
+}
+
+//class ResourcePool<K, V : AutoCloseable>(
+//    capacity: Int,
+//) {
+//    private val keys = mutableListOf<K?>()
+//    private val items = mutableListOf<V?>()
+//    private val generations = IntArray(capacity) { 1 }
+//    private val versions = IntArray(capacity) { 1 }
+//    private val freeIndices = IntArray(capacity) { it }
+//    private var freeCount = capacity
+//
+//    fun allocate(key: K, value: () -> V): Long {
+//        require(freeCount > 0) { "Pool exhausted!" }
+//
+//        for (index in freeIndices) {
+//            if (items)
+//        }
+//        // Pop an available index off the top of the free list
+//        freeCount--
+//        val index = freeIndices[freeCount]
+//
+//        val currentGen = generations[index]
+//        return currentGen.toLong().shl(32) or index.toLong()
+//    }
+//
+//    operator fun get(handle: Long): V? {
+//        require((handle shr 32).toInt() == generations[handle.toInt()]) { "Generation mismatch on resource!" }
+//        return items[handle.toInt()]
+//    }
+//
+//    fun free(handle: Long) {
+//        val index = handle.toInt()
+//        if ((handle shr 32).toInt() == generations[index]) {
+////            items[index]?.close()
+//            items[index] = null
+//            generations[index]++
+//            freeIndices[freeCount] = index
+//            freeCount++
+//        }
+//    }
+//}
+
+data class ResolvedTexture(
+    val texture: GPUTexture,
+    val view: GPUTextureView,
+) {
+    val format get() = texture.format
+}
+
+data class ShaderDefinition(
+    val code: String,
+    val entry: String,
+)
+
+data class Shader(
+    val module: GPUShaderModule,
+    val entry: String,
+)
+
+@JvmInline
+value class ShaderModuleHandle(val id: Long)
+
+@JvmInline
+value class BufferHandle(val id: Long)
+
+@JvmInline
+value class TextureHandle(val id: Long)

@@ -1,3 +1,5 @@
+import me.dvyy.engine.structs.Struct
+import me.dvyy.engine.structs.Vec4fStruct
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.slice
@@ -9,9 +11,9 @@ value class UiQuad(override val segment: MemorySegment) : SegmentWrapper {
     val color get() = Vec4fStruct(segment.slice(16, 16))
     val atlasBounds get() = Vec4fStruct(segment.slice(32, 16))
 
-    companion object : StructLayout {
+    companion object : Struct<UiQuad> {
         override val byteSize = 16uL * 3uL
-        override val members: List<StructLayout> = listOf(
+        override val members = listOf(
             Vec4fStruct,
             Vec4fStruct,
             Vec4fStruct,

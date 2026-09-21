@@ -1,3 +1,5 @@
+package me.dvyy.engine.structs
+
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.getFloat
@@ -18,10 +20,10 @@ value class Vec2fStruct(override val segment: MemorySegment) : SegmentWrapper {
         this.y = y
     }
 
-    companion object : StructLayout {
+    companion object : Struct<Vec2fStruct> {
         override val byteSize = 8uL
         override val alignment = 8uL
-        override val members = listOf(StructLayout.FloatLayout, StructLayout.FloatLayout)
+        override val members = listOf(Struct.Float, Struct.Float)
     }
 }
 
@@ -37,10 +39,10 @@ value class Vec3fStruct(override val segment: MemorySegment) : SegmentWrapper {
         get() = segment.getFloat(8)
         set(value) = segment.setFloat(8, value)
 
-    companion object : StructLayout {
+    companion object : Struct<Vec3fStruct> {
         override val byteSize = 12uL
         override val alignment = 16uL
-        override val members = listOf(StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout)
+        override val members = listOf(Struct.Float, Struct.Float, Struct.Float)
     }
 }
 
@@ -59,9 +61,9 @@ value class Vec4fStruct(override val segment: MemorySegment) : SegmentWrapper {
         get() = segment.getFloat(12)
         set(value) = segment.setFloat(12, value)
 
-    companion object : StructLayout {
+    companion object : Struct<Vec4fStruct> {
         override val byteSize = 16uL
         override val alignment = 16uL
-        override val members = listOf(StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout, StructLayout.FloatLayout)
+        override val members = listOf(Struct.Float, Struct.Float, Struct.Float, Struct.Float)
     }
 }

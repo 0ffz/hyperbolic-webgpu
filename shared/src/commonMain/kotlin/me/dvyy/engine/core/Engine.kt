@@ -1,0 +1,174 @@
+package me.dvyy.engine.core
+
+import io.ygdrasil.webgpu.*
+import korlibs.math.geom.Vector2I
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import me.dvyy.engine.InputState
+import me.dvyy.engine.core.coroutines.TriggeredCoroutineDispatcher
+import me.dvyy.engine.core.resources.GPUResourceManager
+import me.dvyy.engine.core.resources.TextureHandle
+import kotlin.coroutines.CoroutineContext
+import kotlin.jvm.JvmInline
+
+/**
+ * Class responsible for initializing cross-platform wgpu resources and managing scenes.
+ *
+ * Individual platforms are responsible for maintaining [inputState] and passing events like [processEvents], [resizeWindow], [update].
+ */
+class Engine(
+    private val wgpuContext: WGPUContext,
+    private val inputState: InputState,
+) {
+    val gpuResources = GPUResourceManager(wgpuContext.device)
+    val pipelineCache = PipelineCache(wgpuContext.device, gpuResources)
+    val graph = FrameGraph(wgpuContext, gpuResources, pipelineCache)
+    var frame = 0
+        private set
+    private val scenes = mutableListOf<Scene>()
+
+    init {
+        with(wgpuContext) {
+            val alphaMode = CompositeAlphaMode.Inherit.takeIf { surface.supportedAlphaMode.contains(it) } ?: CompositeAlphaMode.Opaque
+            surface.configure(
+                SurfaceConfiguration(
+                    device = device,
+                    format = renderingContext.textureFormat,
+                    usage = setOf(GPUTextureUsage.RenderAttachment),
+                    alphaMode = alphaMode
+                )
+            )
+        }
+    }
+
+    fun scene(builder: Scene.() -> Unit): SceneHandle {
+        val scene = Scene(gpuResources, graph).apply(builder)
+        scenes += scene
+        return SceneHandle(scenes.lastIndex.toLong()) //TODO generations
+    }
+
+    private var windowSize: Vector2I = Vector2I.ZERO
+    fun resizeWindow(size: Vector2I) { // TODO not sure if this can be called off thread, maybe resize in update loop?
+        if (size.x <= 0 || size.y <= 0) return // Ignore minimization
+//        val wgpuContext = glfwContext.wgpuContext
+        wgpuContext.surface.configure(
+            SurfaceConfiguration(
+                device = wgpuContext.device,
+                format = wgpuContext.renderingContext.textureFormat,
+                usage = setOf(GPUTextureUsage.RenderAttachment),
+                alphaMode = CompositeAlphaMode.Opaque
+            )
+        )
+        windowSize = size
+    }
+
+    fun processEvents() {
+        inputState.events.forEach { event ->
+            scenes.forEach { it.onInput.forEach { it() } }
+        }
+        inputState.events.clear()
+    }
+
+    fun update(currentTimeMillis: Long) {
+        frame += 1
+        val updateContext = FrameContext(windowSize, frame)
+        scenes.forEach {
+            it.onUpdate.forEach { it(updateContext) }
+        }
+        with(RenderStage()) {
+            graph.setup()
+            graph.compile()
+            graph.execute()
+        }
+        wgpuContext.surface.present()
+    }
+}
+
+data class FrameContext(
+    val windowSize: Vector2I,
+    val frame: Int,
+)
+
+@DslMarker
+annotation class RenderGraphDSL
+
+/**
+ * Stage when we prepare and call rendering operations, single thread, should be safe to read/write GPU resources, create new ones, send commands.
+ */
+@RenderGraphDSL
+class RenderStage
+
+sealed interface LoadOp {
+    val gpuLoadOp: GPULoadOp
+    object Load : LoadOp  {
+        override val gpuLoadOp: GPULoadOp = GPULoadOp.Load
+    }
+    data class Clear(val clearValue: GPUColor) : LoadOp {
+        override val gpuLoadOp: GPULoadOp = GPULoadOp.Clear
+    }
+}
+
+data class RenderTarget(
+    val texture: TransientTextureHandle,
+    val loadOp: LoadOp,
+)
+//@RenderGraphDSL
+class RenderPassBuilder {
+    val usedMaterials = mutableListOf<MaterialInstance<*>>()
+    var execute: context(RenderStage, FrameGraphExecuteContext) (cmd: GPURenderPassEncoder) -> Unit = {}
+    val fragmentTargets = mutableListOf<RenderTarget>()
+    var depthTarget: RenderTarget? = null
+
+    fun uses(material: MaterialInstance<*>) {
+        usedMaterials += material
+    }
+
+    fun uses(texture: TextureHandle) {}
+    fun write(
+        texture: TransientTextureHandle,
+        loadOp: LoadOp = LoadOp.Clear(Color(0.0, 0.0, 0.0, 1.0)),
+//        storeOp: GPUStoreOp = GPUStoreOp.Store,
+    ) {
+        fragmentTargets += RenderTarget(texture, loadOp)
+    }
+
+    fun writeDepth(
+        texture: TransientTextureHandle,
+        loadOp: LoadOp = LoadOp.Clear(Color(0.0, 0.0, 0.0, 1.0)),
+//        storeOp: GPUStoreOp = GPUStoreOp.Store, //TODO add remaining parameters
+    ) {
+        depthTarget = RenderTarget(texture, loadOp)
+    }
+
+    fun execute(block: context(RenderStage, FrameGraphExecuteContext) (cmd: GPURenderPassEncoder) -> Unit) {
+        execute = block
+    }
+}
+
+@RenderGraphDSL
+class InputContext() {
+    fun onCursorMove(block: InputState.() -> Unit) {
+        TODO()
+    }
+}
+
+
+@JvmInline
+value class SceneHandle(val handle: Long) {
+
+}
+
+@JvmInline
+value class RenderPassHandle(val handle: Long) {
+
+}
+
+object ApplicationScope : CoroutineScope {
+    val job = Job()
+    override val coroutineContext: CoroutineContext = job
+}
+
+object AppDispatchers {
+    val Frontend = TriggeredCoroutineDispatcher("Frontend")
+    val Backend = TriggeredCoroutineDispatcher("Backend")
+}

@@ -1,15 +1,15 @@
 import io.ygdrasil.webgpu.GPUVertexFormat
 import korlibs.io.async.runBlockingNoJs
-import korlibs.math.geom.Matrix3
-import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector3F
 import kotlinx.serialization.json.Json
 import me.dvyy.engine.core.text.MSDFAtlas
+import me.dvyy.engine.structs.Struct
+import me.dvyy.engine.structs.Vec2fStruct
+import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.memorysegment.*
 import me.dvyy.shared.generated.resources.Res
 import kotlin.jvm.JvmInline
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 object Cube {
@@ -101,8 +101,12 @@ object Cube {
     val hyperbolicPoints = mutableListOf(point(0f, 1f), point(-100f, -100f), point(1f, 0f))
 
     val planes = Ptr(memorySegmentOf(TrianglePlanes.byteSize.toInt() * 1), TrianglePlanes.byteSize, ::TrianglePlanes)
-    val uiUniforms = UiUniforms(memorySegmentOf(16))
+    val uiUniforms = CameraUniforms(memorySegmentOf(16))
 
+    init {
+//        updateVertices(-1f, -1f)
+        recomputePlanes()
+    }
     fun updateVertices(x: Float, y: Float) {
         val closestPoint = hyperbolicPoints.minBy {
             val screen = it.toPoincareDisk()
@@ -122,6 +126,7 @@ object Cube {
         vertices[3].position(maxX, maxY)
     }
 
+
     fun recomputePlanes() {
         planes.also {
             it[0] {
@@ -134,17 +139,22 @@ object Cube {
 }
 
 @JvmInline
-value class UiUniforms(override val segment: MemorySegment) : SegmentWrapper {
+value class CameraUniforms(override val segment: MemorySegment) : SegmentWrapper {
     val viewport get() = Vec2fStruct(segment.slice(0, 8))
-}
+    companion object: Struct<CameraUniforms> {
+        override val members = listOf(Vec2fStruct)
+        override val byteSize = 8uL
 
-fun StructLayout.toVertexFormats(): List<GPUVertexFormat> {
-    return when (this) {
-        Vec2fStruct -> listOf(GPUVertexFormat.Float32x2)
-        Vec3fStruct -> listOf(GPUVertexFormat.Float32x3)
-        else -> members.flatMap { it.toVertexFormats() }
     }
 }
+
+//fun Struct.toVertexFormats(): List<GPUVertexFormat> {
+//    return when (this) {
+//        Vec2fStruct -> listOf(GPUVertexFormat.Float32x2)
+//        Vec3fStruct -> listOf(GPUVertexFormat.Float32x3)
+//        else -> members.flatMap { it.toVertexFormats() }
+//    }
+//}
 
 //fun StructLayout.toVertexBufferLayout() {
 //    toVertexFormats().mapIndexed { index, format ->
@@ -152,11 +162,11 @@ fun StructLayout.toVertexFormats(): List<GPUVertexFormat> {
 //    }
 //}
 
-class SegmentBuilder<T : SegmentWrapper>() {
-    inline fun add(block: T.() -> Unit) {
-
-    }
-}
+//class SegmentBuilder<T : SegmentWrapper>() {
+//    inline fun add(block: T.() -> Unit) {
+//
+//    }
+//}
 
 inline operator fun <T : SegmentWrapper> T.invoke(block: T.() -> Unit) {
     apply { block(this) }
@@ -168,9 +178,9 @@ value class TrianglePlanes(override val segment: MemorySegment) : SegmentWrapper
     val n1 get() = Vec3fStruct(segment.slice(16, 12))
     val n2 get() = Vec3fStruct(segment.slice(32, 12))
 
-    companion object : StructLayout {
+    companion object : Struct<TrianglePlanes> {
         override val byteSize = 48uL
-        override val members: List<StructLayout> = listOf(
+        override val members = listOf(
             Vec3fStruct,
             Vec3fStruct,
             Vec3fStruct,

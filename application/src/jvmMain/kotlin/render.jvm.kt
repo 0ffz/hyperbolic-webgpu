@@ -24,7 +24,7 @@ val callback = WGPULogCallback.allocate(globalMemory) { level, cMessage, userdat
 }
 
 fun initLog() {
-    wgpuSetLogLevel(WGPULogLevel_Trace)
+    wgpuSetLogLevel(WGPULogLevel_Debug)
     wgpuSetLogCallback(callback, globalMemory.bufferOfAddress(callback.handler).handler)
 }
 

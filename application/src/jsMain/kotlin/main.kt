@@ -4,7 +4,6 @@ import io.ygdrasil.webgpu.asInt
 import io.ygdrasil.webgpu.asJsNumber
 import io.ygdrasil.webgpu.autoClosableContext
 import io.ygdrasil.webgpu.canvasContextRenderer
-import korlibs.memory.toInt64
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch

@@ -1,11 +1,6 @@
 import "../hyperbolic";
+import "../uniforms";
 
-struct Uniforms {
-  float4x4 modelViewProjectionMatrix;
-  // float3 n0; // crossM(A, B)
-  // float3 n1; // crossM(B, C)
-  // float3 n2; // crossM(C, A)
-};
 
 struct TrianglePlanes {
   HyperbolicPoint n0;
@@ -15,7 +10,9 @@ struct TrianglePlanes {
 
 [vk::binding(0, 0)]
 ConstantBuffer<Uniforms> uniforms : register(b0, space0);
-[vk::binding(1, 0)]
+[vk::binding(0, 1)]
+StructuredBuffer<VertexInput> vertexBuffer;
+[vk::binding(1, 1)]
 StructuredBuffer<TrianglePlanes> planesBuffer;
 
 struct VertexInput {
@@ -39,9 +36,10 @@ struct VertexOutput {
 let projection = PoincareDiskProjection();
 
 [shader("vertex")]
-VertexOutput vertexMain(VertexInput input) {
+VertexOutput vertexMain(uint vertexId: SV_VertexID) {
+  VertexInput input = vertexBuffer[vertexId];
   VertexOutput output;
-  output.position = mul(uniforms.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
+  output.position = float4(input.position, uniforms.viewport.x * 0.0, 1.0);
   output.fragUV = input.uv;
   output.fragPosition = input.position;
   var planes = planesBuffer[input.planesIndex];
