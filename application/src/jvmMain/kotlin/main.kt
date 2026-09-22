@@ -27,8 +27,8 @@ fun main() {
         )
         val glfwInputState = object : InputState() {
             fun onMouseButton(button: Int, action: Int) {
-                released = action == GLFW_RELEASE
-                started = action == GLFW_PRESS
+//                released = action == GLFW_RELEASE
+//                started = action == GLFW_PRESS
                 when (button) {
                     GLFW_MOUSE_BUTTON_LEFT -> isLeftClick = action != GLFW_RELEASE
                     GLFW_MOUSE_BUTTON_RIGHT -> isRightClick = action != GLFW_RELEASE

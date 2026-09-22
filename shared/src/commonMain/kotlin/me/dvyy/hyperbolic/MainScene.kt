@@ -1,17 +1,15 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.*
-import korlibs.math.geom.Matrix4
-import korlibs.math.geom.Vector2F
-import korlibs.math.geom.Vector4F
-import korlibs.math.geom.toFloat
+import korlibs.math.geom.*
 import me.dvyy.engine.core.*
 import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.helpers.times
-import me.dvyy.hyperbolic.BufferData.crossM
-import me.dvyy.hyperbolic.BufferData.point
-import me.dvyy.hyperbolic.BufferData.toPoincareDisk
+import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.memorysegment.invoke
+import kotlin.math.acosh
+import kotlin.math.max
+import kotlin.math.sqrt
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -45,11 +43,11 @@ fun Scene.hyperbolicGeometryScene() {
     val trianglePlanesBuffer = gpuResources.storageBuffer(TrianglePlanes, 1)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
 
-    val hyperbolicPoints = mutableListOf(point(0f, 1f), point(-100f, -100f), point(1f, 0f))
+    val hyperbolicPoints = mutableListOf(hypPoint(0f, 1f), hypPoint(-100f, -100f), hypPoint(1f, 0f))
 
     fun updateVertices(index: Int, x: Float, y: Float) {
         if (index == -1) return
-        hyperbolicPoints[index] = point(x, y)
+        hyperbolicPoints[index] = hypPoint(x, y)
         val minX = hyperbolicPoints.minOf { it.toPoincareDisk().x }
         val maxX = hyperbolicPoints.maxOf { it.toPoincareDisk().x }
         val minY = hyperbolicPoints.minOf { it.toPoincareDisk().y }
@@ -80,7 +78,7 @@ fun Scene.hyperbolicGeometryScene() {
         writeDepth(depthTarget)
         uses(hypMaterial)
         execute { cmd -> // RenderPassDescriptor is created for us based on targets
-            verticesBuffer.upload()
+            verticesBuffer.upload() //TODO this should be done automatically by render graph or something else?
             trianglePlanesBuffer.upload()
             cameraUniforms.upload()
             cmd.draw(hypMaterial, hypGeometry)
@@ -127,38 +125,23 @@ fun Scene.hyperbolicGeometryScene() {
             matrix.write(invTransformationMatrix)
 //            viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
-
-
-//        gpuResources.upload(verticesBuffer, Cube.vertices)
-//        gpuResources.upload(trianglePlanesBuffer, Cube.planes)
-//        gpuResources.upload(verticesBuffer, Cube.uiUniforms)
-//
-//        transformationMatrix.copyToColumns().asArraybuffer {
-//            gpuResources.upload(uniformBuffer, 0u, it)
-//        }
-//        val colorView = gpuResources.resolve(colorTarget)
-//        val depthView = gpuResources.resolve(depthTarget)
-//        commands {
-//            renderPass(renderPassDescriptor) {
-//                //TODO
-//            }
-//        }
     }
     input {
         var selectedIndex: Int = -1
         onCursorMove {
-            if (released) selectedIndex = -1
+//            if (released) selectedIndex = -1
             if (isLeftClick) {
                 val screenPos = cursorPos.toFloat().fromPxToScreen()
                 val mag = screenPos.magnitude.coerceAtMost(0.99f)
                 val pos = (screenPos.normalized * mag).fromPoincareDisk() // ensure inside poincare disk
-                if (started) {
-                    val closestPoint = hyperbolicPoints.minBy {
-                        val screen = it.toPoincareDisk()
-                        screen.distanceTo(pos)
-                    }
+//                if (started) {
+                    val closestPoint = hyperbolicPoints.minByOrNull { -it.dotM(pos) }
+//                    val closestPoint = hyperbolicPoints.minBy {
+//                        val screen = it.toPoincareDisk()
+//                        screen.distanceTo(pos)
+//                    }
                     selectedIndex = hyperbolicPoints.indexOf(closestPoint)
-                }
+//                }
                 updateVertices(selectedIndex, pos.x, pos.y)
             }
         }
@@ -175,9 +158,9 @@ inline fun GPUCommandEncoder.renderPass(
 }
 
 
-fun Vector2F.fromPoincareDisk(): Vector2F {
+fun Vector2F.fromPoincareDisk(): Vector3F {
     val a = x * x + y * y
-    return Vector2F(2 * x / (1 - a), 2 * y / (1 - a))
+    return hypPoint(2 * x / (1 - a), 2 * y / (1 - a))
 }
 
 fun Vector2F.fromUpperHalfPlane(): Vector2F {
@@ -191,4 +174,34 @@ fun getTransformationMatrix(): Matrix4 {
     val ratio = frame.windowSize.x.toFloat() / frame.windowSize.y.toFloat()
     viewMatrix = viewMatrix.translated(0, 0, 0).scaled(1f * ratio, 1f, 1f, 1f)
     return (viewMatrix)
+}
+
+
+fun hypPoint(x: Float, y: Float): Vector3F {
+    return Vector3F(x, y, sqrt(x * x + y * y + 1f))
+}
+
+fun Vec3fStruct.crossM(a: Vector3F, b: Vector3F) {
+    x = a.y * b.z - a.z * b.y
+    y = a.z * b.x - a.x * b.z
+    z = -(a.x * b.y - a.y * b.x)
+}
+
+/** Minkowski inner product: x1*x2 + y1*y2 - z1*z2 */
+fun Vector3F.dotM(other: Vector3F): Float {
+    return x * other.x + y * other.y - z * other.z
+}
+/** Exact geodesic distance in the hyperboloid model */
+fun Vector3F.hyperbolicDistanceTo(other: Vector3F): Float {
+    val coshD = -this.dotM(other)
+    return acosh(max(1.0f, coshD))
+}
+
+
+fun Vector3F.toPoincareDisk(): Vector2F {
+    return Vector2F(x / (z + 1.0), y / (z + 1.0))
+}
+
+fun Vector3F.toUpperHalfPlane(): Vector2F {
+    return Vector2F(x / (z + y), 1 / (z - y))
 }
