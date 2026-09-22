@@ -1,14 +1,11 @@
 import ffi.LibraryLoader
-import io.ygdrasil.webgpu.CompositeAlphaMode
-import io.ygdrasil.webgpu.GPUTextureUsage
-import io.ygdrasil.webgpu.SurfaceConfiguration
 import io.ygdrasil.webgpu.glfwContextRenderer
 import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2I
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.Engine
-import me.dvyy.engine.InputEvent
-import me.dvyy.engine.InputState
+import me.dvyy.engine.core.InputEvent
+import me.dvyy.engine.core.InputState
 import me.dvyy.engine.core.Scene
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*

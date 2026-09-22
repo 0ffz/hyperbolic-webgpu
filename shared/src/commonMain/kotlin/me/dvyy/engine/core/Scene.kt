@@ -1,15 +1,13 @@
 package me.dvyy.engine.core
 
-import korlibs.math.geom.SizeI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import me.dvyy.engine.InputEvent
-import me.dvyy.engine.InputState
 import me.dvyy.engine.core.resources.*
 
 @RenderGraphDSL
 data class Scene(
+    val engine: Engine,
     val gpuResources: GPUResourceManager,
     val graph: FrameGraph,
     override val resources: ResourceOwner = ResourceOwner(),

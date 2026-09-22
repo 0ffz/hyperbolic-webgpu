@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MSDFAtlas(
     val atlas: Atlas,
+    val metrics: Metrics,
     val glyphs: List<Glyph>,
 ) {
     @Serializable
@@ -16,6 +17,16 @@ data class MSDFAtlas(
         val height: Int,
         val yOrigin: String,
     )
+    @Serializable
+    data class Metrics(
+        val emSize: Double,
+        val lineHeight: Double,
+        val ascender: Double,
+        val descender: Double,
+        val underlineY: Double,
+        val underlineThickness: Double,
+    )
+
 
     @Serializable
     data class Glyph(

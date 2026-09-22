@@ -1,4 +1,4 @@
-package me.dvyy.engine
+package me.dvyy.engine.core
 
 import korlibs.math.geom.Vector2D
 

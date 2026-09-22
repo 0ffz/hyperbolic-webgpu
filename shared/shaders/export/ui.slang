@@ -52,6 +52,9 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint vertexId: SV_Vertex
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
   // msdf sampling
+  if(input.fragUV.equals(float2(0,0))) {
+    return input.color;
+  }
   float4 msdf = material.texture.Sample(material.sampler, input.fragUV);
   float sd = median(msdf.rgb);
   float screenPxDistance = 8 * (sd - 0.5); //TODO the 8 is hardcoded right now, switch to uniform defined in MSDF json file

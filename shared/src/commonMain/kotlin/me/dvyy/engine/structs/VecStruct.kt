@@ -1,5 +1,6 @@
 package me.dvyy.engine.structs
 
+import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Matrix4
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.SegmentWrapper
@@ -84,6 +85,12 @@ value class Vec4fStruct(override val segment: MemorySegment) : SegmentWrapper {
         get() = segment.getFloat(12)
         set(value) = segment.setFloat(12, value)
 
+    operator fun invoke(color: Color) {
+        x = color.r.toFloat()
+        y = color.g.toFloat()
+        z = color.b.toFloat()
+        w = color.a.toFloat()
+    }
     companion object : Struct<Vec4fStruct> {
         override val byteSize = 16uL
         override val alignment = 16uL

@@ -4,8 +4,7 @@ import io.ygdrasil.webgpu.*
 import korlibs.math.geom.Vector2I
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import me.dvyy.engine.InputEvent
-import me.dvyy.engine.InputState
+import me.dvyy.engine.Time
 import me.dvyy.engine.core.coroutines.TriggeredCoroutineDispatcher
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.TextureHandle
@@ -19,7 +18,7 @@ import kotlin.jvm.JvmInline
  */
 class Engine(
     private val wgpuContext: WGPUContext,
-    private val inputState: InputState,
+     val inputState: InputState,
 ) {
     val gpuResources = GPUResourceManager(wgpuContext.device)
     val pipelineCache = PipelineCache(wgpuContext.device, gpuResources)
@@ -27,6 +26,7 @@ class Engine(
     var frame = 0
         private set
     private val scenes = mutableListOf<Scene>()
+
 
     init {
         with(wgpuContext) {
@@ -43,7 +43,7 @@ class Engine(
     }
 
     fun scene(builder: Scene.() -> Unit): SceneHandle {
-        val scene = Scene(gpuResources, graph).apply(builder)
+        val scene = Scene(this, gpuResources, graph).apply(builder)
         scenes += scene
         return SceneHandle(scenes.lastIndex.toLong()) //TODO generations
     }
@@ -74,6 +74,7 @@ class Engine(
 
     fun update(currentTimeMillis: Long) {
         frame += 1
+        Time.incrementFrameTime()
         val updateContext = FrameContext(windowSize, frame)
         AppDispatchers.Frontend.executeDispatchedTasks() //TODO launch async so this can run while backend runs
         scenes.forEach {
@@ -156,6 +157,9 @@ class InputContext() {
     val map = mutableMapOf<InputEvent, InputState.() -> Unit>()
     fun onCursorMove(block: InputState.() -> Unit) {
         map[InputEvent.MOUSE_MOVE] = block
+    }
+    fun onCursorClick(block: InputState.() -> Unit) {
+        map[InputEvent.MOUSE_BUTTON] = block
     }
 }
 

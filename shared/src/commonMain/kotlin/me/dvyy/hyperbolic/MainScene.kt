@@ -1,17 +1,16 @@
 package me.dvyy.hyperbolic
 
-import io.ygdrasil.webgpu.*
+import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.*
+import me.dvyy.engine.Time
 import me.dvyy.engine.core.*
-import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
-import me.dvyy.engine.ui.UiMaterial
+import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.memorysegment.invoke
-import kotlin.math.acosh
-import kotlin.math.max
-import kotlin.math.sqrt
+import kotlin.random.Random
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -72,11 +71,10 @@ fun Scene.hyperbolicGeometryScene() {
     val uiBuffers = UiResources(resources, gpuResources)
     val uiMaterial = UiMaterial.instance {
         camera set cameraUniforms
-        quads set uiBuffers.quadData
+        quads set uiBuffers.primitiveQuadData
         texture set uiBuffers.texture
         sampler set uiBuffers.sampler
     }
-    val uiGeometry = Geometry.FromBuffers(6, instances = uiBuffers.quadData.count.toInt())
 
     graph.renderPass("Hyperbolic geometry") {
         write(colorTarget, LoadOp.Clear(Color(0.35, 0.35, 0.35, 1.0)))
@@ -89,14 +87,14 @@ fun Scene.hyperbolicGeometryScene() {
             cmd.draw(hypMaterial, hypGeometry)
         }
     }
-
-    graph.renderPass("UI") {
+    graph.renderPass("UI Primitives") {
         write(colorTarget, LoadOp.Load) // overlay on existing
         writeDepth(depthTarget)
         uses(uiMaterial)
         execute { cmd ->
-            uiBuffers.quadData.upload()
-            cmd.draw(uiMaterial, uiGeometry)
+            uiBuffers.primitiveQuadData.upload()
+            val uiPrimitiveGeometry = Geometry.FromBuffers(6, instances = uiBuffers.quadCount)
+            cmd.draw(uiMaterial, uiPrimitiveGeometry)
         }
     }
 
@@ -120,7 +118,20 @@ fun Scene.hyperbolicGeometryScene() {
         return Vector2F(transformed.x, transformed.y)
     }
 
+    val gui = TinyGUI(uiBuffers, inputState = engine.inputState)
+    var color = Color(1.0, 0.0, 0.0, 1.0)
+    var clicked = 0
+    var text = "Hello world!"
     onUpdate {
+        gui.use {
+            rect(Color(0.0, 1.0, 0.0, 1.0), Size2F(200f, 100f))
+            rect(Color(0.0, 0.0, 1.0, 0.5), Size2F(100f, 100f))
+            button(text, color) {
+                color = Color(Random.nextDouble(), Random.nextDouble(), Random.nextDouble(), 1.0)
+                clicked++
+                text = "Clicked $clicked times"
+            }
+        }
         transformationMatrix = getTransformationMatrix()
         invTransformationMatrix = transformationMatrix.inverted()
         if (verticesBuffer.dirty) recomputePlanes()
@@ -131,6 +142,12 @@ fun Scene.hyperbolicGeometryScene() {
     }
     input {
         var selectedIndex: Int = -1
+        onCursorClick {
+            if(isLeftClick) {
+                println("Clicked at $cursorPos!")
+                gui.withClick(cursorPos.toFloat())
+            }
+        }
         onCursorMove {
 //            if (released) selectedIndex = -1
             if (isLeftClick) {
@@ -138,12 +155,12 @@ fun Scene.hyperbolicGeometryScene() {
                 val mag = screenPos.magnitude.coerceAtMost(0.99f)
                 val pos = (screenPos.normalized * mag).fromPoincareDisk() // ensure inside poincare disk
 //                if (started) {
-                    val closestPoint = hyperbolicPoints.minByOrNull { -it.dotM(pos) }
+                val closestPoint = hyperbolicPoints.minByOrNull { -it.dotM(pos) }
 //                    val closestPoint = hyperbolicPoints.minBy {
 //                        val screen = it.toPoincareDisk()
 //                        screen.distanceTo(pos)
 //                    }
-                    selectedIndex = hyperbolicPoints.indexOf(closestPoint)
+                selectedIndex = hyperbolicPoints.indexOf(closestPoint)
 //                }
                 updateVertices(selectedIndex, pos.x, pos.y)
             }
