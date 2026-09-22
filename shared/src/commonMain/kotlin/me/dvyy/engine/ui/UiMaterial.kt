@@ -1,0 +1,20 @@
+package me.dvyy.engine.ui
+
+import io.ygdrasil.webgpu.GPUCullMode
+import io.ygdrasil.webgpu.GPUPrimitiveTopology
+import io.ygdrasil.webgpu.PrimitiveState
+import me.dvyy.engine.core.MaterialDefinition
+import me.dvyy.engine.core.resources.ShaderDefinition
+import me.dvyy.hyperbolic.CameraUniforms
+
+object UiMaterial : MaterialDefinition(
+    vertexShader = ShaderDefinition(UiShader.vertexCode, UiShader.vertexEntryPoint),
+    fragmentShader = ShaderDefinition(UiShader.fragmentCode, UiShader.fragmentEntryPoint),
+    primitive = PrimitiveState(
+        topology = GPUPrimitiveTopology.TriangleList,
+        cullMode = GPUCullMode.None
+    )
+) {
+    val camera = uniform(0, 0, CameraUniforms)
+    val quads = storage(0, 1, UiQuad)
+}

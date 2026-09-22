@@ -33,8 +33,6 @@ struct VertexOutput {
   nointerpolation float3 n2 : NORMAL2;
 };
 
-let projection = PoincareDiskProjection();
-
 [shader("vertex")]
 VertexOutput vertexMain(uint vertexId: SV_VertexID) {
   VertexInput input = vertexBuffer[vertexId];
@@ -56,11 +54,23 @@ float3 crossM(float3 a, float3 b) {
   return float3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
                 -(a.x * b.y - a.y * b.x));
 }
+enum ProjectionType : uint {
+    PoincareDisk = 0,
+    UpperHalfPlane = 1,
+};
 
+Projection getProjection(ProjectionType projectionType) {
+    switch (projectionType) {
+        case ProjectionType.UpperHalfPlane:
+            return UpperHalfPlaneProjection();
+        default:
+            return PoincareDiskProjection();
+    }
+}
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
+  let projection = getProjection(ProjectionType.PoincareDisk);
   HyperbolicPoint p = projection.invProject(input.fragPosition);
-
   // Test the fragment against the three planes
   float d0 = p.dotM(input.n0);
   float d1 = p.dotM(input.n1);

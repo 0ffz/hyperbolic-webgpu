@@ -24,3 +24,10 @@ fun GPUDevice.encodeCommand(block: GPUCommandEncoder.() -> Unit): Resource<GPUCo
     block(encoder)
     +encoder.finish()
 }
+inline fun GPUCommandEncoder.renderPass(
+    descriptor: GPURenderPassDescriptor,
+    block: GPURenderPassEncoder.() -> Unit,
+) = beginRenderPass(descriptor) {
+    block()
+    end()
+}

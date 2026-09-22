@@ -1,5 +1,6 @@
 package me.dvyy.engine.core
 
+import korlibs.math.geom.SizeI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel

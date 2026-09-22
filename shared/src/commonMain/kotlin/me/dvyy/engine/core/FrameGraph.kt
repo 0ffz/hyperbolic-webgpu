@@ -6,7 +6,7 @@ import me.dvyy.engine.core.resources.ResolvedTexture
 import me.dvyy.engine.core.resources.ResourceOwner
 import me.dvyy.engine.core.resources.unaryPlus
 import me.dvyy.engine.helpers.encodeCommand
-import me.dvyy.hyperbolic.renderPass
+import me.dvyy.engine.helpers.renderPass
 import kotlin.jvm.JvmInline
 
 @JvmInline
@@ -20,7 +20,7 @@ class FrameGraphExecuteContext(
 
 context(exec: FrameGraphExecuteContext)
 fun resolve(transient: TransientTextureHandle): ResolvedTexture {
-    return if(transient == exec.graph.swapchainTarget) exec.graph.resolvedSwapchain!!
+    return if (transient == exec.graph.swapchainTarget) exec.graph.resolvedSwapchain!!
     else exec.graph.resolvedDepth!!
 }
 

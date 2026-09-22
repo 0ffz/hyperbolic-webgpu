@@ -48,7 +48,8 @@ class Engine(
         return SceneHandle(scenes.lastIndex.toLong()) //TODO generations
     }
 
-    private var windowSize: Vector2I = Vector2I.ZERO //TODO single source of truth for this is lower down
+    var windowSize: Vector2I = Vector2I.ZERO //TODO single source of truth for this is lower down
+        private set
 
     fun resizeWindow(size: Vector2I) { // TODO not sure if this can be called off thread, maybe resize in update loop?
         if (size.x <= 0 || size.y <= 0) return // Ignore minimization

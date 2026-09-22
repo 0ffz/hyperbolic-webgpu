@@ -6,6 +6,8 @@ import me.dvyy.engine.core.*
 import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
+import me.dvyy.engine.ui.UiMaterial
+import me.dvyy.engine.ui.UiResources
 import me.dvyy.memorysegment.invoke
 import kotlin.math.acosh
 import kotlin.math.max
@@ -43,11 +45,11 @@ fun Scene.hyperbolicGeometryScene() {
     val trianglePlanesBuffer = gpuResources.storageBuffer(TrianglePlanes, 1)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
 
-    val hyperbolicPoints = mutableListOf(hypPoint(0f, 1f), hypPoint(-100f, -100f), hypPoint(1f, 0f))
+    val hyperbolicPoints = mutableListOf(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f))
 
     fun updateVertices(index: Int, x: Float, y: Float) {
         if (index == -1) return
-        hyperbolicPoints[index] = hypPoint(x, y)
+        hyperbolicPoints[index] = HyperbolicPoint(x, y)
         val minX = hyperbolicPoints.minOf { it.toPoincareDisk().x }
         val maxX = hyperbolicPoints.maxOf { it.toPoincareDisk().x }
         val minY = hyperbolicPoints.minOf { it.toPoincareDisk().y }
@@ -59,10 +61,6 @@ fun Scene.hyperbolicGeometryScene() {
         verticesBuffer[2].position(maxX, minY)
         verticesBuffer[3].position(maxX, maxY)
     }
-//    val uiInstancesBuffer = gpuResources.buffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), Cube.quadData)
-//    val uniformBuffer = gpuResources.buffer(setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst)) // size 4 * 16; 4x4 matrix
-//    val fontAtlas = gpuResources.loadTexture("files/font-gidole-regular.png")
-
     // expects a single color target output
     val hypMaterial = HyperbolicMaterial.instance {
         camera set cameraUniforms
@@ -71,7 +69,12 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     val hypGeometry = Geometry.FromBuffers(4, instances = 1)
-//    val uiGeometry = Geometry.FromBuffers(6)
+    val uiBuffers = UiResources(resources, gpuResources)
+    val uiMaterial = UiMaterial.instance {
+        camera set cameraUniforms
+        quads set uiBuffers.quadData
+    }
+    val uiGeometry = Geometry.FromBuffers(6, instances = uiBuffers.quadData.count.toInt())
 
     graph.renderPass("Hyperbolic geometry") {
         write(colorTarget, LoadOp.Clear(Color(0.35, 0.35, 0.35, 1.0)))
@@ -87,12 +90,10 @@ fun Scene.hyperbolicGeometryScene() {
 
 //    graph.renderPass("UI") {
 //        write(colorTarget, LoadOp.Load) // overlay on existing
-//        read(uiMaterial)
+//        uses(uiMaterial)
 //        execute { cmd ->
-//            cmd.draw(uiGeometry)
-//                setPipeline(uiPipeline.renderPipeline)
-//                setBindGroup(0u, uiPipeline.bindGroup)
-//                draw(6u, instanceCount = Cube.quadData.count)
+//            uiBuffers.quadData.upload()
+//            cmd.draw(uiMaterial, uiGeometry)
 //        }
 //    }
 
@@ -117,7 +118,6 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     onUpdate {
-        //TODO how should we pass window size to this context?
         transformationMatrix = getTransformationMatrix()
         invTransformationMatrix = transformationMatrix.inverted()
         if (verticesBuffer.dirty) recomputePlanes()
@@ -149,18 +149,10 @@ fun Scene.hyperbolicGeometryScene() {
     updateVertices(0, -1f, 1f)
 }
 
-inline fun GPUCommandEncoder.renderPass(
-    descriptor: GPURenderPassDescriptor,
-    block: GPURenderPassEncoder.() -> Unit,
-) = beginRenderPass(descriptor) {
-    block()
-    end()
-}
 
-
-fun Vector2F.fromPoincareDisk(): Vector3F {
+fun Vector2F.fromPoincareDisk(): HyperbolicPoint {
     val a = x * x + y * y
-    return hypPoint(2 * x / (1 - a), 2 * y / (1 - a))
+    return HyperbolicPoint(2 * x / (1 - a), 2 * y / (1 - a))
 }
 
 fun Vector2F.fromUpperHalfPlane(): Vector2F {
@@ -177,31 +169,8 @@ fun getTransformationMatrix(): Matrix4 {
 }
 
 
-fun hypPoint(x: Float, y: Float): Vector3F {
-    return Vector3F(x, y, sqrt(x * x + y * y + 1f))
-}
-
-fun Vec3fStruct.crossM(a: Vector3F, b: Vector3F) {
-    x = a.y * b.z - a.z * b.y
-    y = a.z * b.x - a.x * b.z
+fun Vec3fStruct.crossM(a: HyperbolicPoint, b: HyperbolicPoint) {
+    x = a.y * b.t - a.t * b.y
+    y = a.t * b.x - a.x * b.t
     z = -(a.x * b.y - a.y * b.x)
-}
-
-/** Minkowski inner product: x1*x2 + y1*y2 - z1*z2 */
-fun Vector3F.dotM(other: Vector3F): Float {
-    return x * other.x + y * other.y - z * other.z
-}
-/** Exact geodesic distance in the hyperboloid model */
-fun Vector3F.hyperbolicDistanceTo(other: Vector3F): Float {
-    val coshD = -this.dotM(other)
-    return acosh(max(1.0f, coshD))
-}
-
-
-fun Vector3F.toPoincareDisk(): Vector2F {
-    return Vector2F(x / (z + 1.0), y / (z + 1.0))
-}
-
-fun Vector3F.toUpperHalfPlane(): Vector2F {
-    return Vector2F(x / (z + y), 1 / (z - y))
 }
