@@ -10,6 +10,7 @@ import me.dvyy.hyperbolic.CameraUniforms
 object UiMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(UiShader.vertexCode, UiShader.vertexEntryPoint),
     fragmentShader = ShaderDefinition(UiShader.fragmentCode, UiShader.fragmentEntryPoint),
+    depthWrite = false,
     primitive = PrimitiveState(
         topology = GPUPrimitiveTopology.TriangleList,
         cullMode = GPUCullMode.None
@@ -17,4 +18,6 @@ object UiMaterial : MaterialDefinition(
 ) {
     val camera = uniform(0, 0, CameraUniforms)
     val quads = storage(0, 1, UiQuad)
+    val texture = texture(1, 1)
+    val sampler = sampler(2, 1)
 }

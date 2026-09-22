@@ -57,6 +57,7 @@ class PipelineCache(
                 writeMask = setOf(GPUColorWrite.All), //TODO determine correctly
             )
         }
+        //TODO this needs to be updated when underlying resources update
         return cachedPipelines.getOrPut(PipelineKey(targets, material)) {
             println("Creating new pipeline for $targets!")
             //TODO create async
@@ -94,7 +95,7 @@ class PipelineCache(
                         BindGroupEntry(
                             binding = it.first.binding.toUInt(),
                             //TODO resolve other types (eg. sampler)
-                            resource = BufferBinding(resources.resolve(it.second))
+                            resource = resources.resolve(it.second)
                         )
                     }
                 )

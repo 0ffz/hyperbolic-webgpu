@@ -12,8 +12,9 @@ import me.dvyy.memorysegment.copyTo
 
 fun binds(vararg buffers: GPUBuffer) = buffers.mapIndexed { index, buffer -> BindGroupEntry(index.toUInt(), BufferBinding(buffer)) }
 
-fun GPUDevice.createAndWriteBuffer(usage: GPUBufferUsageFlags, copyFrom: SegmentWrapper): Resource<GPUBuffer> {
-    val buffer = createBuffer(BufferDescriptor(size = copyFrom.segment.byteSize, usage = usage, mappedAtCreation = true))
+fun GPUDevice.createAndWriteBuffer(
+    label: String,usage: GPUBufferUsageFlags, copyFrom: SegmentWrapper): Resource<GPUBuffer> {
+    val buffer = createBuffer(BufferDescriptor(size = copyFrom.segment.byteSize, label = label, usage = usage, mappedAtCreation = true))
     copyFrom.segment.copyTo(buffer.getMappedRange().asMemorySegment())
     buffer.unmap()
     return buffer.asResource()

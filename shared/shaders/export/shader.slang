@@ -8,12 +8,13 @@ struct TrianglePlanes {
   HyperbolicPoint n2;
 };
 
-[vk::binding(0, 0)]
-ConstantBuffer<Uniforms> uniforms : register(b0, space0);
-[vk::binding(0, 1)]
-StructuredBuffer<VertexInput> vertexBuffer;
-[vk::binding(1, 1)]
-StructuredBuffer<TrianglePlanes> planesBuffer;
+struct Material {
+  StructuredBuffer<VertexInput> vertexBuffer;
+  StructuredBuffer<TrianglePlanes> planesBuffer;
+}
+
+ParameterBlock<Camera> camera;
+ParameterBlock<Material> material;
 
 struct VertexInput {
   // HyperbolicPoint position : POSITION;
@@ -35,12 +36,12 @@ struct VertexOutput {
 
 [shader("vertex")]
 VertexOutput vertexMain(uint vertexId: SV_VertexID) {
-  VertexInput input = vertexBuffer[vertexId];
+  VertexInput input = material.vertexBuffer[vertexId];
   VertexOutput output;
-  output.position = mul(uniforms.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
+  output.position = mul(camera.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
   output.fragUV = input.uv;
   output.fragPosition = input.position;
-  var planes = planesBuffer[input.planesIndex];
+  var planes = material.planesBuffer[input.planesIndex];
   output.n0 = planes.n0.position;
   output.n1 = planes.n1.position;
   output.n2 = planes.n2.position;

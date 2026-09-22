@@ -73,6 +73,8 @@ fun Scene.hyperbolicGeometryScene() {
     val uiMaterial = UiMaterial.instance {
         camera set cameraUniforms
         quads set uiBuffers.quadData
+        texture set uiBuffers.texture
+        sampler set uiBuffers.sampler
     }
     val uiGeometry = Geometry.FromBuffers(6, instances = uiBuffers.quadData.count.toInt())
 
@@ -88,14 +90,15 @@ fun Scene.hyperbolicGeometryScene() {
         }
     }
 
-//    graph.renderPass("UI") {
-//        write(colorTarget, LoadOp.Load) // overlay on existing
-//        uses(uiMaterial)
-//        execute { cmd ->
-//            uiBuffers.quadData.upload()
-//            cmd.draw(uiMaterial, uiGeometry)
-//        }
-//    }
+    graph.renderPass("UI") {
+        write(colorTarget, LoadOp.Load) // overlay on existing
+        writeDepth(depthTarget)
+        uses(uiMaterial)
+        execute { cmd ->
+            uiBuffers.quadData.upload()
+            cmd.draw(uiMaterial, uiGeometry)
+        }
+    }
 
     fun recomputePlanes() {
         trianglePlanesBuffer.also {
@@ -123,7 +126,7 @@ fun Scene.hyperbolicGeometryScene() {
         if (verticesBuffer.dirty) recomputePlanes()
         cameraUniforms.edit {
             matrix.write(invTransformationMatrix)
-//            viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
+            viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
     }
     input {

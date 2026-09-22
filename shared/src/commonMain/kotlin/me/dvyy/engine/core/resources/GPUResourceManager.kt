@@ -1,16 +1,16 @@
 package me.dvyy.engine.core.resources
 
+import asArrayBuffer
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
-import korlibs.io.async.runBlockingNoJs
 import korlibs.math.geom.SizeI
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.AppDispatchers
 import me.dvyy.engine.helpers.createAndWriteBuffer
 import me.dvyy.engine.structs.Struct
-import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.asMemorySegment
 import me.dvyy.memorysegment.memorySegmentOf
@@ -48,31 +48,57 @@ interface Recipes {
 class GPUResourceManager(
     private val device: GPUDevice,
 ) {
-    val scope = CoroutineScope(AppDispatchers.Frontend)
+    val scope = CoroutineScope(AppDispatchers.Sync)
 
     //    val physicalBuffers = ResourcePool<ResourceKey.Buffer, GPUBuffer>(4096)
     val buffers = mutableListOf<GPUBuffer>() // TODO resource reuse
+    val textures = mutableListOf<GPUTextureView>() // TODO resource reuse
+    val samplers = mutableListOf<GPUSampler>() // TODO resource reuse
 
+    private val loadingTexture = device.createTexture(TextureDescriptor(Extent3D(16u, 16u), GPUTextureFormat.RGBA8Unorm, setOf(GPUTextureUsage.TextureBinding, GPUTextureUsage.CopyDst)))
+    private val loadingTextureView = loadingTexture.createView() //TODO auto close
 //    context(resources: ResourceScope)
 //    fun texture(descriptor: TextureDescriptor): TextureHandle {
 //        device.createTexture(descriptor)
 //    }
 
     context(resources: ResourceScope)
-    fun loadTexture(path: String): TextureHandle {
-        val texture = runBlockingNoJs {
-            PNG.read(Res.readBytes(path)).toBMP32().ints.asMemorySegment()
+    fun texture(path: String): TextureHandle {
+        textures.add(loadingTextureView)
+        val index = textures.lastIndex
+        scope.launch {
+            val pngData = PNG.read(Res.readBytes(path))
+            val pngMemory = pngData.toBMP32().ints.asMemorySegment()
+            val width = pngData.width.toUInt()
+            val height = pngData.height.toUInt()
+            //TODO handle case where outer resource context is already closed before we add to it
+            val texture = +device.createTexture(TextureDescriptor(size = Extent3D(width, height), format = GPUTextureFormat.RGBA8Unorm, usage = setOf(GPUTextureUsage.TextureBinding, GPUTextureUsage.CopyDst)))
+            device.queue.writeTexture(
+                TexelCopyTextureInfo(texture),
+                pngMemory.asArrayBuffer(),
+                TexelCopyBufferLayout(bytesPerRow = width * 4u, rowsPerImage = height),
+                Extent3D(width, height)
+            )
+            textures[index] = +texture.createView()
+            println("Loaded texture with $width and $height!")
         }
-        TODO()
+        return TextureHandle(index.toLong())
+    }
+
+    context(resources: ResourceScope)
+    fun sampler(descriptor: SamplerDescriptor): SamplerHandle {
+        samplers += +device.createSampler(descriptor)
+        return SamplerHandle(samplers.lastIndex.toLong())
     }
 
     // Persistent - lifetime tied to caller
     context(resources: ResourceScope)
     private fun buffer(
+        label: String,
         usage: GPUBufferUsageFlags,
         initialData: SegmentWrapper,
     ): BufferHandle {
-        val buffer = +device.createAndWriteBuffer(usage = usage, initialData)
+        val buffer = +device.createAndWriteBuffer(label, usage, initialData)
         buffers.add(buffer)
         return BufferHandle(buffers.lastIndex.toLong())
     }
@@ -80,23 +106,32 @@ class GPUResourceManager(
     context(resources: ResourceScope)
     fun <T: SegmentWrapper> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
         val data = memorySegmentOf(count * struct.byteSize.toInt())
-        val gpuBuffer = buffer(setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
+        val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
     }
     context(resources: ResourceScope)
     fun <T: SegmentWrapper> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
         val data = memorySegmentOf(struct.byteSize.toInt())
-        val gpuBuffer = buffer(setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
+        val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
         return UniformBuffer(struct, data, resolve(gpuBuffer), gpuBuffer)
-    }
-
-    context(resources: ResourceScope)
-    fun sampler(code: String, entry: String): ShaderDefinition {
-        TODO()
     }
 
     fun resolve(buffer: BufferHandle): GPUBuffer {
         return buffers[buffer.id.toInt()]
+    }
+    fun resolve(texture: TextureHandle): GPUTextureView {
+        return textures[texture.id.toInt()]
+    }
+    fun resolve(sampler: SamplerHandle): GPUSampler {
+        return samplers[sampler.id.toInt()]
+    }
+
+    fun resolve(handle: Handle): GPUBindingResource {
+        return when(handle) {
+            is BufferHandle -> BufferBinding(resolve(handle))
+            is TextureHandle -> resolve(handle)
+            is SamplerHandle -> resolve(handle)
+        }
     }
 
 //    context(renderContext: RenderStage)
@@ -172,11 +207,15 @@ data class Shader(
     val entry: String,
 )
 
-@JvmInline
-value class ShaderModuleHandle(val id: Long)
+sealed interface Handle {
+    val id: Long
+}
 
 @JvmInline
-value class BufferHandle(val id: Long)
+value class SamplerHandle(override val id: Long): Handle
 
 @JvmInline
-value class TextureHandle(val id: Long)
+value class BufferHandle(override val id: Long): Handle
+
+@JvmInline
+value class TextureHandle(override val id: Long): Handle

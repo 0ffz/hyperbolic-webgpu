@@ -75,9 +75,12 @@ class Engine(
     fun update(currentTimeMillis: Long) {
         frame += 1
         val updateContext = FrameContext(windowSize, frame)
+        AppDispatchers.Frontend.executeDispatchedTasks() //TODO launch async so this can run while backend runs
         scenes.forEach {
             it.onUpdate.forEach { it(updateContext) }
         }
+        AppDispatchers.Sync.executeDispatchedTasks()
+        AppDispatchers.Backend.executeDispatchedTasks()
         with(RenderStage(wgpuContext.device)) {
             graph.setup()
             graph.compile()
@@ -174,5 +177,6 @@ object ApplicationScope : CoroutineScope {
 
 object AppDispatchers {
     val Frontend = TriggeredCoroutineDispatcher("Frontend")
+    val Sync = TriggeredCoroutineDispatcher("Sync")
     val Backend = TriggeredCoroutineDispatcher("Backend")
 }
