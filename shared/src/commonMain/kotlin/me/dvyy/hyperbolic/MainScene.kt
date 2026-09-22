@@ -1,16 +1,16 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
-import korlibs.math.geom.*
-import me.dvyy.engine.Time
+import korlibs.math.geom.Matrix4
+import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector4F
 import me.dvyy.engine.core.*
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.engine.ui.TinyGUI
-import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.UiMaterial
+import me.dvyy.engine.ui.UiResources
 import me.dvyy.memorysegment.invoke
-import kotlin.random.Random
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -43,26 +43,28 @@ fun Scene.hyperbolicGeometryScene() {
     }
     val trianglePlanesBuffer = gpuResources.storageBuffer(TrianglePlanes, 1)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
+    val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
     val hyperbolicPoints = mutableListOf(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f))
 
+    var isDiskProj: Boolean = true
+    fun projection() = if (isDiskProj) Projection.PoincareDisk else Projection.UpperHalfPlane
+
     fun updateVertices(index: Int, x: Float, y: Float) {
-        if (index == -1) return
-        hyperbolicPoints[index] = HyperbolicPoint(x, y)
-        val minX = hyperbolicPoints.minOf { it.toPoincareDisk().x }
-        val maxX = hyperbolicPoints.maxOf { it.toPoincareDisk().x }
-        val minY = hyperbolicPoints.minOf { it.toPoincareDisk().y }
-        val maxY = hyperbolicPoints.maxOf { it.toPoincareDisk().y }
-        // bound vertices to cube
-        //TODO handle cases where midpoints extend beyond each vertex position
-        verticesBuffer[0].position(minX, minY)
-        verticesBuffer[1].position(minX, maxY)
-        verticesBuffer[2].position(maxX, minY)
-        verticesBuffer[3].position(maxX, maxY)
+        if (index != -1) {
+            hyperbolicPoints[index] = HyperbolicPoint(x, y)
+        }
+        val proj = projection()
+        val bounds=  proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
+        verticesBuffer[0].position(bounds.min.x, bounds.min.y)
+        verticesBuffer[1].position(bounds.min.x, bounds.max.y)
+        verticesBuffer[2].position(bounds.max.x, bounds.min.y)
+        verticesBuffer[3].position(bounds.max.x, bounds.max.y)
     }
     // expects a single color target output
     val hypMaterial = HyperbolicMaterial.instance {
         camera set cameraUniforms
+        uniforms set hypUniforms
         vertices set verticesBuffer
         planes set trianglePlanesBuffer
     }
@@ -84,6 +86,7 @@ fun Scene.hyperbolicGeometryScene() {
             verticesBuffer.upload() //TODO this should be done automatically by render graph or something else?
             trianglePlanesBuffer.upload()
             cameraUniforms.upload()
+            hypUniforms.upload()
             cmd.draw(hypMaterial, hypGeometry)
         }
     }
@@ -121,16 +124,19 @@ fun Scene.hyperbolicGeometryScene() {
     val gui = TinyGUI(uiBuffers, inputState = engine.inputState)
     var color = Color(1.0, 0.0, 0.0, 1.0)
     var clicked = 0
-    var text = "Hello world!"
     onUpdate {
+        hypUniforms.edit {
+            projection = if (isDiskProj) 0 else 1
+        }
         gui.use {
-            rect(Color(0.0, 1.0, 0.0, 1.0), Size2F(200f, 100f))
-            rect(Color(0.0, 0.0, 1.0, 0.5), Size2F(100f, 100f))
-            button(text, color) {
-                color = Color(Random.nextDouble(), Random.nextDouble(), Random.nextDouble(), 1.0)
-                clicked++
-                text = "Clicked $clicked times"
-            }
+//            panel("View") {
+                text("Projection: " + if (isDiskProj) "Disk" else "Plane")
+                button("Toggle projection") {
+                    clicked++
+                    isDiskProj = !isDiskProj
+                    updateVertices(-1, 0f, 0f)
+                }
+//            }
         }
         transformationMatrix = getTransformationMatrix()
         invTransformationMatrix = transformationMatrix.inverted()
@@ -143,17 +149,17 @@ fun Scene.hyperbolicGeometryScene() {
     input {
         var selectedIndex: Int = -1
         onCursorClick {
-            if(isLeftClick) {
+            if (isLeftClick) {
                 println("Clicked at $cursorPos!")
-                gui.withClick(cursorPos.toFloat())
+                gui.withClick(cursorPos)
             }
         }
         onCursorMove {
 //            if (released) selectedIndex = -1
             if (isLeftClick) {
-                val screenPos = cursorPos.toFloat().fromPxToScreen()
-                val mag = screenPos.magnitude.coerceAtMost(0.99f)
-                val pos = (screenPos.normalized * mag).fromPoincareDisk() // ensure inside poincare disk
+                val screenPos = cursorPos.fromPxToScreen()
+                // TODO ensure inside poincare disk
+                val pos = projection().invProject(screenPos)
 //                if (started) {
                 val closestPoint = hyperbolicPoints.minByOrNull { -it.dotM(pos) }
 //                    val closestPoint = hyperbolicPoints.minBy {
@@ -167,17 +173,6 @@ fun Scene.hyperbolicGeometryScene() {
         }
     }
     updateVertices(0, -1f, 1f)
-}
-
-
-fun Vector2F.fromPoincareDisk(): HyperbolicPoint {
-    val a = x * x + y * y
-    return HyperbolicPoint(2 * x / (1 - a), 2 * y / (1 - a))
-}
-
-fun Vector2F.fromUpperHalfPlane(): Vector2F {
-    val a = x * x + y * y
-    return Vector2F(x / y, (a - 1) / (2 * y))
 }
 
 context(frame: FrameContext)

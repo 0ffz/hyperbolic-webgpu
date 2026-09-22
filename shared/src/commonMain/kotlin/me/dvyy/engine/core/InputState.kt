@@ -1,9 +1,10 @@
 package me.dvyy.engine.core
 
 import korlibs.math.geom.Vector2D
+import korlibs.math.geom.Vector2F
 
 abstract class InputState {
-    var cursorPos: Vector2D = Vector2D.ZERO
+    var cursorPos: Vector2F = Vector2F.ZERO
         protected set
     var isLeftClick: Boolean = false
         protected set

@@ -1,19 +1,17 @@
-struct VertexOutput
-{
+struct VertexOutput {
     float4 position : SV_Position;
-    float3 color    : COLOR;
+    float3 color : COLOR;
 };
 
 [shader("vertex")]
-VertexOutput vertexMain(uint vertexID : SV_VertexID)
-{
+VertexOutput vertexMain(uint vertexID: SV_VertexID) {
     VertexOutput output;
 
     // Hardcode positions for the 3 points of the triangle
     float2 positions[3] = {
-        float2( 0.0,  0.5), // Top
-        float2( 0.5, -0.5), // Bottom right
-        float2(-0.5, -0.5)  // Bottom left
+        float2(0.0, 0.5),  // Top
+        float2(0.5, -0.5), // Bottom right
+        float2(-0.5, -0.5) // Bottom left
     };
 
     // Hardcode RGB colors for each vertex
@@ -31,8 +29,7 @@ VertexOutput vertexMain(uint vertexID : SV_VertexID)
 }
 
 [shader("fragment")]
-float4 fragmentMain(VertexOutput input) : SV_Target
-{
+float4 fragmentMain(VertexOutput input) : SV_Target {
     // Output the interpolated color with full alpha
     return float4(input.color, 1.0);
 }

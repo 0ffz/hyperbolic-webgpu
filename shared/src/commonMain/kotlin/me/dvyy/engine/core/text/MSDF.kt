@@ -11,8 +11,8 @@ data class MSDFAtlas(
     @Serializable
     data class Atlas(
         val type: String,
-        val distanceRange: Int,
-        val size: Int,
+        val distanceRange: Double,
+        val size: Double,
         val width: Int,
         val height: Int,
         val yOrigin: String,

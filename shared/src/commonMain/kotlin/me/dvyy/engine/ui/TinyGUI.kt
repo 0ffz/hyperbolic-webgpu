@@ -10,7 +10,43 @@ enum class Direction {
     VERTICAL, HORIZONTAL
 }
 
-class TinyGUI(val res: UiResources, private val inputState: InputState) {
+object Colors {
+    val primary = Color("#193cb8")
+    val primaryHover = Color("#2b7fff")
+    val background = Color("#0c0a09")
+
+    fun Color(hex: String): Color {
+        val clean = hex.removePrefix("#").trim()
+        val value = clean.toLong(16)
+
+        return when (clean.length) {
+            // RRGGBB
+            6 -> {
+                val r = ((value shr 16) and 0xFF) / 255.0
+                val g = ((value shr 8) and 0xFF) / 255.0
+                val b = (value and 0xFF) / 255.0
+                Color(r, g, b, 1.0)
+            }
+            // AARRGGBB
+            8 -> {
+                val a = ((value shr 24) and 0xFF) / 255.0
+                val r = ((value shr 16) and 0xFF) / 255.0
+                val g = ((value shr 8) and 0xFF) / 255.0
+                val b = (value and 0xFF) / 255.0
+                Color(r, g, b, a)
+            }
+            // RGB shorthand (e.g. #FFF)
+            3 -> {
+                val r = (((value shr 8) and 0xF) * 17) / 255.0
+                val g = (((value shr 4) and 0xF) * 17) / 255.0
+                val b = ((value and 0xF) * 17) / 255.0
+                Color(r, g, b, 1.0)
+            }
+            else -> throw IllegalArgumentException("Invalid hex color length: $hex")
+        }
+    }
+}
+class TinyGUI(val res: UiResources, val inputState: InputState) {
     var cursor = Vector2F()
     var direction = Direction.VERTICAL
 
@@ -25,41 +61,51 @@ class TinyGUI(val res: UiResources, private val inputState: InputState) {
         clickPos = null
     }
 
+    inline fun panel(name: String, block: () -> Unit ) {
+        val prevCursor = cursor
+        rect(Colors.background, Vector2F(200f, 400f))
+        cursor = prevCursor
+        text(name)
+        block()
+        cursor = prevCursor
+    }
     fun withClick(position: Vector2F) {
         clickPos = position
     }
 
-    fun appendCursor(size: Size2F) {
-        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.height)
-        else cursor.copy(x = cursor.x + size.width)
+    fun appendCursor(size: Vector2F) {
+        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.y)
+        else cursor.copy(x = cursor.x + size.x)
     }
 
-    val fontSize = 24
-    fun calcTextSize(text: String): Size2F {
+    val fontSize = 20
+    fun calcTextSize(text: String): Vector2F {
         val text = text.map { char -> res.atlas.glyphs.first { it.unicode == char.code } }
-        val maxHeight = text.maxOf { it.planeBounds?.height ?: 0.0 }.toFloat() * fontSize
+        val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
         val totalWidth = text.sumOf { it.advance }.toFloat() * fontSize
-        return Size2F(totalWidth, maxHeight)
+        return Vector2F(totalWidth, height)
     }
+    val glyphMap = res.atlas.glyphs.associateBy { it.unicode }
 
     fun text(text: String) {
-        val text = text.map { char -> res.atlas.glyphs.first { it.unicode == char.code } }
         var xOffset = cursor.x
         var totalWidth = 0f
         val ascender = (res.atlas.metrics.ascender * fontSize).toFloat()
-        val maxHeight = text.maxOf { it.planeBounds?.height ?: 0.0 }.toFloat() * fontSize
+        val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
         res.primitiveQuadData.also {
-            text.forEach { glyph ->
+            for(char in text) {
+                val glyph = glyphMap[char.code] ?: glyphMap['?'.code] ?: continue
                 val advance = glyph.advance.toFloat() * fontSize
                 xOffset += advance
-                val bounds = glyph.planeBounds ?: return@forEach
+                val bounds = glyph.planeBounds ?: continue
                 val width = bounds.width.toFloat() * fontSize
                 val height = bounds.height.toFloat() * fontSize
                 totalWidth += width
                 it[quadIndex] {
                     rect {
                         //TODO correctly skip adding triangles for whitespace but advance
-                        x = xOffset - advance; y = cursor.y + ascender - bounds.top.toFloat() * fontSize; z = width; w = height
+                        x = xOffset - advance + bounds.left.toFloat() * fontSize
+                        y = cursor.y + ascender - bounds.top.toFloat() * fontSize; z = width; w = height
                     }
                     color { x = 1f; y = 1f; z = 1f; w = 1f }
                     atlasBounds {
@@ -75,40 +121,46 @@ class TinyGUI(val res: UiResources, private val inputState: InputState) {
                 quadIndex++
             }
         }
-        val size = Size2F(totalWidth, maxHeight)
+        val size = Vector2F(totalWidth, height)
         appendCursor(size)
-        //TODO add text mesh
-        //TODO measure text size
     }
 
-    fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Size2F): Boolean {
-        return position != null && position.x in cursor.x..(cursor.x + size.width) && position.y in cursor.y..(cursor.y + size.height)
+    fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Vector2F): Boolean {
+        return position != null && position.x in cursor.x..(cursor.x + size.x) && position.y in cursor.y..(cursor.y + size.y)
     }
 
-    inline fun button(text: String, color: Color, onClick: () -> Unit) {
+    operator fun Size2F.plus(other: Size2F): Size2F {
+        return Size2F(width + other.width, height + other.height)
+    }
+    inline fun button(text: String, onClick: () -> Unit) {
         val prevCursor = cursor
-        val size = calcTextSize(text)
+        val padding = Vector2F(4f, 4f)
+        val size = calcTextSize(text) + padding + padding
         if (isInBounds(clickPos, cursor, size)) {
             onClick()
             clickPos = null
         }
+        val hovered = isInBounds(inputState.cursorPos, cursor, size)
+        val color = if(hovered) Colors.primaryHover else Colors.primary
         rect(color, size)
-        this.cursor = prevCursor
+        this.cursor = prevCursor + padding
         text(text)
+        appendCursor(size)
     }
 
-    fun rect(color: Color, size: Size2F) {
+    fun rect(color: Color, size: Vector2F) {
         res.primitiveQuadData[quadIndex].apply {
             color(color)
             rect {
                 x = cursor.x
                 y = cursor.y
-                z = size.width
-                w = size.height
+                z = size.x
+                w = size.y
             }
             atlasBounds {
                 x = 0f; y = 0f; z = 0f; w = 0f;
             }
+            cornerRadius = 4f
         }
         quadIndex++
         appendCursor(size)

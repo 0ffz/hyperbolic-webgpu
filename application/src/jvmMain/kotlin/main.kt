@@ -2,6 +2,7 @@ import ffi.LibraryLoader
 import io.ygdrasil.webgpu.glfwContextRenderer
 import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2I
+import korlibs.math.geom.toFloat
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.Engine
 import me.dvyy.engine.core.InputEvent
@@ -35,7 +36,7 @@ fun main() {
             }
 
             fun onMouseMove(x: Double, y: Double) {
-                cursorPos = Vector2D(x, y)
+                cursorPos = Vector2D(x, y).toFloat()
                 receiveEvent(InputEvent.MOUSE_MOVE)
             }
         }
