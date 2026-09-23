@@ -3,8 +3,10 @@ import "../uniforms";
 struct UiQuad {
     float4 rect;
     float4 color;
+    float4 borderColor;
     float4 atlasBounds;
     float cornerRadius;
+    float borderWidth;
 }
 
 struct Material {
@@ -19,9 +21,11 @@ ParameterBlock<Material> material;
 struct VertexOutput {
     float4 position : SV_Position;
     float4 color;
+    float4 borderColor;
     float2 atlasUV;
     float2 uv;
     nointerpolation float4 rect;
+    nointerpolation float borderWidth;
     nointerpolation float cornerRadius;
 };
 
@@ -46,11 +50,12 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint idx: SV_VertexID) {
 
     output.position = screen_to_ndc(pixelPos, camera.viewport);
     output.color = quad.color;
+    output.borderColor = quad.borderColor;
+    output.borderWidth = quad.borderWidth;
     output.atlasUV = quad.atlasBounds.xy + uv * quad.atlasBounds.zw;
     output.uv = uv;
     output.rect = quad.rect;
     output.cornerRadius = quad.cornerRadius;
-    // output.position = float4(width * (2 * uv.x - 1) + xOffset, height * (1 - 2 * uv.y) + yOffset, 0, 1);
     return output;
 }
 
@@ -63,11 +68,19 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float2 p = input.position.xy - center;
         float radius = min(input.cornerRadius, min(halfSize.x, halfSize.y));
         float d = roundedBoxSDF(p, halfSize, radius);
-        float aa = fwidth(d);
-        float alpha = saturate(0.5 - d / aa);
-        float4 color = input.color;
-        color.a *= alpha;
-        return color;
+        float aa = max(fwidth(d), 1e-5);
+        float outer = saturate(0.5 - d / aa); // whole shape
+        float inner = saturate(0.5 - (d + input.borderWidth) / aa);
+        // float4 fill = float4(input.color.rgb * input.color.a, input.color.a);
+        // float4 border = float4(input.borderColor.rgb * input.borderColor.a, input.borderColor.a);
+        // return lerp(border, fill, inner) * outer;
+        float4 fill = input.color;
+        float4 border = input.borderColor;
+        float4 col = lerp(border, fill, inner);
+        return float4(col.rgb, col.a * outer);
+        // float4 color = input.color;
+        // color.a *= alpha;
+        // return color;
     }
 
     // Render text with MSDF sampling
@@ -81,6 +94,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     let pxRange = 8;
     float range = screenPxRange(input.atlasUV, pxRange);
     float opacity = saturate(range * (sd - 0.5) + 0.5);
+    // opacity = pow(opacity, 2.2)
     return float4(input.color.rgb, input.color.a * opacity);
 }
 

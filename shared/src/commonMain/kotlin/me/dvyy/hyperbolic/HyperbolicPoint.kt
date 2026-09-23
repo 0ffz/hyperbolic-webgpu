@@ -82,7 +82,7 @@ sealed interface Projection {
     object UpperHalfPlane : Projection {
         override fun project(point: HyperbolicPoint): Vector2F {
             val (x, y, t) = point
-            return Vector2F(x / (t + y), 1 / (t - y))
+            return Vector2F(x / (t - y), 1 / (t - y))
         }
 
         override fun invProject(screenPos: Vector2F): HyperbolicPoint {
@@ -96,10 +96,10 @@ sealed interface Projection {
             val proj1 = project(p1)
             val proj2 = project(p2)
             val proj3 = project(p3)
-            val minX = -1f//min(min(proj1.x, proj2.x), proj3.x)
-            val maxX = 1f//max(max(proj1.x, proj2.x), proj3.x)
+            val minX = min(min(proj1.x, proj2.x), proj3.x)
+            val maxX = max(max(proj1.x, proj2.x), proj3.x)
             val minY = min(min(proj1.y, proj2.y), proj3.y)
-            val maxY = 1f //max(max(proj1.y, proj2.y), proj3.y)
+            val maxY = 2f //max(max(proj1.y, proj2.y), proj3.y)
             // bound vertices to cube
             //TODO handle cases where midpoints extend beyond each vertex position
             return BoundingRect(Vector2F(minX, minY), Vector2F(maxX, maxY))

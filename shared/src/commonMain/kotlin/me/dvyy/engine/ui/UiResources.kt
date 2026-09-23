@@ -14,11 +14,11 @@ import me.dvyy.shared.generated.resources.Res
 class UiResources(override val resources: ResourceOwner, val gpu: GPUResourceManager): ResourceScope {
     private val json = Json { ignoreUnknownKeys = true }
     val atlas = runBlockingNoJs {
-        val data = Res.readBytes("files/font-gidole-regular.json")
+        val data = Res.readBytes("files/FiraSans-Regular.json")
         json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString())
     }
     var quadCount = 0
-    val texture = gpu.texture("files/font-gidole-regular.png")
+    val texture = gpu.texture("files/FiraSans-Regular.png")
     val sampler = gpu.sampler(SamplerDescriptor(minFilter = GPUFilterMode.Linear, magFilter = GPUFilterMode.Linear))
 
     val primitiveQuadData =  gpu.storageBuffer(UiQuad, 100)

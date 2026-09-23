@@ -1,5 +1,6 @@
 package me.dvyy.engine.ui
 
+import io.ygdrasil.webgpu.GPUCompareFunction
 import io.ygdrasil.webgpu.GPUCullMode
 import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
@@ -11,6 +12,7 @@ object UiMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(UiShader.vertexCode, UiShader.vertexEntryPoint),
     fragmentShader = ShaderDefinition(UiShader.fragmentCode, UiShader.fragmentEntryPoint),
     depthWrite = false,
+    depthCompare = GPUCompareFunction.Always,
     primitive = PrimitiveState(
         topology = GPUPrimitiveTopology.TriangleList,
         cullMode = GPUCullMode.None

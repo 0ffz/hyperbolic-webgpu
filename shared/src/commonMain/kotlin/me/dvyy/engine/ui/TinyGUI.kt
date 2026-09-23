@@ -5,15 +5,21 @@ import korlibs.math.geom.Size2F
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
 import me.dvyy.memorysegment.invoke
+import kotlin.math.pow
+import kotlin.math.round
 
 enum class Direction {
     VERTICAL, HORIZONTAL
 }
 
 object Colors {
-    val primary = Color("#193cb8")
-    val primaryHover = Color("#2b7fff")
-    val background = Color("#0c0a09")
+    val primary = Color("#2b7fff")
+    val primaryDark = Color("#155dfc")
+    val primaryHover = Color("#51a2ff")
+    val background = Color("#27272a")
+    val backgroundBorder = Color("#404040")
+    fun srgbToLinear(c: Double): Double =
+        if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
 
     fun Color(hex: String): Color {
         val clean = hex.removePrefix("#").trim()
@@ -22,24 +28,24 @@ object Colors {
         return when (clean.length) {
             // RRGGBB
             6 -> {
-                val r = ((value shr 16) and 0xFF) / 255.0
-                val g = ((value shr 8) and 0xFF) / 255.0
-                val b = (value and 0xFF) / 255.0
+                val r = srgbToLinear(((value shr 16) and 0xFF) / 255.0)
+                val g = srgbToLinear(((value shr 8) and 0xFF) / 255.0)
+                val b = srgbToLinear((value and 0xFF) / 255.0)
                 Color(r, g, b, 1.0)
             }
             // AARRGGBB
             8 -> {
                 val a = ((value shr 24) and 0xFF) / 255.0
-                val r = ((value shr 16) and 0xFF) / 255.0
-                val g = ((value shr 8) and 0xFF) / 255.0
-                val b = (value and 0xFF) / 255.0
+                val r = srgbToLinear(((value shr 16) and 0xFF) / 255.0)
+                val g = srgbToLinear(((value shr 8) and 0xFF) / 255.0)
+                val b = srgbToLinear((value and 0xFF) / 255.0)
                 Color(r, g, b, a)
             }
             // RGB shorthand (e.g. #FFF)
             3 -> {
-                val r = (((value shr 8) and 0xF) * 17) / 255.0
-                val g = (((value shr 4) and 0xF) * 17) / 255.0
-                val b = ((value and 0xF) * 17) / 255.0
+                val r = srgbToLinear((((value shr 8) and 0xF) * 17) / 255.0)
+                val g = srgbToLinear((((value shr 4) and 0xF) * 17) / 255.0)
+                val b = srgbToLinear(((value and 0xF) * 17) / 255.0)
                 Color(r, g, b, 1.0)
             }
             else -> throw IllegalArgumentException("Invalid hex color length: $hex")
@@ -63,8 +69,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     inline fun panel(name: String, block: () -> Unit ) {
         val prevCursor = cursor
-        rect(Colors.background, Vector2F(200f, 400f))
+        val width = 220f
+        rect(Colors.background, Vector2F(width, 140f), borderColor = Colors.backgroundBorder, borderWidth = 1f)
         cursor = prevCursor
+        val headerSize = calcTextSize(name).y + 2f
+        rect(Colors.backgroundBorder, Vector2F(width, headerSize))
+        cursor = prevCursor + Vector2F(4f, 4f)
         text(name)
         block()
         cursor = prevCursor
@@ -92,6 +102,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         var totalWidth = 0f
         val ascender = (res.atlas.metrics.ascender * fontSize).toFloat()
         val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
+        val baseline = round(cursor.y + ascender)
         res.primitiveQuadData.also {
             for(char in text) {
                 val glyph = glyphMap[char.code] ?: glyphMap['?'.code] ?: continue
@@ -100,12 +111,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 val bounds = glyph.planeBounds ?: continue
                 val width = bounds.width.toFloat() * fontSize
                 val height = bounds.height.toFloat() * fontSize
-                totalWidth += width
+                totalWidth += advance
                 it[quadIndex] {
                     rect {
                         //TODO correctly skip adding triangles for whitespace but advance
                         x = xOffset - advance + bounds.left.toFloat() * fontSize
-                        y = cursor.y + ascender - bounds.top.toFloat() * fontSize; z = width; w = height
+                        y = baseline - bounds.top.toFloat() * fontSize; z = width; w = height
                     }
                     color { x = 1f; y = 1f; z = 1f; w = 1f }
                     atlasBounds {
@@ -117,6 +128,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                         z = atlasBounds.width.toFloat() / width
                         w = atlasBounds.height.toFloat() / height
                     }
+                    borderWidth = 0f
+                    borderColor.w = 0f
                 }
                 quadIndex++
             }
@@ -142,15 +155,16 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
         val hovered = isInBounds(inputState.cursorPos, cursor, size)
         val color = if(hovered) Colors.primaryHover else Colors.primary
-        rect(color, size)
+        rect(color, size, borderColor = Colors.primaryDark, borderWidth = if(hovered) 0f else 2f)
         this.cursor = prevCursor + padding
         text(text)
         appendCursor(size)
     }
 
-    fun rect(color: Color, size: Vector2F) {
+    fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) {
         res.primitiveQuadData[quadIndex].apply {
             color(color)
+            borderColor(borderColor)
             rect {
                 x = cursor.x
                 y = cursor.y
@@ -160,6 +174,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             atlasBounds {
                 x = 0f; y = 0f; z = 0f; w = 0f;
             }
+            this.borderWidth = borderWidth
             cornerRadius = 4f
         }
         quadIndex++

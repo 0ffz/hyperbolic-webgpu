@@ -55,7 +55,7 @@ fun Scene.hyperbolicGeometryScene() {
             hyperbolicPoints[index] = HyperbolicPoint(x, y)
         }
         val proj = projection()
-        val bounds=  proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
+        val bounds = proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
         verticesBuffer[0].position(bounds.min.x, bounds.min.y)
         verticesBuffer[1].position(bounds.min.x, bounds.max.y)
         verticesBuffer[2].position(bounds.max.x, bounds.min.y)
@@ -113,9 +113,9 @@ fun Scene.hyperbolicGeometryScene() {
 
     /** Transforms a position in pixels on screen to [-1, 1]^2 */
     fun Vector2F.fromPxToScreen(): Vector2F {
-        val width = 800 //TODO read frame here
-        val height = 800
-        val uv = Vector2F(2 * x / width.toFloat() - 1, 1 - 2 * y / height.toFloat()) // maps to [-1, 1] x [-1, 1]
+        val width = engine.windowSize.x.toFloat()
+        val height = engine.windowSize.y.toFloat()
+        val uv = Vector2F(2 * x / width - 1, 1 - 2 * y / height) // maps to [-1, 1] x [-1, 1]
         // apply our transformation matrix on this result
         val transformed = invTransformationMatrix * Vector4F(uv.x, uv.y, 0f, 1f)
         return Vector2F(transformed.x, transformed.y)
@@ -125,24 +125,24 @@ fun Scene.hyperbolicGeometryScene() {
     var color = Color(1.0, 0.0, 0.0, 1.0)
     var clicked = 0
     onUpdate {
-        hypUniforms.edit {
-            projection = if (isDiskProj) 0 else 1
-        }
         gui.use {
-//            panel("View") {
+            panel("View") {
                 text("Projection: " + if (isDiskProj) "Disk" else "Plane")
                 button("Toggle projection") {
                     clicked++
                     isDiskProj = !isDiskProj
                     updateVertices(-1, 0f, 0f)
                 }
-//            }
+            }
         }
-        transformationMatrix = getTransformationMatrix()
+        hypUniforms.edit {
+            projection = if (isDiskProj) 0 else 1
+        }
+        transformationMatrix = getTransformationMatrix(projection())
         invTransformationMatrix = transformationMatrix.inverted()
         if (verticesBuffer.dirty) recomputePlanes()
         cameraUniforms.edit {
-            matrix.write(invTransformationMatrix)
+            matrix.write(transformationMatrix)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
     }
@@ -176,10 +176,13 @@ fun Scene.hyperbolicGeometryScene() {
 }
 
 context(frame: FrameContext)
-fun getTransformationMatrix(): Matrix4 {
+fun getTransformationMatrix(projection: Projection): Matrix4 {
     var viewMatrix = Matrix4.IDENTITY
     val ratio = frame.windowSize.x.toFloat() / frame.windowSize.y.toFloat()
-    viewMatrix = viewMatrix.translated(0, 0, 0).scaled(1f * ratio, 1f, 1f, 1f)
+    val scaleX = if (ratio >= 1f) 1f / ratio else 1f
+    val scaleY = if (ratio >= 1f) 1f else ratio
+    viewMatrix = viewMatrix.scaled(scaleX, scaleY, 1f, 1f)
+    if (projection == Projection.UpperHalfPlane) viewMatrix = viewMatrix.translated(0, -1, 0)
     return (viewMatrix)
 }
 
