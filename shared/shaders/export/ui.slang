@@ -1,4 +1,5 @@
 import "../uniforms";
+import "../vertexHelpers";
 
 struct UiQuad {
     float4 rect;
@@ -45,7 +46,7 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint idx: SV_VertexID) {
     UiQuad quad = material.quads[instanceId];
     // Remaps indices [0, 1, 2, 3, 4, 5] -> [0, 1, 2, 2, 1, 3]
     uint corner_idx = (idx < 3) ? idx : (6 - idx);
-    float2 uv = float2(float(corner_idx & 1), float((corner_idx >> 1) & 1));
+    float2 uv = getQuadVertexUV(idx);
     float2 pixelPos = quad.rect.xy + (uv * quad.rect.zw);
 
     output.position = screen_to_ndc(pixelPos, camera.viewport);

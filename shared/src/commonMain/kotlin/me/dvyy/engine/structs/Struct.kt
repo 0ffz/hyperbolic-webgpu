@@ -15,6 +15,9 @@ import kotlin.jvm.JvmInline
 interface Struct<T> {
     val byteSize: Int
     val alignment: Int get() = byteSize
+
+    /** Byte distance between consecutive elements of an array of [T], per WGSL/std430 array-stride rules. */
+    val stride: Int get() = (byteSize + alignment - 1) / alignment * alignment
 }
 
 //TODO Ptr class for arrays of references

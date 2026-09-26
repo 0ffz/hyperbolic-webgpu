@@ -43,7 +43,7 @@ class StorageBuffer<T>(
     val bufferHandle: BufferHandle,
 ) : Uploading {
     val byteSize get() = segment.byteSize
-    val itemSize = struct.byteSize
+    val itemSize = struct.stride
     val count: Int = (segment.byteSize / itemSize.toULong()).toInt()
     var dirty = true
 

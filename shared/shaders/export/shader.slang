@@ -1,5 +1,9 @@
 import "../hyperbolic";
 import "../uniforms";
+import "../vertexHelpers";
+
+// TODO switch to [SpecializationConstant]
+static const bool DEBUG_VISUALS = false;
 
 struct TrianglePlanes {
     HyperbolicPoint n0;
@@ -9,8 +13,9 @@ struct TrianglePlanes {
 
 struct Material {
     ProjectionType projection;
-    StructuredBuffer<VertexInput> vertexBuffer;
-    StructuredBuffer<TrianglePlanes> planesBuffer;
+    StructuredBuffer<HypQuad> vertexBuffer;
+    /* Buffer for the normals of each plane representing a hyperbolic line on the hyperboloid. */
+    StructuredBuffer<HyperbolicPoint> lineNormals;
 }
 
 ParameterBlock<Camera> camera;
@@ -22,6 +27,12 @@ struct VertexInput {
     float2 uv : TEXCOORD0;
     int planesIndex : PLANES;
 };
+
+struct HypQuad {
+    float4 rect;
+    int normalStart;
+    int normalCount;
+}
 
 struct VertexOutput {
     float4 position : SV_Position;
@@ -35,16 +46,19 @@ struct VertexOutput {
 };
 
 [shader("vertex")]
-VertexOutput vertexMain(uint vertexId: SV_VertexID) {
-    VertexInput input = material.vertexBuffer[vertexId];
+VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_InstanceID) {
+    HypQuad input = material.vertexBuffer[instanceId];
     VertexOutput output;
-    output.position = mul(camera.modelViewProjectionMatrix, float4(input.position, 0.0, 1.0));
-    output.fragUV = input.uv;
-    output.fragPosition = input.position;
-    var planes = material.planesBuffer[input.planesIndex];
-    output.n0 = planes.n0.position;
-    output.n1 = planes.n1.position;
-    output.n2 = planes.n2.position;
+    // TODO generate position for each vertex id
+    var uv = getQuadVertexUV(vertexId);
+    float2 modelPos = input.rect.xy + (uv * input.rect.zw);
+    float4 position = mul(camera.modelViewProjectionMatrix, float4(modelPos, 0, 1));
+    output.position = position;
+    output.fragUV = uv;
+    output.fragPosition = modelPos;
+    output.n0 = material.lineNormals[input.normalStart].position;
+    output.n1 = material.lineNormals[input.normalStart + 1].position;
+    output.n2 = material.lineNormals[input.normalStart + 2].position;
     return output;
 }
 // Minkowski inner product
@@ -76,7 +90,8 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float d1 = p.dotM(input.n1);
     float d2 = p.dotM(input.n2);
     if (!((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0))) {
-        discard;
+        if(DEBUG_VISUALS) return float4(1, 0, 0, 1);
+        else discard;
     }
 
     return float4(input.fragUV, 0, 1);

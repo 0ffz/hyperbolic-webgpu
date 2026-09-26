@@ -8,6 +8,7 @@ import me.dvyy.engine.core.MaterialDefinition
 import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
+import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getInt
 import me.dvyy.memorysegment.setInt
@@ -16,14 +17,14 @@ object HyperbolicMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(Shader.vertexCode, Shader.vertexEntryPoint),
     fragmentShader = ShaderDefinition(Shader.fragmentCode, Shader.fragmentEntryPoint),
     primitive = PrimitiveState(
-        topology = GPUPrimitiveTopology.TriangleStrip,
+        topology = GPUPrimitiveTopology.TriangleList,
         cullMode = GPUCullMode.None
     )
 ) {
     val camera = uniform(0, 0, CameraUniforms)
     val uniforms = uniform(0, 1, HyperbolicUniforms)
-    val vertices = storage(1, 1, TriangleVertex)
-    val planes = storage(2, 1, TrianglePlanes)
+    val vertices = storage(1, 1, HypQuad)
+    val planes = storage(2, 1, Vec3fStruct)
 }
 
 object HyperbolicUniforms : Struct<HyperbolicUniforms> {

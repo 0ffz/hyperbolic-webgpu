@@ -19,33 +19,24 @@ fun Scene.hyperbolicGeometryScene() {
     //TODO gpu buffer interface, takes struct as param, separate for uniforms and storage?
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
-    val verticesBuffer = gpuResources.storageBuffer(TriangleVertex, 4).apply {
+    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 2).apply {
         edit(0) {
-            position(-1f, -1f)
-            uv { x = 0f; y = 0f }
-            planesIndex = 0
+            normalStart = 0
+            normalCount = 3
         }
         edit(1) {
-            position(-1f, 1f)
-            uv { x = 0f; y = 1f }
-            planesIndex = 0
-        }
-        edit(2) {
-            position(1f, -1f)
-            uv { x = 1f; y = 0f }
-            planesIndex = 0
-        }
-        edit(3) {
-            position(1f, 1f)
-            uv { x = 1f; y = 1f }
-            planesIndex = 0
+            normalStart = 3
+            normalCount = 3
         }
     }
-    val trianglePlanesBuffer = gpuResources.storageBuffer(TrianglePlanes, 1)
+    val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
-    val hyperbolicPoints = mutableListOf(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f))
+    val hyperbolicPoints = mutableListOf(
+        HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f),
+        HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, 100f), HyperbolicPoint(1f, 0f),
+    )
 
     var isDiskProj: Boolean = true
     fun projection() = if (isDiskProj) Projection.PoincareDisk else Projection.UpperHalfPlane
@@ -55,23 +46,22 @@ fun Scene.hyperbolicGeometryScene() {
             hyperbolicPoints[index] = HyperbolicPoint(x, y)
         }
         val proj = projection()
-        val bounds = proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
-        verticesBuffer.edit {
-            it[0].position(bounds.min.x, bounds.min.y)
-            it[1].position(bounds.min.x, bounds.max.y)
-            it[2].position(bounds.max.x, bounds.min.y)
-            it[3].position(bounds.max.x, bounds.max.y)
+        for (i in 0 until hyperbolicQuads.count) {
+            val bounds = proj.getBoundingRect(hyperbolicPoints[3 * i + 0], hyperbolicPoints[3 * i + 1], hyperbolicPoints[3 * i + 2])
+            hyperbolicQuads.edit(i) {
+                rect(bounds.min.x, bounds.min.y, bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y)
+            }
         }
     }
     // expects a single color target output
     val hypMaterial = HyperbolicMaterial.instance {
         camera set cameraUniforms
         uniforms set hypUniforms
-        vertices set verticesBuffer
-        planes set trianglePlanesBuffer
+        vertices set hyperbolicQuads
+        planes set triangleNormals
     }
 
-    val hypGeometry = Geometry.FromBuffers(4, instances = 1)
+    val hypGeometry = Geometry.FromBuffers(6, instances = hyperbolicQuads.count)
     val uiBuffers = UiResources(resources, gpuResources)
     val uiMaterial = UiMaterial.instance {
         camera set cameraUniforms
@@ -85,8 +75,8 @@ fun Scene.hyperbolicGeometryScene() {
         writeDepth(depthTarget)
         uses(hypMaterial)
         execute { cmd -> // RenderPassDescriptor is created for us based on targets
-            verticesBuffer.upload() //TODO this should be done automatically by render graph or something else?
-            trianglePlanesBuffer.upload()
+            hyperbolicQuads.upload() //TODO this should be done automatically by render graph or something else?
+            triangleNormals.upload()
             cameraUniforms.upload()
             hypUniforms.upload()
             cmd.draw(hypMaterial, hypGeometry)
@@ -104,10 +94,12 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     fun recomputePlanes() {
-        trianglePlanesBuffer.edit(0) {
-            n0.crossM(hyperbolicPoints[0], hyperbolicPoints[1])
-            n1.crossM(hyperbolicPoints[1], hyperbolicPoints[2])
-            n2.crossM(hyperbolicPoints[2], hyperbolicPoints[0])
+        triangleNormals.edit {
+            for (i in 0 until hyperbolicQuads.count) {
+                it[3 * i + 0].crossM(hyperbolicPoints[3* i + 0], hyperbolicPoints[3* i + 1])
+                it[3 * i + 1].crossM(hyperbolicPoints[3* i + 1], hyperbolicPoints[3* i + 2])
+                it[3 * i + 2].crossM(hyperbolicPoints[3* i + 2], hyperbolicPoints[3* i + 0])
+            }
         }
     }
 
@@ -157,7 +149,7 @@ fun Scene.hyperbolicGeometryScene() {
         }
         transformationMatrix = getTransformationMatrix(projection())
         invTransformationMatrix = transformationMatrix.inverted()
-        if (verticesBuffer.dirty) recomputePlanes()
+        if (hyperbolicQuads.dirty) recomputePlanes()
         cameraUniforms.edit {
             matrix.write(transformationMatrix)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())

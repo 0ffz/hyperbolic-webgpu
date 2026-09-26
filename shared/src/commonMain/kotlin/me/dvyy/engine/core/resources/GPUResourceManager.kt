@@ -128,7 +128,7 @@ class GPUResourceManager(
 
     context(resources: ResourceScope)
     fun <T> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
-        val data = memorySegmentOf(count * struct.byteSize)
+        val data = memorySegmentOf(count * struct.stride)
         val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
     }
