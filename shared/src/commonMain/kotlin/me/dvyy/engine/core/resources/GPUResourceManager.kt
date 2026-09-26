@@ -3,6 +3,7 @@ package me.dvyy.engine.core.resources
 import asArrayBuffer
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
+import korlibs.io.lang.portableSimpleName
 import korlibs.math.geom.SizeI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -106,13 +107,13 @@ class GPUResourceManager(
     context(resources: ResourceScope)
     fun <T> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
         val data = memorySegmentOf(count * struct.byteSize)
-        val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
+        val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
     }
     context(resources: ResourceScope)
     fun <T> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
         val data = memorySegmentOf(struct.byteSize)
-        val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
+        val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
         return UniformBuffer(struct, data, resolve(gpuBuffer), gpuBuffer)
     }
 
