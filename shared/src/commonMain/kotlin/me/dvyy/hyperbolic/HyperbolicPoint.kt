@@ -1,16 +1,22 @@
 package me.dvyy.hyperbolic
 
 import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector3
 import korlibs.math.geom.Vector3F
 import kotlin.math.acosh
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+sealed interface Hyperbolic
 /**
  * Hyperbolic point modelled on hyperboloid, position satisfies satisfying x^2 + y^2 - t^2 = -1
  */
-data class HyperbolicPoint(val x: Float, val y: Float, val t: Float = sqrt(x * x + y * y + 1f)) {
+data class HyperbolicPoint(
+    val x: Float,
+    val y: Float,
+    val t: Float = sqrt(x * x + y * y + 1f),
+) {
     fun distanceTo(other: HyperbolicPoint) {
 
     }
@@ -37,12 +43,16 @@ data class HyperbolicPoint(val x: Float, val y: Float, val t: Float = sqrt(x * x
         return x * other.x + y * other.y - t * other.t
     }
 
-    infix fun crossM(other: HyperbolicPoint): HyperbolicPoint {
-        return HyperbolicPoint(y * other.t - t * other.y, t * other.x - x * other.t)
-//        , -(x * other.y - y * other.x)
+    infix fun crossM(other: HyperbolicPoint): Vector3F {
+        val n = Vector3F(y * other.t - t * other.y, t * other.x - x * other.t, -(x * other.y - y * other.x))
+        val length = sqrt(n.dotM(n))
+        return n / length
     }
 }
 
+fun Vector3F.dotM(other: Vector3F): Float {
+    return x * other.x + y * other.y - z * other.z
+}
 fun Vector3F.toHyperbolic() = HyperbolicPoint(x, y)
 
 sealed interface Projection {

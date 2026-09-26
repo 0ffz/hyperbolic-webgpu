@@ -15,6 +15,7 @@ enum class Direction {
 
 object Colors {
     val primary = Color("#2b7fff")
+    val red = Color("#fb2c36")
     val primaryDark = Color("#155dfc")
     val primaryHover = Color("#51a2ff")
     val background = Color("#27272a")

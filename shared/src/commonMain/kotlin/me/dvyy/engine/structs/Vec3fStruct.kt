@@ -1,5 +1,7 @@
 package me.dvyy.engine.structs
 
+import korlibs.math.geom.Vector3F
+import me.dvyy.hyperbolic.HyperbolicPoint
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getFloat
 import me.dvyy.memorysegment.setFloat
@@ -30,6 +32,20 @@ operator fun Ref<Vec3fStruct>.invoke(x: Float, y: Float, z: Float) {
     this.y = y
     this.z = z
 }
+context(_: MemorySegment)
+operator fun Ref<Vec3fStruct>.invoke(point: HyperbolicPoint) {
+    this.x = point.x
+    this.y = point.y
+    this.z = point.t
+}
+context(_: MemorySegment)
+operator fun Ref<Vec3fStruct>.invoke(point: Vector3F) {
+    this.x = point.x
+    this.y = point.y
+    this.z = point.z
+}
+
+
 
 context(_: MemorySegment)
 operator fun Ref<Vec3fStruct>.invoke(x: Double, y: Double, z: Double) {

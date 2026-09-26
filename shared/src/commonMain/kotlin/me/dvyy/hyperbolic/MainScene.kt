@@ -7,10 +7,10 @@ import korlibs.math.geom.Vector4F
 import me.dvyy.engine.core.*
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.*
+import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.memorysegment.MemorySegment
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -23,10 +23,14 @@ fun Scene.hyperbolicGeometryScene() {
         edit(0) {
             normalStart = 0
             normalCount = 3
+            color(Colors.primary)
+
         }
         edit(1) {
             normalStart = 3
             normalCount = 3
+            color(Colors.red)
+
         }
     }
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
@@ -96,9 +100,9 @@ fun Scene.hyperbolicGeometryScene() {
     fun recomputePlanes() {
         triangleNormals.edit {
             for (i in 0 until hyperbolicQuads.count) {
-                it[3 * i + 0].crossM(hyperbolicPoints[3* i + 0], hyperbolicPoints[3* i + 1])
-                it[3 * i + 1].crossM(hyperbolicPoints[3* i + 1], hyperbolicPoints[3* i + 2])
-                it[3 * i + 2].crossM(hyperbolicPoints[3* i + 2], hyperbolicPoints[3* i + 0])
+                it[3 * i + 0](hyperbolicPoints[3 * i + 0] crossM hyperbolicPoints[3 * i + 1])
+                it[3 * i + 1](hyperbolicPoints[3 * i + 1] crossM hyperbolicPoints[3 * i + 2])
+                it[3 * i + 2](hyperbolicPoints[3 * i + 2] crossM hyperbolicPoints[3 * i + 0])
             }
         }
     }
@@ -168,9 +172,12 @@ fun Scene.hyperbolicGeometryScene() {
             if (isLeftClick) {
                 val screenPos = cursorPos.fromPxToScreen()
                 // TODO ensure inside poincare disk
-                val pos = projection().invProject(screenPos)
+                val proj = projection()
+                val pos = proj.invProject(screenPos)
 //                if (started) {
-                val closestPoint = hyperbolicPoints.minByOrNull { -it.dotM(pos) }
+                val closestPoint = hyperbolicPoints.minByOrNull {
+                    proj.project(it).distanceTo(screenPos)
+                }
 //                    val closestPoint = hyperbolicPoints.minBy {
 //                        val screen = it.toPoincareDisk()
 //                        screen.distanceTo(pos)
@@ -193,12 +200,4 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
     viewMatrix = viewMatrix.scaled(scaleX, scaleY, 1f, 1f)
     if (projection == Projection.UpperHalfPlane) viewMatrix = viewMatrix.translated(0, -1, 0)
     return (viewMatrix)
-}
-
-
-context(_: MemorySegment)
-fun Ref<Vec3fStruct>.crossM(a: HyperbolicPoint, b: HyperbolicPoint) {
-    x = a.y * b.t - a.t * b.y
-    y = a.t * b.x - a.x * b.t
-    z = -(a.x * b.y - a.y * b.x)
 }

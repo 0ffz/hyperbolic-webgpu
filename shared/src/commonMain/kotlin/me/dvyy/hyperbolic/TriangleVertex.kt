@@ -8,18 +8,19 @@ import me.dvyy.memorysegment.getInt
 import me.dvyy.memorysegment.setInt
 
 object HypQuad : Struct<HypQuad> {
-    override val byteSize = 32
+    override val byteSize = 32 + 16
 }
 
 val Ref<HypQuad>.rect get() = Ref<Vec4fStruct>(offset + 0)
+val Ref<HypQuad>.color get() = Ref<Vec4fStruct>(offset + 16)
 
 context(m: MemorySegment)
 var Ref<HypQuad>.normalStart
-    get() = m.getInt(offset + 16)
-    set(value) = m.setInt(offset + 16, value)
+    get() = m.getInt(offset + 32)
+    set(value) = m.setInt(offset + 32, value)
 
 
 context(m: MemorySegment)
 var Ref<HypQuad>.normalCount
-    get() = m.getInt(offset + 16 + 4)
-    set(value) = m.setInt(offset + 16 + 4, value)
+    get() = m.getInt(offset + 32 + 4)
+    set(value) = m.setInt(offset + 32 + 4, value)

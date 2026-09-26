@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic
 
 import Shader
+import io.ygdrasil.webgpu.GPUCompareFunction
 import io.ygdrasil.webgpu.GPUCullMode
 import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
@@ -19,7 +20,9 @@ object HyperbolicMaterial : MaterialDefinition(
     primitive = PrimitiveState(
         topology = GPUPrimitiveTopology.TriangleList,
         cullMode = GPUCullMode.None
-    )
+    ),
+    depthWrite = true,
+    depthCompare = GPUCompareFunction.Always,
 ) {
     val camera = uniform(0, 0, CameraUniforms)
     val uniforms = uniform(0, 1, HyperbolicUniforms)

@@ -47,8 +47,9 @@ struct UpperHalfPlaneProjection: Projection {
       float3(u / v, (A - 1) / (2 * v), (A + 1) / (2 * v)));
   }
   float2 project(HyperbolicPoint point) {
-    var position = point.position;
-    return float2(position.x / (position.z + position.y), 1.0 / position.z - position.y);
+      var p = point.position;
+      var w = 1.0 / (p.z - p.y);
+      return float2(p.x * w, w);
   }
 }
 
