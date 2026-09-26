@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic
 
 import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector3F
 import kotlin.math.acosh
 import kotlin.math.max
 import kotlin.math.min
@@ -29,6 +30,8 @@ data class HyperbolicPoint(val x: Float, val y: Float, val t: Float = sqrt(x * x
         return Vector2F(x / (t + y), 1 / (t - y))
     }
 
+    fun toVector() = Vector3F(x,y,t)
+
     /** Minkowski inner product: x1*x2 + y1*y2 - z1*z2 */
     infix fun dotM(other: HyperbolicPoint): Float {
         return x * other.x + y * other.y - t * other.t
@@ -39,6 +42,8 @@ data class HyperbolicPoint(val x: Float, val y: Float, val t: Float = sqrt(x * x
 //        , -(x * other.y - y * other.x)
     }
 }
+
+fun Vector3F.toHyperbolic() = HyperbolicPoint(x, y)
 
 sealed interface Projection {
     fun project(point: HyperbolicPoint): Vector2F

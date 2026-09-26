@@ -1,16 +1,22 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
+import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
+import me.dvyy.engine.Time
 import me.dvyy.engine.core.*
 import me.dvyy.engine.helpers.times
-import me.dvyy.engine.structs.Vec3fStruct
+import me.dvyy.engine.structs.*
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.memorysegment.invoke
+import me.dvyy.memorysegment.MemorySegment
+import kotlin.math.cos
+import kotlin.math.cosh
+import kotlin.math.sin
+import kotlin.math.sinh
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -19,23 +25,23 @@ fun Scene.hyperbolicGeometryScene() {
     //TODO gpu buffer interface, takes struct as param, separate for uniforms and storage?
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
-    val verticesBuffer = gpuResources.storageBuffer(TriangleVertex, 4).also {
-        it[0] {
+    val verticesBuffer = gpuResources.storageBuffer(TriangleVertex, 4).apply {
+        edit(0) {
             position(-1f, -1f) //.point(0f, 1f)
             uv { x = 0f; y = 0f }
             planesIndex = 0
         }
-        it[1] {
+        edit(1) {
             position(-1f, 1f) //(-100f, -100f)
             uv { x = 0f; y = 1f }
             planesIndex = 0
         }
-        it[2] {
+        edit(2) {
             position(1f, -1f)
             uv { x = 1f; y = 0f }
             planesIndex = 0
         }
-        it[3] {
+        edit(3) {
             position(1f, 1f)
             uv { x = 1f; y = 1f }
             planesIndex = 0
@@ -56,10 +62,12 @@ fun Scene.hyperbolicGeometryScene() {
         }
         val proj = projection()
         val bounds = proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
-        verticesBuffer[0].position(bounds.min.x, bounds.min.y)
-        verticesBuffer[1].position(bounds.min.x, bounds.max.y)
-        verticesBuffer[2].position(bounds.max.x, bounds.min.y)
-        verticesBuffer[3].position(bounds.max.x, bounds.max.y)
+        verticesBuffer.edit {
+            this[0].position(bounds.min.x, bounds.min.y)
+            this[1].position(bounds.min.x, bounds.max.y)
+            this[2].position(bounds.max.x, bounds.min.y)
+            this[3].position(bounds.max.x, bounds.max.y)
+        }
     }
     // expects a single color target output
     val hypMaterial = HyperbolicMaterial.instance {
@@ -102,12 +110,10 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     fun recomputePlanes() {
-        trianglePlanesBuffer.also {
-            it[0] {
-                n0.crossM(hyperbolicPoints[0], hyperbolicPoints[1])
-                n1.crossM(hyperbolicPoints[1], hyperbolicPoints[2])
-                n2.crossM(hyperbolicPoints[2], hyperbolicPoints[0])
-            }
+        trianglePlanesBuffer.edit(0) {
+            n0.crossM(hyperbolicPoints[0], hyperbolicPoints[1])
+            n1.crossM(hyperbolicPoints[1], hyperbolicPoints[2])
+            n2.crossM(hyperbolicPoints[2], hyperbolicPoints[0])
         }
     }
 
@@ -135,7 +141,26 @@ fun Scene.hyperbolicGeometryScene() {
                 }
             }
         }
+//        val d = -0.5f * Time.gameTime.toFloat()
+//        val start1 = HyperbolicPoint(100f, 100f)
+//        val start2 = HyperbolicPoint(-100f, -1f)
+//        val start3 = HyperbolicPoint(1f, -100f)
+////        val transformation = Matrix3.fromRows(
+////            cosh(d), 0f, sinh(d),
+////            0f,      1f, 0f,
+////            sinh(d), 0f, cosh(d)
+////        )
+//        val transformation = Matrix3.fromRows(
+//            cos(d), -sin(d), 0f,
+//            sin(d), cos(d), 0f,
+//            0f, 0f, 1f
+//        )
+//        hyperbolicPoints[0] = transformation.times(start1.toVector()).toHyperbolic()
+//        hyperbolicPoints[1] = transformation.times(start2.toVector()).toHyperbolic()
+//        hyperbolicPoints[2] = transformation.times(start3.toVector()).toHyperbolic()
+//        updateVertices(-1, 0f, 0f)
         hypUniforms.edit {
+            
             projection = if (isDiskProj) 0 else 1
         }
         transformationMatrix = getTransformationMatrix(projection())
@@ -187,7 +212,8 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
 }
 
 
-fun Vec3fStruct.crossM(a: HyperbolicPoint, b: HyperbolicPoint) {
+context(_: MemorySegment)
+fun Ref<Vec3fStruct>.crossM(a: HyperbolicPoint, b: HyperbolicPoint) {
     x = a.y * b.t - a.t * b.y
     y = a.t * b.x - a.x * b.t
     z = -(a.x * b.y - a.y * b.x)

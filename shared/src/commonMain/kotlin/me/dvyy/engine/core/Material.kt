@@ -8,7 +8,6 @@ import me.dvyy.engine.core.resources.SamplerHandle
 import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.core.resources.TextureHandle
 import me.dvyy.engine.structs.Struct
-import me.dvyy.memorysegment.SegmentWrapper
 
 abstract class MaterialDefinition(
     val vertexShader: ShaderDefinition,
@@ -29,10 +28,10 @@ abstract class MaterialDefinition(
         ),
     )
 ) {
-    fun <R: SegmentWrapper, T: Struct<R>> uniform(bind: Int, group: Int, struct: T) : Bind.Uniform<R> {
+    fun <R, T: Struct<R>> uniform(bind: Int, group: Int, struct: T) : Bind.Uniform<R> {
         return Bind.Uniform(group, bind)
     }
-    fun <R: SegmentWrapper, T: Struct<R>> storage(bind: Int, group: Int, struct: T) : Bind.Storage<R> {
+    fun <R, T: Struct<R>> storage(bind: Int, group: Int, struct: T) : Bind.Storage<R> {
         return Bind.Storage(group, bind)
     }
     fun texture(bind: Int, group: Int) : Bind.Texture {
@@ -47,8 +46,8 @@ sealed interface Bind{
     val group: Int
     val binding: Int
 
-    data class Uniform<T: SegmentWrapper>(override val group: Int, override val binding: Int): Bind
-    data class Storage<T: SegmentWrapper>(override val group: Int, override val binding: Int): Bind
+    data class Uniform<T>(override val group: Int, override val binding: Int): Bind
+    data class Storage<T>(override val group: Int, override val binding: Int): Bind
     data class Texture(override val group: Int, override val binding: Int): Bind
     data class Sampler(override val group: Int, override val binding: Int): Bind
 }
@@ -57,11 +56,11 @@ class MaterialBindContext {
     val binds = mutableListOf<Pair<Bind, Handle>>()
 }
 context(binds: MaterialBindContext)
-infix fun <T: SegmentWrapper> Bind.Uniform<T>.set(buffer: UniformBuffer<T>) {
+infix fun <T> Bind.Uniform<T>.set(buffer: UniformBuffer<T>) {
     binds.binds += this to buffer.bufferHandle
 }
 context(binds: MaterialBindContext)
-infix fun <T: SegmentWrapper> Bind.Storage<T>.set(buffer: StorageBuffer<T>) {
+infix fun <T> Bind.Storage<T>.set(buffer: StorageBuffer<T>) {
     binds.binds += this to buffer.bufferHandle
 }
 context(binds: MaterialBindContext)

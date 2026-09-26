@@ -104,14 +104,14 @@ class GPUResourceManager(
     }
 
     context(resources: ResourceScope)
-    fun <T: SegmentWrapper> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
-        val data = memorySegmentOf(count * struct.byteSize.toInt())
+    fun <T> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
+        val data = memorySegmentOf(count * struct.byteSize)
         val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
     }
     context(resources: ResourceScope)
-    fun <T: SegmentWrapper> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
-        val data = memorySegmentOf(struct.byteSize.toInt())
+    fun <T> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
+        val data = memorySegmentOf(struct.byteSize)
         val gpuBuffer = buffer(struct::class.qualifiedName!!, setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
         return UniformBuffer(struct, data, resolve(gpuBuffer), gpuBuffer)
     }

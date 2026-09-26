@@ -1,19 +1,32 @@
 package me.dvyy.engine.structs
 
-import me.dvyy.memorysegment.MemorySegment
-import me.dvyy.memorysegment.SegmentWrapper
-import me.dvyy.memorysegment.wrap
+import kotlin.jvm.JvmInline
 
-interface Struct<out T : SegmentWrapper> {
-    val members: List<Struct<*>>
-    val byteSize: ULong
-    val alignment: ULong get() = byteSize
-    fun wrap(segment: MemorySegment): T
-
-    object Float : Struct<SegmentWrapper> {
-        override val members: List<Struct<*>> = listOf()
-        override val byteSize: ULong = 4uL
-        override val alignment: ULong = 4uL
-        override fun wrap(segment: MemorySegment): SegmentWrapper = segment.wrap()
-    }
+/**
+ * Memory layout of a GPU struct, implemented by the companion of a marker type [T].
+ *
+ * ```
+ * sealed interface Foo { companion object : Struct<Foo> { override val byteSize = 16 } }
+ * context(m: MemorySegment) var Ref<Foo>.bar: Float
+ *     get() = m.getFloat(offset + 0)
+ *     set(value) = m.setFloat(offset + 0, value)
+ * ```
+ */
+interface Struct<T> {
+    val byteSize: Int
+    val alignment: Int get() = byteSize
 }
+
+/**
+ * Byte offset of a [T] inside a `MemorySegment` supplied through context parameters.
+ *
+ * [T] is only a type tag, so this stays a plain `Int` even inside generic code, as long as `Ref` itself
+ * isn't used as a type argument. Fields are extension properties on `Ref<T>`, nested structs return
+ * a `Ref` with their offset added.
+ *
+ * A ref is only meaningful for the segment it was created from, don't keep it past the `edit` block that produced it.
+ */
+@JvmInline
+value class Ref<T>(val offset: Int)
+
+inline operator fun <T> Ref<T>.invoke(block: Ref<T>.() -> Unit) = block(this)

@@ -4,27 +4,27 @@ import asArrayBuffer
 import io.ygdrasil.webgpu.GPUBuffer
 import me.dvyy.engine.core.RenderStage
 import me.dvyy.engine.core.resources.BufferHandle
+import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
 import me.dvyy.memorysegment.MemorySegment
-import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.byteSize
-import me.dvyy.memorysegment.copy
-import me.dvyy.memorysegment.slice
 
 interface Uploading {
     context(render: RenderStage)
     fun upload()
 }
-class UniformBuffer<T: SegmentWrapper>(
+
+class UniformBuffer<T>(
     val struct: Struct<T>,
     val segment: MemorySegment,
     val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
 ): Uploading {
     var dirty = true
-    fun edit(block: T.() -> Unit) {
-        struct.wrap(segment).apply(block)
-        dirty = true
+
+    inline fun edit(block: context(MemorySegment) Ref<T>.() -> Unit) {
+        dirty = true // set first so non-local returns from block still mark dirty
+        block(segment, Ref(0))
     }
 
     context(render: RenderStage)
@@ -36,7 +36,7 @@ class UniformBuffer<T: SegmentWrapper>(
     }
 }
 
-class StorageBuffer<T: SegmentWrapper>(
+class StorageBuffer<T>(
     val struct: Struct<T>,
     val segment: MemorySegment,
     val buffer: GPUBuffer,
@@ -44,16 +44,29 @@ class StorageBuffer<T: SegmentWrapper>(
 ): Uploading {
     val byteSize get() = segment.byteSize
     val itemSize = struct.byteSize
+    val count: Int = (segment.byteSize / itemSize.toULong()).toInt()
     var dirty = true
-    val count: UInt get() = (byteSize / itemSize).toUInt()
 
-    operator fun get(index: Int): T {
-        return struct.wrap(segment.slice(itemSize.toInt() * index, itemSize.toInt()))
-            .also { dirty = true } // we can't know if consumer wrote to segment from here so we always assume dirty for now
+    /** Ref to the item at [index], usable inside [edit] or [forEach]. */
+    operator fun get(index: Int): Ref<T> {
+        if (index !in 0..<count) throw IndexOutOfBoundsException("Index $index out of bounds for count $count")
+        return Ref(index * itemSize)
     }
-    operator fun set(index: Int, value: T) {
-        value.segment.copy(0, segment, index * itemSize.toLong(), itemSize.toLong())
+
+    /** Edit any items in this buffer, ex. `edit { this[2].x = 1f }` */
+    inline fun edit(block: context(MemorySegment) StorageBuffer<T>.() -> Unit) {
         dirty = true
+        block(segment, this)
+    }
+
+    inline fun edit(index: Int, block: context(MemorySegment) Ref<T>.() -> Unit) {
+        dirty = true
+        block(segment, get(index))
+    }
+
+    inline fun forEach(block: context(MemorySegment) (Ref<T>) -> Unit) {
+        dirty = true
+        for (i in 0..<count) block(segment, Ref(i * itemSize))
     }
 
     context(render: RenderStage)

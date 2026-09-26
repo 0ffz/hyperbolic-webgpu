@@ -1,5 +1,7 @@
 package me.dvyy.engine.core
 
+import androidx.collection.MutableDoubleList
+import androidx.collection.MutableObjectList
 import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2F
 
@@ -16,7 +18,7 @@ abstract class InputState {
 //        protected set
 //    var started: Boolean = true
 //        protected set
-    val events = mutableListOf<InputEvent>()
+    val events = MutableObjectList<InputEvent>()
 
     fun receiveEvent(inputEvent: InputEvent) {
         events += inputEvent

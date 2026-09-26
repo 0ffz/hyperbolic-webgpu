@@ -1,6 +1,8 @@
 package me.dvyy.engine.helpers
 
+import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
+import korlibs.math.geom.Vector3F
 import korlibs.math.geom.Vector4F
 
 operator fun Matrix4.times(vector: Vector4F): Vector4F {
@@ -9,5 +11,12 @@ operator fun Matrix4.times(vector: Vector4F): Vector4F {
         y = v10 * vector.x + v11 * vector.y + v12 * vector.z + v13 * vector.w,
         z = v20 * vector.x + v21 * vector.y + v22 * vector.z + v23 * vector.w,
         w = v30 * vector.x + v31 * vector.y + v32 * vector.z + v33 * vector.w
+    )
+}
+operator fun Matrix3.times(vector: Vector3F): Vector3F {
+    return Vector3F(
+        x = v00 * vector.x + v01 * vector.y + v02 * vector.z,
+        y = v10 * vector.x + v11 * vector.y + v12 * vector.z,
+        z = v20 * vector.x + v21 * vector.y + v22 * vector.z,
     )
 }

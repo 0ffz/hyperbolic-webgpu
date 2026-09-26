@@ -93,7 +93,11 @@ kotlin {
             }
         }
     }
-    jvm()
+    jvm {
+        compilerOptions {
+            freeCompilerArgs.add("-Xlambdas=class")
+        }
+    }
 
     sourceSets {
         commonMain {
@@ -106,6 +110,7 @@ kotlin {
                 implementation(projects.memorysegment)
                 implementation(projects.composeUi)
                 implementation(miaLibs.kotlinx.serialization.json)
+                implementation(miaLibs.androidx.collection)
                 implementation(compose.components.resources)
                 implementation(compose.runtime)
             }

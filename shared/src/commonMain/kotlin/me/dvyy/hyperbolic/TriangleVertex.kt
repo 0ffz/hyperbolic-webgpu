@@ -3,33 +3,20 @@ package me.dvyy.hyperbolic
 import io.ygdrasil.webgpu.GPUVertexFormat
 import io.ygdrasil.webgpu.VertexAttribute
 import io.ygdrasil.webgpu.VertexBufferLayout
+import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
 import me.dvyy.engine.structs.Vec2fStruct
-import me.dvyy.engine.structs.Vec3fStruct
-import me.dvyy.memorysegment.*
-import kotlin.jvm.JvmInline
+import me.dvyy.memorysegment.MemorySegment
+import me.dvyy.memorysegment.getInt
+import me.dvyy.memorysegment.setInt
 
-@JvmInline
-value class TriangleVertex(override val segment: MemorySegment) : SegmentWrapper {
-    val position get() = Vec2fStruct(segment.slice(0, 8))
-    val uv get() = Vec2fStruct(segment.slice(8, 8))
-    var planesIndex
-        get() = segment.getInt(16)
-        set(value) = segment.setInt(16, value)
-
+sealed interface TriangleVertex {
     companion object : Struct<TriangleVertex> {
-        override val byteSize = 24uL
-        override fun wrap(segment: MemorySegment): TriangleVertex = TriangleVertex(segment)
-
-        override val members = listOf(
-            Vec3fStruct,
-            Vec2fStruct,
-            Struct.Float,
-        )
+        override val byteSize = 24
         val cubePositionOffset = 0uL
         val cubeUVOffset = 8uL
         val vertexBufferLayout = VertexBufferLayout(
-            arrayStride = byteSize,
+            arrayStride = byteSize.toULong(),
             attributes = listOf(
                 //TODO convert struct layout automatically
                 VertexAttribute(
@@ -51,3 +38,11 @@ value class TriangleVertex(override val segment: MemorySegment) : SegmentWrapper
         )
     }
 }
+
+val Ref<TriangleVertex>.position get() = Ref<Vec2fStruct>(offset + 0)
+val Ref<TriangleVertex>.uv get() = Ref<Vec2fStruct>(offset + 8)
+
+context(m: MemorySegment)
+var Ref<TriangleVertex>.planesIndex
+    get() = m.getInt(offset + 16)
+    set(value) = m.setInt(offset + 16, value)

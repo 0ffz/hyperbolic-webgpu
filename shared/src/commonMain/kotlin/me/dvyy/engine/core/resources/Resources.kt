@@ -1,5 +1,7 @@
 package me.dvyy.engine.core.resources
 
+import androidx.collection.MutableObjectList
+
 /**
  * Class that tracks closeables, [close] will close each in reverse order they were added.
  *
@@ -11,7 +13,7 @@ package me.dvyy.engine.core.resources
  */
 class ResourceOwner : AutoCloseable, ResourceScope {
     override val resources: ResourceOwner = this
-    private val cleanupTasks = mutableListOf<() -> Unit>()
+    private val cleanupTasks = MutableObjectList<() -> Unit>()
 
     /**
      * Defers an explicit cleanup action to be executed when this stack is closed.
@@ -33,8 +35,8 @@ class ResourceOwner : AutoCloseable, ResourceScope {
     }
 
     override fun close() {
-        for (i in cleanupTasks.indices.reversed()) {
-            runCatching { cleanupTasks[i].invoke() }
+        cleanupTasks.forEachReversed {
+            runCatching { it.invoke() }
                 .onFailure { err ->
                     println("Warning: Error during resource cleanup: ${err.message}")
                 }
@@ -57,6 +59,7 @@ inline fun <T> T.closing(crossinline onClose: (T) -> Unit) = object : Resource<T
 }
 
 inline fun <T> resource(crossinline create: context(ResourceScope) () -> T): Resource<T> = resource(create, {})
+
 /**
  * Allows consuming resources without automatically binding to any context.
  * The owning scope must manage cleaning up these resources itself, mainly useful when caching.

@@ -4,7 +4,7 @@ import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Size2F
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
-import me.dvyy.memorysegment.invoke
+import me.dvyy.engine.structs.*
 import kotlin.math.pow
 import kotlin.math.round
 
@@ -103,7 +103,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val ascender = (res.atlas.metrics.ascender * fontSize).toFloat()
         val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
         val baseline = round(cursor.y + ascender)
-        res.primitiveQuadData.also {
+        res.primitiveQuadData.edit {
             for(char in text) {
                 val glyph = glyphMap[char.code] ?: glyphMap['?'.code] ?: continue
                 val advance = glyph.advance.toFloat() * fontSize
@@ -112,7 +112,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 val width = bounds.width.toFloat() * fontSize
                 val height = bounds.height.toFloat() * fontSize
                 totalWidth += advance
-                it[quadIndex] {
+                this[quadIndex] {
                     rect {
                         //TODO correctly skip adding triangles for whitespace but advance
                         x = xOffset - advance + bounds.left.toFloat() * fontSize
@@ -162,7 +162,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) {
-        res.primitiveQuadData[quadIndex].apply {
+        res.primitiveQuadData.edit(quadIndex) {
             color(color)
             borderColor(borderColor)
             rect {
