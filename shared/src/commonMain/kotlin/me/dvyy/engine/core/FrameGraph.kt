@@ -27,10 +27,10 @@ fun resolve(transient: TransientTextureHandle): ResolvedTexture {
 
 context(exec: FrameGraphExecuteContext, render: RenderStage, pass: RenderPassBuilder)
 fun GPURenderPassEncoder.draw(material: MaterialInstance<*>, geom: Geometry) {
-    val (pipeline, binds) = exec.graph.pipelineCache.getOrCreatePipeline(material, geom, pass)
-    setPipeline(pipeline)
+    val cached = exec.graph.pipelineCache.getOrCreatePipeline(material, geom, pass)
+    setPipeline(cached.pipeline)
     // Update bind groups as needed
-    binds.forEach { bind ->
+    cached.bindGroups.forEach { bind ->
         if (exec.bindGroups[bind.index] != bind.group) {
             setBindGroup(bind.index.toUInt(), bind.group)
             exec.bindGroups[bind.index] = bind.group
@@ -129,7 +129,7 @@ class FrameGraph(
      */
     context(render: RenderStage)
     fun execute() = context(perFrameResources, FrameGraphExecuteContext(this)) {
-        perFrameResources.close()
+        perFrameResources.release()
         val commandBuffer = +wgpuContext.device.encodeCommand {
             renderPasses.forEach { pass ->
                 //TODO resolve exact views

@@ -14,7 +14,7 @@ class PipelineCache(
 ) {
     //TODO cache by path/name instead of code
     val cachedShaders = mutableMapOf<String, GPUShaderModule>()
-    val cachedPipelines = mutableMapOf<PipelineKey, Pair<GPURenderPipeline, List<BindGroupInfo>>>()
+    val cachedPipelines = mutableMapOf<PipelineKey, CachedPipeline>()
     fun getOrCreateShader(
         shader: ShaderDefinition,
     ): Shader {
@@ -33,7 +33,7 @@ class PipelineCache(
         material: MaterialInstance<*>,
         geometry: Geometry,
         renderPass: RenderPassBuilder,
-    ): Pair<GPURenderPipeline, List<BindGroupInfo>> {
+    ): CachedPipeline {
         val def = material.definition
         val vertShader = getOrCreateShader(def.vertexShader)
         val fragShader = getOrCreateShader(def.fragmentShader)
@@ -57,8 +57,7 @@ class PipelineCache(
                 writeMask = setOf(GPUColorWrite.All), //TODO determine correctly
             )
         }
-        //TODO this needs to be updated when underlying resources update
-        return cachedPipelines.getOrPut(PipelineKey(targets, material)) {
+        val cached = cachedPipelines.getOrPut(PipelineKey(targets, material)) {
             println("Creating new pipeline for $targets!")
             //TODO create async
             val pipeline = device.createRenderPipeline(
@@ -87,23 +86,47 @@ class PipelineCache(
 //            )
                 )
             )
-            // TODO generate bind group layout from material
-            val bindGroups = material.binds.groupBy { it.first.group }.map { (group, binds) ->
-                val desc = BindGroupDescriptor(
-                    layout = pipeline.getBindGroupLayout(group.toUInt()),
-                    entries = binds.map {
-                        BindGroupEntry(
-                            binding = it.first.binding.toUInt(),
-                            //TODO resolve other types (eg. sampler)
-                            resource = resources.resolve(it.second)
-                        )
-                    }
-                )
-                BindGroupInfo(group, device.createBindGroup(desc))
+            CachedPipeline(pipeline, material.binds.size).also { rebuildBindGroups(it, material) }
+        }
+        if (cached.epoch != resources.epoch) {
+            cached.epoch = resources.epoch
+            val stale = material.binds.indices.any { cached.versions[it] != resources.version(material.binds[it].second) }
+            if (stale) {
+                // Previous frame's commands may still reference these, close once this frame is released
+                cached.bindGroups.forEach { frame.graph.perFrameResources += it.group }
+                rebuildBindGroups(cached, material)
             }
-            pipeline to bindGroups
+        }
+        return cached
+    }
+
+    private fun rebuildBindGroups(cached: CachedPipeline, material: MaterialInstance<*>) {
+        material.binds.forEachIndexed { i, (_, handle) -> cached.versions[i] = resources.version(handle) }
+        // TODO generate bind group layout from material
+        cached.bindGroups = material.binds.groupBy { it.first.group }.map { (group, binds) ->
+            val desc = BindGroupDescriptor(
+                layout = cached.pipeline.getBindGroupLayout(group.toUInt()),
+                entries = binds.map {
+                    BindGroupEntry(
+                        binding = it.first.binding.toUInt(),
+                        resource = resources.resolve(it.second)
+                    )
+                }
+            )
+            BindGroupInfo(group, device.createBindGroup(desc))
         }
     }
+}
+
+/**
+ * A pipeline along with bind groups for the material it was created for.
+ * Bind groups hold resolved GPU objects, so they're rebuilt when a referenced handle's version changes.
+ */
+class CachedPipeline(val pipeline: GPURenderPipeline, bindCount: Int) {
+    var bindGroups: List<BindGroupInfo> = emptyList()
+        internal set
+    internal var epoch = -1
+    internal val versions = IntArray(bindCount)
 }
 
 data class BindGroupInfo(val index: Int, val group: GPUBindGroup)

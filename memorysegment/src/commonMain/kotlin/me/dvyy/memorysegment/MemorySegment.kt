@@ -51,18 +51,3 @@ fun MemorySegment.wrap() = object:SegmentWrapper {
 inline operator fun <T : SegmentWrapper> T.invoke(block: T.() -> Unit) {
     apply { block(this) }
 }
-
-
-
-class Ptr<T : SegmentWrapper>(
-    override val segment: MemorySegment,
-    val itemSize: ULong,
-    val wrap: (MemorySegment) -> T,
-): SegmentWrapper {
-    val byteSize get() = segment.byteSize
-    val count: UInt get() = (byteSize / itemSize).toUInt()
-    operator fun get(index: Int): T = wrap(segment.slice(itemSize.toInt() * index, itemSize.toInt()))
-    operator fun set(index: Int, value: T) {
-        value.segment.copy(0, segment, index * itemSize.toLong(), itemSize.toLong())
-    }
-}

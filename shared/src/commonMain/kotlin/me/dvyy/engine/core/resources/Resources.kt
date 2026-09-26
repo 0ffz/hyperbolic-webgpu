@@ -1,6 +1,13 @@
 package me.dvyy.engine.core.resources
 
 import androidx.collection.MutableObjectList
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import me.dvyy.engine.core.AppDispatchers
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Class that tracks closeables, [close] will close each in reverse order they were added.
@@ -8,22 +15,47 @@ import androidx.collection.MutableObjectList
  * In general, Kotlin [AutoCloseable]s should be idempotent, though this is not true for the WebGPU API wrappers,
  * closing multiple times can lead to native errors. Thus, a WebGPU closeable should be managed by *exactly one* resource owner.
  *
+ * An owner can be reused (ex. for per-frame resources) via [release], which closes everything added so far but keeps the owner open.
+ * [close] is terminal: it also cancels coroutines launched in this scope, and anything added afterwards is closed immediately.
+ *
  * We provide [ResourceScope] to delegate to an owner more easily, as well as [resource] for a declarative definition,
  * and [unsafeResources] when the outer scope promises to manage resource closure itself.
  */
-class ResourceOwner : AutoCloseable, ResourceScope {
+class ResourceOwner : AutoCloseable, ResourceScope, CoroutineScope {
     override val resources: ResourceOwner = this
-    private val cleanupTasks = MutableObjectList<() -> Unit>()
+    private val lock = SynchronizedObject()
+    private var closed = false
+
+    // Double buffered so release() doesn't allocate
+    private var cleanupTasks = MutableObjectList<AutoCloseable>()
+    private var releasing = MutableObjectList<AutoCloseable>()
+
+    // Created lazily, most owners never launch coroutines
+    private var job: Job? = null
+
+    /** Coroutines launched here are cancelled when this owner is closed. */
+    override val coroutineContext: CoroutineContext
+        get() = synchronized(lock) {
+            job ?: SupervisorJob().also {
+                if (closed) it.cancel()
+                job = it
+            }
+        } + AppDispatchers.Frontend
 
     /**
      * Defers an explicit cleanup action to be executed when this stack is closed.
+     * If this owner is already closed (ex. an async load finished late), [action] runs immediately.
      */
     fun onClose(action: () -> Unit) {
-        cleanupTasks.add(action)
+        addCloseable(AutoCloseable(action))
     }
 
     fun addCloseable(closeable: AutoCloseable) {
-        onClose { closeable.close() }
+        val runNow = synchronized(lock) {
+            if (!closed) cleanupTasks.add(closeable)
+            closed
+        }
+        if (runNow) runCleanup(closeable)
     }
 
     operator fun <T> plusAssign(resourceHolder: Resource<T>) {
@@ -34,14 +66,36 @@ class ResourceOwner : AutoCloseable, ResourceScope {
         addCloseable(resourceHolder)
     }
 
-    override fun close() {
-        cleanupTasks.forEachReversed {
-            runCatching { it.invoke() }
-                .onFailure { err ->
-                    println("Warning: Error during resource cleanup: ${err.message}")
-                }
+    /**
+     * Closes everything added so far in reverse order, but keeps this owner usable.
+     * Coroutines are not cancelled.
+     */
+    fun release() {
+        val tasks = synchronized(lock) {
+            val tasks = cleanupTasks
+            cleanupTasks = releasing
+            releasing = tasks
+            tasks
         }
-        cleanupTasks.clear()
+        tasks.forEachReversed { runCleanup(it) }
+        tasks.clear()
+    }
+
+    override fun close() {
+        val job = synchronized(lock) {
+            if (closed) return
+            closed = true
+            job
+        }
+        job?.cancel()
+        release()
+    }
+
+    private fun runCleanup(closeable: AutoCloseable) {
+        runCatching { closeable.close() }
+            .onFailure { err ->
+                println("Warning: Error during resource cleanup: ${err.message}")
+            }
     }
 }
 

@@ -4,6 +4,7 @@ import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Size2F
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
+import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.engine.structs.*
 import kotlin.math.pow
 import kotlin.math.round
@@ -89,19 +90,33 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     val fontSize = 20
+    private var atlas: MSDFAtlas? = null
+    private var glyphMap: Map<Int, MSDFAtlas.Glyph> = emptyMap()
+
+    /** Returns false while the font atlas is still loading, in which case nothing should be drawn. */
+    fun prepare(): Boolean {
+        val loaded = res.atlas.getOrNull() ?: return false
+        if (loaded !== atlas) {
+            atlas = loaded
+            glyphMap = loaded.glyphs.associateBy { it.unicode }
+        }
+        return true
+    }
+
     fun calcTextSize(text: String): Vector2F {
-        val text = text.map { char -> res.atlas.glyphs.first { it.unicode == char.code } }
-        val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
+        val atlas = atlas ?: return Vector2F()
+        val text = text.map { char -> atlas.glyphs.first { it.unicode == char.code } }
+        val height = atlas.metrics.lineHeight.toFloat() * fontSize
         val totalWidth = text.sumOf { it.advance }.toFloat() * fontSize
         return Vector2F(totalWidth, height)
     }
-    val glyphMap = res.atlas.glyphs.associateBy { it.unicode }
 
     fun text(text: String) {
+        val atlas = atlas ?: return
         var xOffset = cursor.x
         var totalWidth = 0f
-        val ascender = (res.atlas.metrics.ascender * fontSize).toFloat()
-        val height = res.atlas.metrics.lineHeight.toFloat() * fontSize
+        val ascender = (atlas.metrics.ascender * fontSize).toFloat()
+        val height = atlas.metrics.lineHeight.toFloat() * fontSize
         val baseline = round(cursor.y + ascender)
         res.primitiveQuadData.edit {
             for(char in text) {
@@ -121,8 +136,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                     color { x = 1f; y = 1f; z = 1f; w = 1f }
                     atlasBounds {
                         val atlasBounds = glyph.atlasBounds ?: return@atlasBounds
-                        val width = res.atlas.atlas.width.toFloat()
-                        val height = res.atlas.atlas.height.toFloat()
+                        val width = atlas.atlas.width.toFloat()
+                        val height = atlas.atlas.height.toFloat()
                         x = atlasBounds.left.toFloat() / width
                         y = 1f - atlasBounds.top.toFloat() / height
                         z = atlasBounds.width.toFloat() / width
@@ -182,6 +197,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     inline fun use(block: TinyGUI.() -> Unit) {
+        if (!prepare()) {
+            res.quadCount = 0
+            return
+        }
         apply(block)
         finish()
         reset()

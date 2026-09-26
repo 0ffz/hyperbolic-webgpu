@@ -1,12 +1,12 @@
 package me.dvyy.engine.core.resources
 
+import androidx.collection.MutableIntList
 import asArrayBuffer
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
 import korlibs.io.lang.portableSimpleName
 import korlibs.math.geom.SizeI
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.AppDispatchers
@@ -49,12 +49,31 @@ interface Recipes {
 class GPUResourceManager(
     private val device: GPUDevice,
 ) {
-    val scope = CoroutineScope(AppDispatchers.Sync)
-
     //    val physicalBuffers = ResourcePool<ResourceKey.Buffer, GPUBuffer>(4096)
     val buffers = mutableListOf<GPUBuffer>() // TODO resource reuse
     val textures = mutableListOf<GPUTextureView>() // TODO resource reuse
     val samplers = mutableListOf<GPUSampler>() // TODO resource reuse
+
+    // Bumped whenever a slot's contents are swapped, so caches holding resolved objects (ex. bind groups) can rebuild.
+    // Only textures are replaceable for now, other handles always report version 0.
+    private val textureVersions = MutableIntList()
+
+    /** Incremented on any [replace], lets caches skip per-handle checks when nothing changed. */
+    var epoch = 0
+        private set
+
+    fun version(handle: Handle): Int = when (handle) {
+        is TextureHandle -> textureVersions[handle.id.toInt()]
+        is BufferHandle, is SamplerHandle -> 0
+    }
+
+    /** Points [handle] at [view]. The previous view is not closed, its owner is responsible for it. */
+    fun replace(handle: TextureHandle, view: GPUTextureView) {
+        val index = handle.id.toInt()
+        textures[index] = view
+        textureVersions[index]++
+        epoch++
+    }
 
     private val loadingTexture = device.createTexture(TextureDescriptor(Extent3D(16u, 16u), GPUTextureFormat.RGBA8Unorm, setOf(GPUTextureUsage.TextureBinding, GPUTextureUsage.CopyDst)))
     private val loadingTextureView = loadingTexture.createView() //TODO auto close
@@ -66,24 +85,27 @@ class GPUResourceManager(
     context(resources: ResourceScope)
     fun texture(path: String): TextureHandle {
         textures.add(loadingTextureView)
-        val index = textures.lastIndex
-        scope.launch {
+        textureVersions.add(0)
+        val handle = TextureHandle(textures.lastIndex.toLong())
+        load {
+            // Decode off the engine loop
             val pngData = PNG.read(Res.readBytes(path))
             val pngMemory = pngData.toBMP32().ints.asMemorySegment()
             val width = pngData.width.toUInt()
             val height = pngData.height.toUInt()
-            //TODO handle case where outer resource context is already closed before we add to it
-            val texture = +device.createTexture(TextureDescriptor(size = Extent3D(width, height), format = GPUTextureFormat.RGBA8Unorm, usage = setOf(GPUTextureUsage.TextureBinding, GPUTextureUsage.CopyDst)))
-            device.queue.writeTexture(
-                TexelCopyTextureInfo(texture),
-                pngMemory.asArrayBuffer(),
-                TexelCopyBufferLayout(bytesPerRow = width * 4u, rowsPerImage = height),
-                Extent3D(width, height)
-            )
-            textures[index] = +texture.createView()
+            withContext(AppDispatchers.Sync) {
+                val texture = +device.createTexture(TextureDescriptor(size = Extent3D(width, height), format = GPUTextureFormat.RGBA8Unorm, usage = setOf(GPUTextureUsage.TextureBinding, GPUTextureUsage.CopyDst)))
+                device.queue.writeTexture(
+                    TexelCopyTextureInfo(texture),
+                    pngMemory.asArrayBuffer(),
+                    TexelCopyBufferLayout(bytesPerRow = width * 4u, rowsPerImage = height),
+                    Extent3D(width, height)
+                )
+                replace(handle, +texture.createView())
+            }
             println("Loaded texture with $width and $height!")
         }
-        return TextureHandle(index.toLong())
+        return handle
     }
 
     context(resources: ResourceScope)
