@@ -49,10 +49,12 @@ object Colors {
                 val b = srgbToLinear(((value and 0xF) * 17) / 255.0)
                 Color(r, g, b, 1.0)
             }
+
             else -> throw IllegalArgumentException("Invalid hex color length: $hex")
         }
     }
 }
+
 class TinyGUI(val res: UiResources, val inputState: InputState) {
     var cursor = Vector2F()
     var direction = Direction.VERTICAL
@@ -68,7 +70,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         clickPos = null
     }
 
-    inline fun panel(name: String, block: () -> Unit ) {
+    inline fun panel(name: String, block: () -> Unit) {
         val prevCursor = cursor
         val width = 220f
         rect(Colors.background, Vector2F(width, 140f), borderColor = Colors.backgroundBorder, borderWidth = 1f)
@@ -80,6 +82,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         block()
         cursor = prevCursor
     }
+
     fun withClick(position: Vector2F) {
         clickPos = position
     }
@@ -119,7 +122,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val height = atlas.metrics.lineHeight.toFloat() * fontSize
         val baseline = round(cursor.y + ascender)
         res.primitiveQuadData.edit {
-            for(char in text) {
+            for (char in text) {
                 val glyph = glyphMap[char.code] ?: glyphMap['?'.code] ?: continue
                 val advance = glyph.advance.toFloat() * fontSize
                 xOffset += advance
@@ -127,7 +130,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 val width = bounds.width.toFloat() * fontSize
                 val height = bounds.height.toFloat() * fontSize
                 totalWidth += advance
-                this[quadIndex] {
+                it[quadIndex] {
                     rect {
                         //TODO correctly skip adding triangles for whitespace but advance
                         x = xOffset - advance + bounds.left.toFloat() * fontSize
@@ -160,6 +163,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     operator fun Size2F.plus(other: Size2F): Size2F {
         return Size2F(width + other.width, height + other.height)
     }
+
     inline fun button(text: String, onClick: () -> Unit) {
         val prevCursor = cursor
         val padding = Vector2F(4f, 4f)
@@ -169,8 +173,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             clickPos = null
         }
         val hovered = isInBounds(inputState.cursorPos, cursor, size)
-        val color = if(hovered) Colors.primaryHover else Colors.primary
-        rect(color, size, borderColor = Colors.primaryDark, borderWidth = if(hovered) 0f else 2f)
+        val color = if (hovered) Colors.primaryHover else Colors.primary
+        rect(color, size, borderColor = Colors.primaryDark, borderWidth = if (hovered) 0f else 2f)
         this.cursor = prevCursor + padding
         text(text)
         appendCursor(size)
@@ -180,15 +184,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         res.primitiveQuadData.edit(quadIndex) {
             color(color)
             borderColor(borderColor)
-            rect {
-                x = cursor.x
-                y = cursor.y
-                z = size.x
-                w = size.y
-            }
-            atlasBounds {
-                x = 0f; y = 0f; z = 0f; w = 0f;
-            }
+            rect(cursor.x, cursor.y, size.x, size.y)
+            atlasBounds(0f, 0f, 0f, 0f)
             this.borderWidth = borderWidth
             cornerRadius = 4f
         }

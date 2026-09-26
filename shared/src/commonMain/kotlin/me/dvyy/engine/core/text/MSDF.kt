@@ -17,6 +17,7 @@ data class MSDFAtlas(
         val height: Int,
         val yOrigin: String,
     )
+
     @Serializable
     data class Metrics(
         val emSize: Double,

@@ -18,7 +18,7 @@ import kotlin.jvm.JvmInline
  */
 class Engine(
     private val wgpuContext: WGPUContext,
-     val inputState: InputState,
+    val inputState: InputState,
 ) {
     val gpuResources = GPUResourceManager(wgpuContext.device)
     val pipelineCache = PipelineCache(wgpuContext.device, gpuResources)
@@ -107,9 +107,11 @@ class RenderStage(val device: GPUDevice)
 
 sealed interface LoadOp {
     val gpuLoadOp: GPULoadOp
-    object Load : LoadOp  {
+
+    object Load : LoadOp {
         override val gpuLoadOp: GPULoadOp = GPULoadOp.Load
     }
+
     data class Clear(val clearValue: GPUColor) : LoadOp {
         override val gpuLoadOp: GPULoadOp = GPULoadOp.Clear
     }
@@ -119,6 +121,7 @@ data class RenderTarget(
     val texture: TransientTextureHandle,
     val loadOp: LoadOp,
 )
+
 //@RenderGraphDSL
 class RenderPassBuilder {
     val usedMaterials = mutableListOf<MaterialInstance<*>>()
@@ -153,11 +156,12 @@ class RenderPassBuilder {
 }
 
 @RenderGraphDSL
-class InputContext() {
+class InputContext {
     val map = mutableMapOf<InputEvent, InputState.() -> Unit>()
     fun onCursorMove(block: InputState.() -> Unit) {
         map[InputEvent.MOUSE_MOVE] = block
     }
+
     fun onCursorClick(block: InputState.() -> Unit) {
         map[InputEvent.MOUSE_BUTTON] = block
     }
@@ -165,14 +169,10 @@ class InputContext() {
 
 
 @JvmInline
-value class SceneHandle(val handle: Long) {
-
-}
+value class SceneHandle(val handle: Long)
 
 @JvmInline
-value class RenderPassHandle(val handle: Long) {
-
-}
+value class RenderPassHandle(val handle: Long)
 
 object ApplicationScope : CoroutineScope {
     val job = Job()

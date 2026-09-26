@@ -7,10 +7,8 @@ import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getFloat
 import me.dvyy.memorysegment.setFloat
 
-sealed interface UiQuad {
-    companion object : Struct<UiQuad> {
-        override val byteSize = 16 * 4 + 16
-    }
+object UiQuad : Struct<UiQuad> {
+    override val byteSize = 16 * 4 + 16
 }
 
 val Ref<UiQuad>.rect get() = Ref<Vec4fStruct>(offset + 0)

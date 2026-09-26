@@ -12,7 +12,7 @@ import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*
 
 // ~60 Frame per second
-val UPDATE_INTERVAL = (1000.0 / 60.0).toInt()
+val UPDATE_INTERVAL = (1000.0 / 165.0).toInt()
 
 fun main() {
     runBlocking {

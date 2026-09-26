@@ -5,11 +5,9 @@ import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getFloat
 import me.dvyy.memorysegment.setFloat
 
-sealed interface Vec4fStruct {
-    companion object : Struct<Vec4fStruct> {
-        override val byteSize = 16
-        override val alignment = 16
-    }
+object Vec4fStruct : Struct<Vec4fStruct> {
+    override val byteSize = 16
+    override val alignment = 16
 }
 
 context(m: MemorySegment)
@@ -38,4 +36,20 @@ operator fun Ref<Vec4fStruct>.invoke(color: Color) {
     y = color.g.toFloat()
     z = color.b.toFloat()
     w = color.a.toFloat()
+}
+
+context(_: MemorySegment)
+operator fun Ref<Vec4fStruct>.invoke(x: Float, y: Float, z: Float, w: Float) {
+    this.x = x
+    this.y = y
+    this.z = z
+    this.w = w
+}
+
+context(_: MemorySegment)
+operator fun Ref<Vec4fStruct>.invoke(x: Double, y: Double, z: Double, w: Double) {
+    this.x = x.toFloat()
+    this.y = y.toFloat()
+    this.z = z.toFloat()
+    this.w = w.toFloat()
 }

@@ -132,6 +132,7 @@ class GPUResourceManager(
         val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
     }
+
     context(resources: ResourceScope)
     fun <T> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
         val data = memorySegmentOf(struct.byteSize)
@@ -142,15 +143,17 @@ class GPUResourceManager(
     fun resolve(buffer: BufferHandle): GPUBuffer {
         return buffers[buffer.id.toInt()]
     }
+
     fun resolve(texture: TextureHandle): GPUTextureView {
         return textures[texture.id.toInt()]
     }
+
     fun resolve(sampler: SamplerHandle): GPUSampler {
         return samplers[sampler.id.toInt()]
     }
 
     fun resolve(handle: Handle): GPUBindingResource {
-        return when(handle) {
+        return when (handle) {
             is BufferHandle -> BufferBinding(resolve(handle))
             is TextureHandle -> resolve(handle)
             is SamplerHandle -> resolve(handle)
@@ -235,10 +238,10 @@ sealed interface Handle {
 }
 
 @JvmInline
-value class SamplerHandle(override val id: Long): Handle
+value class SamplerHandle(override val id: Long) : Handle
 
 @JvmInline
-value class BufferHandle(override val id: Long): Handle
+value class BufferHandle(override val id: Long) : Handle
 
 @JvmInline
-value class TextureHandle(override val id: Long): Handle
+value class TextureHandle(override val id: Long) : Handle

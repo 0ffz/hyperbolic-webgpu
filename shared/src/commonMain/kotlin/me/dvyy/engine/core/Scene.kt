@@ -13,6 +13,7 @@ data class Scene(
     override val resources: ResourceOwner = ResourceOwner(),
 ) : ResourceScope {
     internal val onUpdate = mutableListOf<FrameContext.() -> Unit>()
+
     //TODO multiple input declarations
     internal val onInput = mutableMapOf<InputEvent, InputState.() -> Unit>()
 

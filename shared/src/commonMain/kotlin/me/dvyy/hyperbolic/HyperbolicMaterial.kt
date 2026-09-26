@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic
 
+import Shader
 import io.ygdrasil.webgpu.GPUCullMode
 import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
@@ -25,10 +26,8 @@ object HyperbolicMaterial : MaterialDefinition(
     val planes = storage(2, 1, TrianglePlanes)
 }
 
-sealed interface HyperbolicUniforms {
-    companion object : Struct<HyperbolicUniforms> {
-        override val byteSize = 16 // uniform buffer alignment
-    }
+object HyperbolicUniforms : Struct<HyperbolicUniforms> {
+    override val byteSize = 16 // uniform buffer alignment
 }
 
 context(m: MemorySegment)

@@ -4,11 +4,9 @@ import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getFloat
 import me.dvyy.memorysegment.setFloat
 
-sealed interface Vec2fStruct {
-    companion object : Struct<Vec2fStruct> {
-        override val byteSize = 8
-        override val alignment = 8
-    }
+object Vec2fStruct : Struct<Vec2fStruct> {
+    override val byteSize = 8
+    override val alignment = 8
 }
 
 context(m: MemorySegment)
@@ -25,4 +23,10 @@ context(_: MemorySegment)
 operator fun Ref<Vec2fStruct>.invoke(x: Float, y: Float) {
     this.x = x
     this.y = y
+}
+
+context(_: MemorySegment)
+operator fun Ref<Vec2fStruct>.invoke(x: Double, y: Double) {
+    this.x = x.toFloat()
+    this.y = y.toFloat()
 }

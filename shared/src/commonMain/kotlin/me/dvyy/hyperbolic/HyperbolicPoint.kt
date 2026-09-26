@@ -30,7 +30,7 @@ data class HyperbolicPoint(val x: Float, val y: Float, val t: Float = sqrt(x * x
         return Vector2F(x / (t + y), 1 / (t - y))
     }
 
-    fun toVector() = Vector3F(x,y,t)
+    fun toVector() = Vector3F(x, y, t)
 
     /** Minkowski inner product: x1*x2 + y1*y2 - z1*z2 */
     infix fun dotM(other: HyperbolicPoint): Float {
@@ -54,6 +54,7 @@ sealed interface Projection {
         val min: Vector2F,
         val max: Vector2F,
     )
+
     fun getBoundingRect(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect
 
     object PoincareDisk : Projection {

@@ -54,10 +54,11 @@ object Time {
     /**
      * Current system clock time in nanoseconds.
      */
-    val nanoTime: Long get() {
-        val now = Clock.System.now()
-        return now.epochSeconds * 1_000_000_000L + now.nanosecondsOfSecond
-    }
+    val nanoTime: Long
+        get() {
+            val now = Clock.System.now()
+            return now.epochSeconds * 1_000_000_000L + now.nanosecondsOfSecond
+        }
 
     /**
      * Frame clock from Jetpack compose runtime.
@@ -73,7 +74,9 @@ object Time {
         deltaT = dt.toFloat()
         frameTimes[frameCount % frameTimes.size] = dt
         var sum = 0.0
-        for (i in frameTimes.indices) { sum += frameTimes[i] }
+        for (i in frameTimes.indices) {
+            sum += frameTimes[i]
+        }
         fps = (frameTimes.size / sum) * 0.1 + fps * 0.9
     }
 

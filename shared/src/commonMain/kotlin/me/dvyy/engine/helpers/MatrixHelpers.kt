@@ -13,6 +13,7 @@ operator fun Matrix4.times(vector: Vector4F): Vector4F {
         w = v30 * vector.x + v31 * vector.y + v32 * vector.z + v33 * vector.w
     )
 }
+
 operator fun Matrix3.times(vector: Vector3F): Vector3F {
     return Vector3F(
         x = v00 * vector.x + v01 * vector.y + v02 * vector.z,

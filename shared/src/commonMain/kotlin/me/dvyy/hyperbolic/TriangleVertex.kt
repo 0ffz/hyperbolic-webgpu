@@ -10,33 +10,31 @@ import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getInt
 import me.dvyy.memorysegment.setInt
 
-sealed interface TriangleVertex {
-    companion object : Struct<TriangleVertex> {
-        override val byteSize = 24
-        val cubePositionOffset = 0uL
-        val cubeUVOffset = 8uL
-        val vertexBufferLayout = VertexBufferLayout(
-            arrayStride = byteSize.toULong(),
-            attributes = listOf(
-                //TODO convert struct layout automatically
-                VertexAttribute(
-                    shaderLocation = 0u,
-                    offset = cubePositionOffset,
-                    format = GPUVertexFormat.Float32x3
-                ),
-                VertexAttribute(
-                    shaderLocation = 1u,
-                    offset = cubeUVOffset,
-                    format = GPUVertexFormat.Float32x2
-                ),
-                VertexAttribute(
-                    shaderLocation = 2u,
-                    offset = cubeUVOffset + 8uL,
-                    format = GPUVertexFormat.Sint32
-                )
+object TriangleVertex : Struct<TriangleVertex> {
+    override val byteSize = 24
+    val cubePositionOffset = 0uL
+    val cubeUVOffset = 8uL
+    val vertexBufferLayout = VertexBufferLayout(
+        arrayStride = byteSize.toULong(),
+        attributes = listOf(
+            //TODO convert struct layout automatically
+            VertexAttribute(
+                shaderLocation = 0u,
+                offset = cubePositionOffset,
+                format = GPUVertexFormat.Float32x3
+            ),
+            VertexAttribute(
+                shaderLocation = 1u,
+                offset = cubeUVOffset,
+                format = GPUVertexFormat.Float32x2
+            ),
+            VertexAttribute(
+                shaderLocation = 2u,
+                offset = cubeUVOffset + 8uL,
+                format = GPUVertexFormat.Sint32
             )
         )
-    }
+    )
 }
 
 val Ref<TriangleVertex>.position get() = Ref<Vec2fStruct>(offset + 0)

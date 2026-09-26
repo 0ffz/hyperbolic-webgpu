@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic
 
+import SimpleShader
 import io.ygdrasil.webgpu.GPUCullMode
 import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState

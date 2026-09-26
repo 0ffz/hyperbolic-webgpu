@@ -9,8 +9,10 @@ import kotlin.coroutines.CoroutineContext
 class ConcurrentBuffer<T> {
     @PublishedApi
     internal val inputBuffer = mutableListOf<T>()
+
     @PublishedApi
     internal val outputBuffer = mutableListOf<T>()
+
     @PublishedApi
     internal val lock = SynchronizedObject()
 
@@ -32,6 +34,7 @@ class ConcurrentBuffer<T> {
         }
     }
 }
+
 class TriggeredCoroutineDispatcher(val name: String) : CoroutineDispatcher() {
     private val taskQueue = ConcurrentBuffer<Runnable>()
 

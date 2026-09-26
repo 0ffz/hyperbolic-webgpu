@@ -6,7 +6,7 @@ import kotlin.jvm.JvmInline
  * Memory layout of a GPU struct, implemented by the companion of a marker type [T].
  *
  * ```
- * sealed interface Foo { companion object : Struct<Foo> { override val byteSize = 16 } }
+ * object Foo: Struct<Foo> { override val byteSize = 16 }
  * context(m: MemorySegment) var Ref<Foo>.bar: Float
  *     get() = m.getFloat(offset + 0)
  *     set(value) = m.setFloat(offset + 0, value)
@@ -17,6 +17,7 @@ interface Struct<T> {
     val alignment: Int get() = byteSize
 }
 
+//TODO Ptr class for arrays of references
 /**
  * Byte offset of a [T] inside a `MemorySegment` supplied through context parameters.
  *

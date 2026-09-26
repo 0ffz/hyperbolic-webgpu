@@ -1,11 +1,9 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
-import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
-import me.dvyy.engine.Time
 import me.dvyy.engine.core.*
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.*
@@ -13,10 +11,6 @@ import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.memorysegment.MemorySegment
-import kotlin.math.cos
-import kotlin.math.cosh
-import kotlin.math.sin
-import kotlin.math.sinh
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -27,12 +21,12 @@ fun Scene.hyperbolicGeometryScene() {
     val colorTarget = graph.swapchainTarget
     val verticesBuffer = gpuResources.storageBuffer(TriangleVertex, 4).apply {
         edit(0) {
-            position(-1f, -1f) //.point(0f, 1f)
+            position(-1f, -1f)
             uv { x = 0f; y = 0f }
             planesIndex = 0
         }
         edit(1) {
-            position(-1f, 1f) //(-100f, -100f)
+            position(-1f, 1f)
             uv { x = 0f; y = 1f }
             planesIndex = 0
         }
@@ -63,10 +57,10 @@ fun Scene.hyperbolicGeometryScene() {
         val proj = projection()
         val bounds = proj.getBoundingRect(hyperbolicPoints[0], hyperbolicPoints[1], hyperbolicPoints[2])
         verticesBuffer.edit {
-            this[0].position(bounds.min.x, bounds.min.y)
-            this[1].position(bounds.min.x, bounds.max.y)
-            this[2].position(bounds.max.x, bounds.min.y)
-            this[3].position(bounds.max.x, bounds.max.y)
+            it[0].position(bounds.min.x, bounds.min.y)
+            it[1].position(bounds.min.x, bounds.max.y)
+            it[2].position(bounds.max.x, bounds.min.y)
+            it[3].position(bounds.max.x, bounds.max.y)
         }
     }
     // expects a single color target output
@@ -128,7 +122,6 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     val gui = TinyGUI(uiBuffers, inputState = engine.inputState)
-    var color = Color(1.0, 0.0, 0.0, 1.0)
     var clicked = 0
     onUpdate {
         gui.use {
@@ -160,7 +153,6 @@ fun Scene.hyperbolicGeometryScene() {
 //        hyperbolicPoints[2] = transformation.times(start3.toVector()).toHyperbolic()
 //        updateVertices(-1, 0f, 0f)
         hypUniforms.edit {
-            
             projection = if (isDiskProj) 0 else 1
         }
         transformationMatrix = getTransformationMatrix(projection())

@@ -1,5 +1,6 @@
 package me.dvyy.engine.ui
 
+import UiShader
 import io.ygdrasil.webgpu.GPUCompareFunction
 import io.ygdrasil.webgpu.GPUCullMode
 import io.ygdrasil.webgpu.GPUPrimitiveTopology

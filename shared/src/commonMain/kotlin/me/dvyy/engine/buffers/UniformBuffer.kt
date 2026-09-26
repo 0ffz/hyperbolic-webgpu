@@ -19,7 +19,7 @@ class UniformBuffer<T>(
     val segment: MemorySegment,
     val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
-): Uploading {
+) : Uploading {
     var dirty = true
 
     inline fun edit(block: context(MemorySegment) Ref<T>.() -> Unit) {
@@ -29,7 +29,7 @@ class UniformBuffer<T>(
 
     context(render: RenderStage)
     override fun upload() {
-        if(dirty) {
+        if (dirty) {
             render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
             dirty = false
         }
@@ -41,7 +41,7 @@ class StorageBuffer<T>(
     val segment: MemorySegment,
     val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
-): Uploading {
+) : Uploading {
     val byteSize get() = segment.byteSize
     val itemSize = struct.byteSize
     val count: Int = (segment.byteSize / itemSize.toULong()).toInt()
@@ -54,7 +54,7 @@ class StorageBuffer<T>(
     }
 
     /** Edit any items in this buffer, ex. `edit { this[2].x = 1f }` */
-    inline fun edit(block: context(MemorySegment) StorageBuffer<T>.() -> Unit) {
+    inline fun edit(block: context(MemorySegment) (StorageBuffer<T>) -> Unit) {
         dirty = true
         block(segment, this)
     }
@@ -71,9 +71,9 @@ class StorageBuffer<T>(
 
     context(render: RenderStage)
     override fun upload() {
-       if(dirty) {
-           render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
-           dirty = false
-       }
+        if (dirty) {
+            render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
+            dirty = false
+        }
     }
 }

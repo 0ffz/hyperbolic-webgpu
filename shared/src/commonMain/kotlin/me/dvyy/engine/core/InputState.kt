@@ -1,8 +1,6 @@
 package me.dvyy.engine.core
 
-import androidx.collection.MutableDoubleList
 import androidx.collection.MutableObjectList
-import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2F
 
 abstract class InputState {
@@ -14,7 +12,8 @@ abstract class InputState {
         protected set
     var isMiddleClick: Boolean = false
         protected set
-//    var released: Boolean = true
+
+    //    var released: Boolean = true
 //        protected set
 //    var started: Boolean = true
 //        protected set
