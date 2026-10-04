@@ -12,6 +12,9 @@ import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 
+sealed interface HyperbolicElement {
+    data class Point(val point: HyperbolicPoint): HyperbolicElement
+}
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
     var invTransformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -28,9 +31,8 @@ fun Scene.hyperbolicGeometryScene() {
         }
         edit(1) {
             normalStart = 3
-            normalCount = 3
+            normalCount = 1
             color(Colors.red)
-
         }
     }
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
@@ -39,7 +41,7 @@ fun Scene.hyperbolicGeometryScene() {
 
     val hyperbolicPoints = mutableListOf(
         HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f),
-        HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, 100f), HyperbolicPoint(1f, 0f),
+        HyperbolicPoint(0f, 1f)/*, HyperbolicPoint(-100f, 100f), HyperbolicPoint(1f, 0f),*/
     )
 
     var isDiskProj: Boolean = true
@@ -50,11 +52,16 @@ fun Scene.hyperbolicGeometryScene() {
             hyperbolicPoints[index] = HyperbolicPoint(x, y)
         }
         val proj = projection()
-        for (i in 0 until hyperbolicQuads.count) {
+        for (i in 0 until 1) {
             val bounds = proj.getBoundingRect(hyperbolicPoints[3 * i + 0], hyperbolicPoints[3 * i + 1], hyperbolicPoints[3 * i + 2])
             hyperbolicQuads.edit(i) {
-                rect(bounds.min.x, bounds.min.y, bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y)
+                rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
             }
+        }
+        hyperbolicQuads.edit(1) {
+            val center=  proj.project(hyperbolicPoints[3])
+            val topLeft = center.minus(Vector2F(0.1f, 0.1f))
+            rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
         }
     }
     // expects a single color target output
@@ -99,7 +106,7 @@ fun Scene.hyperbolicGeometryScene() {
 
     fun recomputePlanes() {
         triangleNormals.edit {
-            for (i in 0 until hyperbolicQuads.count) {
+            for (i in 0 until 1/*hyperbolicQuads.count*/) {
                 it[3 * i + 0](hyperbolicPoints[3 * i + 0] crossM hyperbolicPoints[3 * i + 1])
                 it[3 * i + 1](hyperbolicPoints[3 * i + 1] crossM hyperbolicPoints[3 * i + 2])
                 it[3 * i + 2](hyperbolicPoints[3 * i + 2] crossM hyperbolicPoints[3 * i + 0])
@@ -128,6 +135,7 @@ fun Scene.hyperbolicGeometryScene() {
                     isDiskProj = !isDiskProj
                     updateVertices(-1, 0f, 0f)
                 }
+                slider(0.25)
             }
         }
 //        val d = -0.5f * Time.gameTime.toFloat()

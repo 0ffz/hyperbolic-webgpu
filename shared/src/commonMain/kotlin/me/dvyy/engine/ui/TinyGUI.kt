@@ -71,6 +71,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         clickPos = null
     }
 
+    fun appendCursor(size: Vector2F) {
+        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.y)
+        else cursor.copy(x = cursor.x + size.x)
+    }
+
     inline fun panel(name: String, block: () -> Unit) {
         val prevCursor = cursor
         val width = 220f
@@ -86,11 +91,6 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     fun withClick(position: Vector2F) {
         clickPos = position
-    }
-
-    fun appendCursor(size: Vector2F) {
-        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.y)
-        else cursor.copy(x = cursor.x + size.x)
     }
 
     val fontSize = 20
@@ -155,6 +155,16 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
         val size = Vector2F(totalWidth, height)
         appendCursor(size)
+    }
+
+    fun slider(value: Double, min: Double = 0.0, max: Double = 1.0) {
+        val prev = cursor
+        rect(Colors.backgroundBorder, Vector2F(100, 50))
+        val after = cursor
+        cursor = prev
+        appendCursor(Vector2F(((value - min) / max), 0.0))
+        rect(Colors.primary, Vector2F(25, 50))
+        cursor = after
     }
 
     fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Vector2F): Boolean {
