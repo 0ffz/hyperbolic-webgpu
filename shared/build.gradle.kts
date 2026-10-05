@@ -108,7 +108,6 @@ kotlin {
                 api(libs.korge.image)
                 api(libs.coroutines)
                 implementation(projects.memorysegment)
-                implementation(projects.composeUi)
                 implementation(miaLibs.kotlinx.serialization.json)
                 implementation(miaLibs.androidx.collection)
                 implementation(compose.components.resources)

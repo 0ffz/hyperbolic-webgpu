@@ -6,7 +6,9 @@ import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
 import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.engine.structs.*
+import kotlin.math.max
 import kotlin.math.pow
+import kotlin.reflect.KMutableProperty0
 import kotlin.math.round
 
 enum class Direction {
@@ -59,34 +61,31 @@ object Colors {
 class TinyGUI(val res: UiResources, val inputState: InputState) {
     var cursor = Vector2F()
     var direction = Direction.VERTICAL
+    var padding = Vector2F(4f, 4f)
+    var itemSpacing = 4f
 
     var quadIndex = 0
     var clickPos: Vector2F? = null
-    val clickData = inputState
+
+    /** Widget currently being interacted with (e.g. a slider being dragged), kept across frames. */
+    var activeId: Int? = null
+
+    /** True when the last frame's GUI was hovered or is being dragged, so the scene should ignore the mouse. */
+    var wantsMouse = false
+        private set
+
+    @PublishedApi internal var groupStart = Vector2F()
+    @PublishedApi internal var groupMax = Vector2F()
+    @PublishedApi internal var hoveredThisFrame = false
 
     fun reset() {
         cursor = Vector2F()
         direction = Direction.VERTICAL
         quadIndex = 0
         clickPos = null
-    }
-
-    fun appendCursor(size: Vector2F) {
-        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.y)
-        else cursor.copy(x = cursor.x + size.x)
-    }
-
-    inline fun panel(name: String, block: () -> Unit) {
-        val prevCursor = cursor
-        val width = 220f
-        rect(Colors.background, Vector2F(width, 140f), borderColor = Colors.backgroundBorder, borderWidth = 1f)
-        cursor = prevCursor
-        val headerSize = calcTextSize(name).y + 2f
-        rect(Colors.backgroundBorder, Vector2F(width, headerSize))
-        cursor = prevCursor + Vector2F(4f, 4f)
-        text(name)
-        block()
-        cursor = prevCursor
+        groupStart = Vector2F()
+        groupMax = Vector2F()
+        hoveredThisFrame = false
     }
 
     fun withClick(position: Vector2F) {
@@ -107,33 +106,96 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return true
     }
 
-    fun calcTextSize(text: String): Vector2F {
-        val atlas = atlas ?: return Vector2F()
-        val text = text.map { char -> atlas.glyphs.first { it.unicode == char.code } }
-        val height = atlas.metrics.lineHeight.toFloat() * fontSize
-        val totalWidth = text.sumOf { it.advance }.toFloat() * fontSize
-        return Vector2F(totalWidth, height)
+    private fun glyph(char: Char) = glyphMap[char.code] ?: glyphMap['?'.code]
+
+    // ---- Layout: the only functions that move the cursor ----
+
+    fun appendCursor(size: Vector2F) {
+        cursor = if (direction == Direction.VERTICAL) cursor.copy(y = cursor.y + size.y + itemSpacing)
+        else cursor.copy(x = cursor.x + size.x + itemSpacing)
     }
 
-    fun text(text: String) {
+    /** Grows the current group's measured size to include this rect without moving the cursor. */
+    fun extendBounds(pos: Vector2F, size: Vector2F) {
+        groupMax = Vector2F(max(groupMax.x, pos.x + size.x), max(groupMax.y, pos.y + size.y))
+    }
+
+    /** Reserves space for an item at the cursor and returns its top-left position. */
+    fun allocate(size: Vector2F): Vector2F {
+        val pos = cursor
+        if (isInBounds(inputState.cursorPos, pos, size)) hoveredThisFrame = true
+        extendBounds(pos, size)
+        appendCursor(size)
+        return pos
+    }
+
+    /** Lays out [block] as a single item in the parent and returns its measured size. */
+    inline fun group(dir: Direction = direction, block: () -> Unit): Vector2F {
+        val start = cursor
+        val prevDir = direction
+        val prevStart = groupStart
+        val prevMax = groupMax
+        direction = dir
+        groupStart = start
+        groupMax = start
+        block()
+        val size = groupMax - groupStart
+        cursor = start
+        direction = prevDir
+        groupStart = prevStart
+        groupMax = prevMax
+        allocate(size)
+        return size
+    }
+
+    inline fun horizontal(block: () -> Unit) = group(Direction.HORIZONTAL, block)
+
+    inline fun padding(amount: Vector2F = padding, block: () -> Unit): Vector2F = group {
+        cursor += amount
+        block()
+        extendBounds(groupStart, amount)
+        groupMax += amount
+    }
+
+    // ---- Drawing: absolute positions, never touch the cursor ----
+
+    fun reserveQuad(): Int = quadIndex++
+
+    fun writeRect(index: Int, pos: Vector2F, size: Vector2F, color: Color, borderColor: Color = color, borderWidth: Float = 0f) {
+        res.primitiveQuadData.edit(index) {
+            color(color)
+            borderColor(borderColor)
+            rect(pos.x, pos.y, size.x, size.y)
+            atlasBounds(0f, 0f, 0f, 0f)
+            this.borderWidth = borderWidth
+            cornerRadius = 4f
+        }
+    }
+
+    fun drawRect(pos: Vector2F, size: Vector2F, color: Color, borderColor: Color = color, borderWidth: Float = 0f) =
+        writeRect(reserveQuad(), pos, size, color, borderColor, borderWidth)
+
+    fun calcTextSize(text: String): Vector2F {
+        val atlas = atlas ?: return Vector2F()
+        val width = text.sumOf { glyph(it)?.advance ?: 0.0 }.toFloat() * fontSize
+        return Vector2F(width, atlas.metrics.lineHeight.toFloat() * fontSize)
+    }
+
+    fun drawText(pos: Vector2F, text: String) {
         val atlas = atlas ?: return
-        var xOffset = cursor.x
-        var totalWidth = 0f
-        val ascender = (atlas.metrics.ascender * fontSize).toFloat()
-        val height = atlas.metrics.lineHeight.toFloat() * fontSize
-        val baseline = round(cursor.y + ascender)
+        var xOffset = pos.x
+        val baseline = round(pos.y + (atlas.metrics.ascender * fontSize).toFloat())
         res.primitiveQuadData.edit {
             for (char in text) {
-                val glyph = glyphMap[char.code] ?: glyphMap['?'.code] ?: continue
+                val glyph = glyph(char) ?: continue
                 val advance = glyph.advance.toFloat() * fontSize
                 xOffset += advance
+                // Whitespace has no plane bounds, only an advance
                 val bounds = glyph.planeBounds ?: continue
                 val width = bounds.width.toFloat() * fontSize
                 val height = bounds.height.toFloat() * fontSize
-                totalWidth += advance
                 it[quadIndex] {
                     rect {
-                        //TODO correctly skip adding triangles for whitespace but advance
                         x = xOffset - advance + bounds.left.toFloat() * fontSize
                         y = baseline - bounds.top.toFloat() * fontSize; z = width; w = height
                     }
@@ -153,56 +215,89 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 quadIndex++
             }
         }
-        val size = Vector2F(totalWidth, height)
-        appendCursor(size)
     }
 
-    fun slider(value: Double, min: Double = 0.0, max: Double = 1.0) {
-        val prev = cursor
-        rect(Colors.backgroundBorder, Vector2F(100, 50))
-        val after = cursor
-        cursor = prev
-        appendCursor(Vector2F(((value - min) / max), 0.0))
-        rect(Colors.primary, Vector2F(25, 50))
-        cursor = after
+    // ---- Widgets ----
+
+    fun text(text: String) = drawText(allocate(calcTextSize(text)), text)
+
+    fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) =
+        drawRect(allocate(size), size, color, borderColor, borderWidth)
+
+    inline fun panel(name: String, minWidth: Float = 220f, block: () -> Unit) {
+        // Backgrounds are drawn under the children but sized after them, so reserve their quads up front
+        val background = reserveQuad()
+        val header = reserveQuad()
+        val pos = cursor
+        val size = group {
+            extendBounds(pos, Vector2F(minWidth, 0f))
+            padding {
+                text(name)
+                block()
+            }
+        }
+        writeRect(background, pos, size, Colors.background, Colors.backgroundBorder, 1f)
+        writeRect(header, pos, Vector2F(size.x, calcTextSize(name).y + padding.y * 2), Colors.backgroundBorder)
     }
 
     fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Vector2F): Boolean {
         return position != null && position.x in cursor.x..(cursor.x + size.x) && position.y in cursor.y..(cursor.y + size.y)
     }
 
-    operator fun Size2F.plus(other: Size2F): Size2F {
-        return Size2F(width + other.width, height + other.height)
-    }
-
     inline fun button(text: String, onClick: () -> Unit) {
-        val prevCursor = cursor
-        val padding = Vector2F(4f, 4f)
         val size = calcTextSize(text) + padding + padding
-        if (isInBounds(clickPos, cursor, size)) {
+        val pos = allocate(size)
+        if (activeId == null && isInBounds(clickPos, pos, size)) {
             onClick()
             clickPos = null
         }
-        val hovered = isInBounds(inputState.cursorPos, cursor, size)
+        val hovered = activeId == null && isInBounds(inputState.cursorPos, pos, size)
         val color = if (hovered) Colors.primaryHover else Colors.primary
-        rect(color, size, borderColor = Colors.primaryDark, borderWidth = if (hovered) 0f else 2f)
-        this.cursor = prevCursor + padding
-        text(text)
-        appendCursor(size)
+        drawRect(pos, size, color, borderColor = Colors.primaryDark, borderWidth = if (hovered) 0f else 2f)
+        drawText(pos + padding, text)
     }
 
-    fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) {
-        res.primitiveQuadData.edit(quadIndex) {
-            color(color)
-            borderColor(borderColor)
-            rect(cursor.x, cursor.y, size.x, size.y)
-            atlasBounds(0f, 0f, 0f, 0f)
-            this.borderWidth = borderWidth
-            cornerRadius = 4f
+    /**
+     * Horizontal slider, returns the updated value: `speed = slider("Speed", speed, 0f, 10f)`.
+     * Widgets are identified by [label], so two sliders shouldn't share one.
+     */
+    fun slider(label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f): Float {
+        val id = label.hashCode()
+        val size = Vector2F(width, calcTextSize(label).y + padding.y * 2)
+        val pos = allocate(size)
+        val knobWidth = 12f
+
+        var dragX: Float? = null
+        val click = clickPos
+        if (activeId == null && click != null && isInBounds(click, pos, size)) {
+            activeId = id
+            clickPos = null
+            dragX = click.x
+        } else if (activeId == id && inputState.isLeftClick) {
+            dragX = inputState.cursorPos.x
         }
-        quadIndex++
-        appendCursor(size)
+        // Press and release can land in the same frame, so release only after applying the click
+        if (activeId == id && !inputState.isLeftClick) activeId = null
+
+        var newValue = value
+        if (dragX != null) {
+            val t = ((dragX - pos.x - knobWidth / 2) / (size.x - knobWidth)).coerceIn(0f, 1f)
+            newValue = min + t * (max - min)
+        }
+
+        val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
+        val highlighted = activeId == id || (activeId == null && isInBounds(inputState.cursorPos, pos, size))
+        drawRect(pos, size, Colors.backgroundBorder)
+        drawRect(
+            Vector2F(pos.x + t * (size.x - knobWidth), pos.y), Vector2F(knobWidth, size.y),
+            if (highlighted) Colors.primaryHover else Colors.primary
+        )
+        drawText(pos + padding, "$label: ${round(newValue * 100) / 100}")
+        return newValue
     }
+
+    fun slider(label: String, property: KMutableProperty0<Float>, min: Float = 0f, max: Float = 1f, width: Float = 200f) =
+        property.set(slider(label, property.get(), min, max, width))
 
     inline fun use(block: TinyGUI.() -> Unit) {
         if (!prepare()) {
@@ -215,14 +310,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     fun finish() {
-        //FIXME feels like this should add + 1 but that doesn't seem to render correctly?
+        // quadIndex already points one past the last written quad
         res.quadCount = quadIndex
-    }
-
-    inline fun horizontal(block: () -> Unit) {
-        val prev = direction
-        direction = Direction.HORIZONTAL
-        block()
-        direction = prev
+        wantsMouse = hoveredThisFrame || activeId != null
     }
 }
