@@ -175,6 +175,7 @@ fun Scene.hyperbolicGeometryScene() {
     val gui = TinyGUI(uiBuffers, inputState = engine.inputState)
     var clicked = 0
     var sliderValue = 0.25f
+    var checked = false
     onUpdate {
         gui.use {
             panel("View") {
@@ -185,7 +186,10 @@ fun Scene.hyperbolicGeometryScene() {
                     updateVertices(-1, 0f, 0f)
                 }
                 sliderValue = slider("Value", sliderValue)
-                Construction(elements)
+                checked = checkbox("Example checkbox", checked)
+                section("Construction") {
+                    Construction(elements)
+                }
             }
         }
 //        val d = -0.5f * Time.gameTime.toFloat()

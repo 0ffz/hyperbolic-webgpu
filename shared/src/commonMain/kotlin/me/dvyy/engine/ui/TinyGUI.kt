@@ -1,61 +1,16 @@
 package me.dvyy.engine.ui
 
 import io.ygdrasil.webgpu.Color
-import korlibs.math.geom.Size2F
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
 import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.engine.structs.*
 import kotlin.math.max
-import kotlin.math.pow
 import kotlin.reflect.KMutableProperty0
 import kotlin.math.round
 
 enum class Direction {
     VERTICAL, HORIZONTAL
-}
-
-object Colors {
-    val primary = Color("#2b7fff")
-    val red = Color("#fb2c36")
-    val primaryDark = Color("#155dfc")
-    val primaryHover = Color("#51a2ff")
-    val background = Color("#27272a")
-    val backgroundBorder = Color("#404040")
-    fun srgbToLinear(c: Double): Double =
-        if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
-
-    fun Color(hex: String): Color {
-        val clean = hex.removePrefix("#").trim()
-        val value = clean.toLong(16)
-
-        return when (clean.length) {
-            // RRGGBB
-            6 -> {
-                val r = srgbToLinear(((value shr 16) and 0xFF) / 255.0)
-                val g = srgbToLinear(((value shr 8) and 0xFF) / 255.0)
-                val b = srgbToLinear((value and 0xFF) / 255.0)
-                Color(r, g, b, 1.0)
-            }
-            // AARRGGBB
-            8 -> {
-                val a = ((value shr 24) and 0xFF) / 255.0
-                val r = srgbToLinear(((value shr 16) and 0xFF) / 255.0)
-                val g = srgbToLinear(((value shr 8) and 0xFF) / 255.0)
-                val b = srgbToLinear((value and 0xFF) / 255.0)
-                Color(r, g, b, a)
-            }
-            // RGB shorthand (e.g. #FFF)
-            3 -> {
-                val r = srgbToLinear((((value shr 8) and 0xF) * 17) / 255.0)
-                val g = srgbToLinear((((value shr 4) and 0xF) * 17) / 255.0)
-                val b = srgbToLinear(((value and 0xF) * 17) / 255.0)
-                Color(r, g, b, 1.0)
-            }
-
-            else -> throw IllegalArgumentException("Invalid hex color length: $hex")
-        }
-    }
 }
 
 class TinyGUI(val res: UiResources, val inputState: InputState) {
@@ -244,17 +199,71 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return position != null && position.x in cursor.x..(cursor.x + size.x) && position.y in cursor.y..(cursor.y + size.y)
     }
 
+    /** True if the mouse is over this rect and no other widget is being dragged. */
+    fun isHovered(pos: Vector2F, size: Vector2F) = activeId == null && isInBounds(inputState.cursorPos, pos, size)
+
+    /** True once if this frame's click landed in this rect, consuming the click so widgets underneath don't see it. */
+    fun consumeClick(pos: Vector2F, size: Vector2F): Boolean {
+        if (activeId != null || !isInBounds(clickPos, pos, size)) return false
+        clickPos = null
+        return true
+    }
+
     inline fun button(text: String, onClick: () -> Unit) {
         val size = calcTextSize(text) + padding + padding
         val pos = allocate(size)
-        if (activeId == null && isInBounds(clickPos, pos, size)) {
-            onClick()
-            clickPos = null
-        }
-        val hovered = activeId == null && isInBounds(inputState.cursorPos, pos, size)
+        if (consumeClick(pos, size)) onClick()
+        val hovered = isHovered(pos, size)
         val color = if (hovered) Colors.primaryHover else Colors.primary
         drawRect(pos, size, color, borderColor = Colors.primaryDark, borderWidth = if (hovered) 0f else 2f)
         drawText(pos + padding, text)
+    }
+
+    /** Checkbox followed by its label (both clickable), returns the updated value: `enabled = checkbox("Enabled", enabled)`. */
+    fun checkbox(label: String, checked: Boolean): Boolean {
+        val textSize = calcTextSize(label)
+        val boxSize = Vector2F(textSize.y, textSize.y)
+        val size = Vector2F(boxSize.x + padding.x + textSize.x, textSize.y)
+        val pos = allocate(size)
+        val newChecked = if (consumeClick(pos, size)) !checked else checked
+        val hovered = isHovered(pos, size)
+        drawRect(pos, boxSize, Colors.background, Colors.backgroundBorder, 2f)
+        if (newChecked) drawRect(
+            pos + padding, boxSize - padding - padding,
+            if (hovered) Colors.primaryHover else Colors.primary
+        )
+        else if (hovered) drawRect(pos + padding, boxSize - padding - padding, Colors.backgroundBorder)
+        drawText(pos + Vector2F(boxSize.x + padding.x, 0f), label)
+        return newChecked
+    }
+
+    fun checkbox(label: String, property: KMutableProperty0<Boolean>) =
+        property.set(checkbox(label, property.get()))
+
+    /** Open/closed state of [section]s, keyed by label since it has to survive between frames. */
+    @PublishedApi internal val sectionsOpen = mutableMapOf<Int, Boolean>()
+
+    /**
+     * Collapsible header (ImGui's CollapsingHeader), [block] only runs while it's open. Returns whether it's open.
+     * Sections are identified by [label], so two sections shouldn't share one.
+     */
+    inline fun section(label: String, defaultOpen: Boolean = false, width: Float = 200f, block: () -> Unit): Boolean {
+        val id = label.hashCode()
+        val textSize = calcTextSize("v $label")
+        val size = Vector2F(max(width, textSize.x + padding.x * 2), textSize.y + padding.y * 2)
+        val pos = allocate(size)
+        var open = sectionsOpen.getOrPut(id) { defaultOpen }
+        if (consumeClick(pos, size)) {
+            open = !open
+            sectionsOpen[id] = open
+        }
+        drawRect(pos, size, if (isHovered(pos, size)) Colors.primaryDark else Colors.backgroundBorder)
+        drawText(pos + padding, (if (open) "v " else "> ") + label)
+        if (open) group {
+            cursor += Vector2F(padding.x * 2, 0f)
+            block()
+        }
+        return open
     }
 
     /**
@@ -286,7 +295,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
-        val highlighted = activeId == id || (activeId == null && isInBounds(inputState.cursorPos, pos, size))
+        val highlighted = activeId == id || isHovered(pos, size)
         drawRect(pos, size, Colors.backgroundBorder)
         drawRect(
             Vector2F(pos.x + t * (size.x - knobWidth), pos.y), Vector2F(knobWidth, size.y),
