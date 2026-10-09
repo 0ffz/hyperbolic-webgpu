@@ -176,6 +176,7 @@ fun Scene.hyperbolicGeometryScene() {
     var clicked = 0
     var sliderValue = 0.25f
     var checked = false
+    var dragValue = 0.1f
     onUpdate {
         gui.use {
             panel("View") {
@@ -190,6 +191,7 @@ fun Scene.hyperbolicGeometryScene() {
                 section("Construction") {
                     Construction(elements)
                 }
+                dragValue = dragFloat("Test", dragValue)
             }
         }
 //        val d = -0.5f * Time.gameTime.toFloat()
@@ -266,6 +268,8 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
 
 fun TinyGUI.Construction(list: List<HyperbolicPrimitive>) {
     list.forEach {
-        rect(Colors.background, vec2(100f, 20f))
+        horizontal {
+            text("Element")
+        }
     }
 }

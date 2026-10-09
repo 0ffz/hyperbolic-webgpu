@@ -23,5 +23,5 @@ class UiResources(
     val texture = gpu.texture("files/FiraSans-Regular.png")
     val sampler = gpu.sampler(SamplerDescriptor(minFilter = GPUFilterMode.Linear, magFilter = GPUFilterMode.Linear))
 
-    val primitiveQuadData = gpu.storageBuffer(UiQuad, 100)
+    val primitiveQuadData = gpu.storageBuffer(UiQuad, 1024)
 }

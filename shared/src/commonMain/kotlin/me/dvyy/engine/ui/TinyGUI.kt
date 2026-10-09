@@ -308,6 +308,56 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun slider(label: String, property: KMutableProperty0<Float>, min: Float = 0f, max: Float = 1f, width: Float = 200f) =
         property.set(slider(label, property.get(), min, max, width))
 
+    private var dragStartX = 0f
+    private var dragStartValue = 0f
+
+    /**
+     * Drag-able number box (ImGui's DragFloat), returns the updated value: `x = dragFloat("X", x)`.
+     * Drag left/right to change the value by [speed] per pixel. The box has a constant [width], with [label] after it.
+     * Widgets are identified by [label], so two drag fields shouldn't share one.
+     */
+    fun dragFloat(
+        label: String, value: Float, speed: Float = 0.01f,
+        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Float = 80f,
+    ): Float {
+        val id = label.hashCode()
+        val textHeight = calcTextSize(label).y
+        val size = Vector2F(width, textHeight + padding.y * 2)
+        var pos = Vector2F()
+        horizontal {
+            pos = allocate(size)
+            text(label)
+        }
+
+        val click = clickPos
+        if (activeId == null && click != null && isInBounds(click, pos, size)) {
+            activeId = id
+            clickPos = null
+            dragStartX = click.x
+            dragStartValue = value
+        }
+        var newValue = value
+        if (activeId == id && inputState.isLeftClick) {
+            newValue = (dragStartValue + (inputState.cursorPos.x - dragStartX) * speed).coerceIn(min, max)
+        }
+        if (activeId == id && !inputState.isLeftClick) activeId = null
+
+        val highlighted = activeId == id || isHovered(pos, size)
+        drawRect(
+            pos, size, if (highlighted) Colors.primaryDark else Colors.backgroundBorder,
+            borderColor = if (activeId == id) Colors.primaryHover else Colors.backgroundBorder, borderWidth = 2f,
+        )
+        val valueText = (round(newValue * 100) / 100).toString()
+        val valueSize = calcTextSize(valueText)
+        drawText(pos + Vector2F((size.x - valueSize.x) / 2, padding.y), valueText)
+        return newValue
+    }
+
+    fun dragFloat(
+        label: String, property: KMutableProperty0<Float>, speed: Float = 0.01f,
+        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Float = 80f,
+    ) = property.set(dragFloat(label, property.get(), speed, min, max, width))
+
     inline fun use(block: TinyGUI.() -> Unit) {
         if (!prepare()) {
             res.quadCount = 0
