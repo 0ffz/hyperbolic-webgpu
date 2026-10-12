@@ -40,6 +40,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         groupStart = Vector2F()
         groupMax = Vector2F()
         hoveredThisFrame = false
+        idStack.clear()
+        idStack.add(0)
+        idCounts.clear()
     }
 
     fun withClick(position: Vector2F) {
@@ -61,6 +64,37 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     private fun glyph(char: Char) = glyphMap[char.code] ?: glyphMap['?'.code]
+
+    // ---- Widget identity ----
+
+    @PublishedApi internal val idStack = ArrayList<Int>().apply { add(0) }
+    @PublishedApi internal val idCounts = HashMap<Int, Int>()
+
+    /**
+     * Identifies a widget as hash(enclosing scopes, [label]). If the same id comes up twice in one frame
+     * (e.g. two "x" drag fields in the same scope) the repeats get an occurrence number appended.
+     *
+     * NOTE: the occurrence number depends on call order, so if widgets in a scope appear/disappear while one
+     * of them is being dragged, the ids after it shift and the drag can drop or jump to a neighbour. Wrap items
+     * of dynamic lists in [withId] to avoid this. If that turns out to be too easy to forget or too limiting,
+     * we may want something more robust (e.g. required explicit keys, or caller-owned widget state).
+     */
+    @PublishedApi internal fun idFor(label: String): Int {
+        val base = 31 * idStack.last() + label.hashCode()
+        val n = (idCounts[base] ?: 0) + 1
+        idCounts[base] = n
+        return if (n == 1) base else 31 * base + n
+    }
+
+    /** Scopes the ids of widgets in [block] under [key], e.g. `withId(point) { dragFloat("x", ...) }`. */
+    inline fun withId(key: Any, block: () -> Unit) {
+        idStack.add(31 * idStack.last() + key.hashCode())
+        try {
+            block()
+        } finally {
+            idStack.removeAt(idStack.lastIndex)
+        }
+    }
 
     // ---- Layout: the only functions that move the cursor ----
 
@@ -187,7 +221,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             extendBounds(pos, Vector2F(minWidth, 0f))
             padding {
                 text(name)
-                block()
+                withId(name, block)
             }
         }
         writeRect(background, pos, size, Colors.background, Colors.backgroundBorder, 1f)
@@ -244,7 +278,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Sections are identified by [label], so two sections shouldn't share one.
      */
     inline fun section(label: String, defaultOpen: Boolean = false, width: Float = 200f, block: () -> Unit): Boolean {
-        val id = label.hashCode()
+        val id = idFor(label)
         val textSize = calcTextSize("v $label")
         val size = Vector2F(max(width, textSize.x + padding.x * 2), textSize.y + padding.y * 2)
         val pos = allocate(size)
@@ -257,7 +291,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawText(pos + padding, (if (open) "v " else "> ") + label)
         if (open) group {
             cursor += Vector2F(padding.x * 2, 0f)
-            block()
+            withId(label, block)
         }
         return open
     }
@@ -270,7 +304,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f,
         onValueChange: (Float) -> Unit,
     ) {
-        val id = label.hashCode()
+        val id = idFor(label)
         val size = Vector2F(width, calcTextSize(label).y + padding.y * 2)
         val pos = allocate(size)
         val knobWidth = 12f
@@ -320,7 +354,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Float = 80f,
         onValueChanged: (Float) -> Unit,
     ) {
-        val id = label.hashCode()
+        val id = idFor(label)
         val textHeight = calcTextSize(label).y
         val size = Vector2F(width, textHeight + padding.y * 2)
         var pos = Vector2F()

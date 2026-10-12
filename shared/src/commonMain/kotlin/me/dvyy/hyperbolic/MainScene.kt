@@ -250,16 +250,18 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
 
 fun TinyGUI.Construction(construction: Construction) {
     construction.forEach { name, constructed ->
-        horizontal {
-            text(name)
-            when (constructed) {
-                is Constructed.Point -> {
-                    val pt = constructed.point
-                    dragFloat("x", pt.x, onValueChanged = { constructed.point = pt.copy(x = it) })
-                    dragFloat("y", pt.y, onValueChanged = { constructed.point = pt.copy(y = it) })
-                }
+        withId(name) {
+            horizontal {
+                text(name)
+                when (constructed) {
+                    is Constructed.Point -> {
+                        val pt = constructed.point
+                        dragFloat("x", pt.x, onValueChanged = { constructed.point = pt.copy(x = it) })
+                        dragFloat("y", pt.y, onValueChanged = { constructed.point = pt.copy(y = it) })
+                    }
 
-                else -> {}
+                    else -> {}
+                }
             }
         }
     }
