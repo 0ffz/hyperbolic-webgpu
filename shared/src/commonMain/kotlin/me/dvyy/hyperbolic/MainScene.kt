@@ -15,6 +15,7 @@ import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
+import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
 import me.dvyy.hyperbolic.construction.ShapeHandle
 
 fun Scene.hyperbolicGeometryScene() {
@@ -80,23 +81,28 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     fun computeNormals() {
-//        triangleNormals.edit {
-//            for (i in 0 until 1/*hyperbolicQuads.count*/) {
-//                //TODO write out how this ensures inwards facing normals
-//                //TODO make sure these stay inwards if ever applying transformations
-//                val p0 = hyperbolicPoints[3 * i + 0]
-//                val p1 = hyperbolicPoints[3 * i + 1]
-//                val p2 = hyperbolicPoints[3 * i + 2]
-//                val n0 = p0 crossM p1
-//                val n1 = p1 crossM p2
-//                val n2 = p2 crossM p0
-//// n0 is unit-normalised, so the sign matches det(p0, p1, p2)
-//                val s = if (n0.dotM(p2.toVector()) < 0f) -1f else 1f
-//                it[3 * i + 0](n0 * s)
-//                it[3 * i + 1](n1 * s)
-//                it[3 * i + 2](n2 * s)
-//            }
-//        }
+        var i = 0
+        triangleNormals.edit { normals ->
+            var normalIndex = 0
+            construction.primitives.forEach { shape ->
+                if(shape is HyperbolicPrimitive.Triangle) {
+                    //TODO write out how this ensures inwards facing normals
+                    //TODO make sure these stay inwards if ever applying transformations
+                    val p0 = shape.a
+                    val p1 = shape.b
+                    val p2 = shape.c
+                    val n0 = p0 crossM p1
+                    val n1 = p1 crossM p2
+                    val n2 = p2 crossM p0
+// n0 is unit-normalised, so the sign matches det(p0, p1, p2)
+                    val s = if (n0.dotM(p2.toVector()) < 0f) -1f else 1f
+                    normals[normalIndex + 0](n0 * s)
+                    normals[normalIndex + 1](n1 * s)
+                    normals[normalIndex + 2](n2 * s)
+                }
+                normalIndex += shape.normalCount
+            }
+        }
     }
 
     /** Transforms a position in pixels on screen to [-1, 1]^2 */
@@ -118,13 +124,15 @@ fun Scene.hyperbolicGeometryScene() {
         val primitives = construction.primitives
         hyperbolicQuads.edit {
             var index = 0
+            var normalIndex = 0
             primitives.forEach { element ->
                 it[index] {
-                    normalStart = index
+                    normalStart = normalIndex
                     normalCount = element.normalCount
                     color(Colors.primary)
                 }
                 index++
+                normalIndex += element.normalCount
             }
         }
 //        fun updateVertices(index: Int, x: Float, y: Float) {
@@ -142,14 +150,27 @@ fun Scene.hyperbolicGeometryScene() {
 //                }
 //            }
             // Points
-            for (i in 0 until 3) {
-                hyperbolicQuads.edit(i) {
-                    val center = proj.project(construction.getPoint(ShapeHandle(i))!!)
-                    val topLeft = center.minus(Vector2F(0.1f, 0.1f))
-                    rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
+        var i = 0
+        construction.primitives.forEach { primitive ->
+            when (primitive) {
+                is HyperbolicPrimitive.Point -> {
+                    hyperbolicQuads.edit(i) {
+                        val center = proj.project(construction.getPoint(ShapeHandle(i))!!)
+                        val topLeft = center.minus(Vector2F(0.1f, 0.1f))
+                        rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
+                    }
+                }
+
+                is HyperbolicPrimitive.Triangle -> {
+                    val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
+                    hyperbolicQuads.edit(i) {
+                        rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
+                    }
                 }
             }
-//        }
+            i++
+        }
+
         gui.use {
             panel("View") {
                 text("Projection: " + if (isDiskProj) "Disk" else "Plane")
