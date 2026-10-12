@@ -369,11 +369,16 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             clickPos = null
             dragStartX = click.x
             dragStartValue = value
+            // Lock the cursor so dragging isn't stopped by the screen edges
+            inputState.captureCursor(true)
         }
         if (activeId == id && inputState.isLeftClick) {
             onValueChanged((dragStartValue + (inputState.cursorPos.x - dragStartX) * speed).coerceIn(min, max))
         }
-        if (activeId == id && !inputState.isLeftClick) activeId = null
+        if (activeId == id && !inputState.isLeftClick) {
+            activeId = null
+            inputState.captureCursor(false)
+        }
 
         val highlighted = activeId == id || isHovered(pos, size)
         drawRect(

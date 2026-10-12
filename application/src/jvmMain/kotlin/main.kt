@@ -35,6 +35,13 @@ fun main() {
                 receiveEvent(InputEvent.MOUSE_BUTTON)
             }
 
+            override fun captureCursor(capture: Boolean) {
+                glfwSetInputMode(
+                    glfwContext.windowHandler, GLFW_CURSOR,
+                    if (capture) GLFW_CURSOR_DISABLED else GLFW_CURSOR_NORMAL,
+                )
+            }
+
             fun onMouseMove(x: Double, y: Double) {
                 cursorPos = Vector2D(x, y).toFloat()
                 receiveEvent(InputEvent.MOUSE_MOVE)
