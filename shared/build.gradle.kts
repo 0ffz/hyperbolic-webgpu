@@ -110,6 +110,7 @@ kotlin {
                 implementation(projects.memorysegment)
                 implementation(miaLibs.kotlinx.serialization.json)
                 implementation(miaLibs.androidx.collection)
+                implementation(miaLibs.kotlinx.collections.immutable)
                 implementation(compose.components.resources)
                 implementation(compose.runtime)
             }

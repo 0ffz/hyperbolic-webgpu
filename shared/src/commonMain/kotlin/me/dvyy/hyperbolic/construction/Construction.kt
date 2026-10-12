@@ -1,0 +1,61 @@
+package me.dvyy.hyperbolic.construction
+
+import me.dvyy.hyperbolic.HyperbolicPoint
+import kotlin.jvm.JvmInline
+
+/**
+ * A construction of hyperbolic shapes. This allows creating shapes in terms of previously constructed shapes.
+ */
+class Construction {
+    val constructed = mutableListOf<Constructed>()
+    val primitives = mutableListOf<HyperbolicPrimitive>()
+    val names = mutableListOf<String>()
+    private var nextPoint = 'A'
+    private var nextTriangle = 'a'
+    inline fun forEach(block: (name: String, constructed: Constructed) -> Unit) {
+        for(i in primitives.indices) {
+            block(names[i], constructed[i])
+        }
+    }
+    fun point(): ShapeHandle {
+        constructed += Constructed.Point(HyperbolicPoint(0f, 0f))
+        names += nextPoint++.toString()
+        return ShapeHandle(constructed.lastIndex)
+    }
+
+    fun triangle(a: ShapeHandle, b: ShapeHandle, c: ShapeHandle): ShapeHandle {
+        constructed += Constructed.Triangle(a, b, c)
+        names += nextTriangle++.toString()
+        return ShapeHandle(constructed.lastIndex)
+    }
+
+    fun getPoint(handle: ShapeHandle): HyperbolicPoint? {
+        return (constructed[handle.id] as? Constructed.Point)?.point
+    }
+
+    fun build() {
+        primitives.clear()
+        for (item in constructed) {
+            when (item) {
+                is Constructed.Point -> {
+                    primitives.add(HyperbolicPrimitive.Point(item.point))
+                }
+
+                is Constructed.Triangle -> {
+                    val a = getPoint(item.a) ?: continue
+                    val b = getPoint(item.b) ?: continue
+                    val c = getPoint(item.c) ?: continue
+                    primitives.add(HyperbolicPrimitive.Triangle(a, b, c))
+                }
+            }
+        }
+    }
+}
+
+sealed interface Constructed {
+    data class Point(var point: HyperbolicPoint) : Constructed
+    data class Triangle(val a: ShapeHandle, val b: ShapeHandle, val c: ShapeHandle) : Constructed
+}
+
+@JvmInline
+value class ShapeHandle(val id: Int)

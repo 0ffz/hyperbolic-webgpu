@@ -4,8 +4,6 @@ import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
-import korlibs.math.geom.vec2
-import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.core.*
 import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
@@ -15,28 +13,9 @@ import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
-
-sealed interface HyperbolicPrimitive {
-    val normalCount: Int
-    fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>)
-    data class Point(val point: HyperbolicPoint) : HyperbolicPrimitive {
-        override val normalCount: Int = 1
-        override fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>) {
-            storage.edit(index) { this(point) }
-        }
-    }
-
-    data class Triangle(val a: HyperbolicPoint, val b: HyperbolicPoint, val c: HyperbolicPoint) : HyperbolicPrimitive {
-        override val normalCount: Int = 3
-        override fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>) {
-            storage.edit {
-                it[index](a)
-                it[index + 1](b)
-                it[index + 2](c)
-            }
-        }
-    }
-}
+import me.dvyy.hyperbolic.construction.Constructed
+import me.dvyy.hyperbolic.construction.Construction
+import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -45,14 +24,19 @@ fun Scene.hyperbolicGeometryScene() {
     //TODO gpu buffer interface, takes struct as param, separate for uniforms and storage?
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
-    val elements = mutableListOf<HyperbolicPrimitive>(
+    val primitives = mutableListOf<HyperbolicPrimitive>(
         HyperbolicPrimitive.Triangle(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f)),
         HyperbolicPrimitive.Point(HyperbolicPoint(0f, 1f)),
     )
-    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 2).apply {
+    val construction = Construction().apply {
+        triangle(point(), point(), point())
+    }
+    construction.build()
+//    val primitives = construction.primitives
+    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 10).apply {
         edit {
             var index = 0
-            elements.forEach { element ->
+            primitives.forEach { element ->
                 it[index] {
                     normalStart = index
                     normalCount = element.normalCount
@@ -176,7 +160,6 @@ fun Scene.hyperbolicGeometryScene() {
     var clicked = 0
     var sliderValue = 0.25f
     var checked = false
-    var dragValue = 0.1f
     onUpdate {
         gui.use {
             panel("View") {
@@ -189,9 +172,8 @@ fun Scene.hyperbolicGeometryScene() {
                 sliderValue = slider("Value", sliderValue)
                 checked = checkbox("Example checkbox", checked)
                 section("Construction") {
-                    Construction(elements)
+                    Construction(construction)
                 }
-                dragValue = dragFloat("Test", dragValue)
             }
         }
 //        val d = -0.5f * Time.gameTime.toFloat()
@@ -266,10 +248,19 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
     return (viewMatrix)
 }
 
-fun TinyGUI.Construction(list: List<HyperbolicPrimitive>) {
-    list.forEach {
+fun TinyGUI.Construction(construction: Construction) {
+    construction.forEach { name, constructed ->
         horizontal {
-            text("Element")
+            text(name)
+            when (constructed) {
+                is Constructed.Point -> {
+                    val pt = constructed.point
+                    dragFloat("x", pt.x, onValueChanged = { constructed.point = pt.copy(x = it) })
+                    dragFloat("y", pt.y, onValueChanged = { constructed.point = pt.copy(y = it) })
+                }
+
+                else -> {}
+            }
         }
     }
 }
