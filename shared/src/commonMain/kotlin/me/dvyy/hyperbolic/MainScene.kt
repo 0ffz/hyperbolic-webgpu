@@ -15,7 +15,7 @@ import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
-import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
+import me.dvyy.hyperbolic.construction.ShapeHandle
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -24,68 +24,21 @@ fun Scene.hyperbolicGeometryScene() {
     //TODO gpu buffer interface, takes struct as param, separate for uniforms and storage?
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
-    val primitives = mutableListOf<HyperbolicPrimitive>(
-        HyperbolicPrimitive.Triangle(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f)),
-        HyperbolicPrimitive.Point(HyperbolicPoint(0f, 1f)),
-    )
+//    val primitives = mutableListOf<HyperbolicPrimitive>(
+//        HyperbolicPrimitive.Triangle(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f)),
+//        HyperbolicPrimitive.Point(HyperbolicPoint(0f, 1f)),
+//    )
     val construction = Construction().apply {
         triangle(point(), point(), point())
     }
-    construction.build()
-//    val primitives = construction.primitives
-    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 10).apply {
-        edit {
-            var index = 0
-            primitives.forEach { element ->
-                it[index] {
-                    normalStart = index
-                    normalCount = element.normalCount
-                    color(Colors.primary)
-                }
-                index++
-            }
-
-        }
-//        edit(0) {
-//            normalStart = 0
-//            normalCount = 3
-//
-//        }
-//        edit(1) {
-//            normalStart = 3
-//            normalCount = 1
-//            color(Colors.red)
-//        }
-    }
+    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 10)
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
-    val hyperbolicPoints = mutableListOf(
-        HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f),
-        HyperbolicPoint(0f, 1f)/*, HyperbolicPoint(-100f, 100f), HyperbolicPoint(1f, 0f),*/
-    )
-
     var isDiskProj: Boolean = true
     fun projection() = if (isDiskProj) Projection.PoincareDisk else Projection.UpperHalfPlane
 
-    fun updateVertices(index: Int, x: Float, y: Float) {
-        if (index != -1) {
-            hyperbolicPoints[index] = HyperbolicPoint(x, y)
-        }
-        val proj = projection()
-        for (i in 0 until 1) {
-            val bounds = proj.getBoundingRect(hyperbolicPoints[3 * i + 0], hyperbolicPoints[3 * i + 1], hyperbolicPoints[3 * i + 2])
-            hyperbolicQuads.edit(i) {
-                rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
-            }
-        }
-        hyperbolicQuads.edit(1) {
-            val center=  proj.project(hyperbolicPoints[3])
-            val topLeft = center.minus(Vector2F(0.1f, 0.1f))
-            rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
-        }
-    }
     // expects a single color target output
     val hypMaterial = HyperbolicMaterial.instance {
         camera set cameraUniforms
@@ -127,23 +80,23 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     fun computeNormals() {
-        triangleNormals.edit {
-            for (i in 0 until 1/*hyperbolicQuads.count*/) {
-                //TODO write out how this ensures inwards facing normals
-                //TODO make sure these stay inwards if ever applying transformations
-                val p0 = hyperbolicPoints[3 * i + 0]
-                val p1 = hyperbolicPoints[3 * i + 1]
-                val p2 = hyperbolicPoints[3 * i + 2]
-                val n0 = p0 crossM p1
-                val n1 = p1 crossM p2
-                val n2 = p2 crossM p0
-// n0 is unit-normalised, so the sign matches det(p0, p1, p2)
-                val s = if (n0.dotM(p2.toVector()) < 0f) -1f else 1f
-                it[3 * i + 0](n0 * s)
-                it[3 * i + 1](n1 * s)
-                it[3 * i + 2](n2 * s)
-            }
-        }
+//        triangleNormals.edit {
+//            for (i in 0 until 1/*hyperbolicQuads.count*/) {
+//                //TODO write out how this ensures inwards facing normals
+//                //TODO make sure these stay inwards if ever applying transformations
+//                val p0 = hyperbolicPoints[3 * i + 0]
+//                val p1 = hyperbolicPoints[3 * i + 1]
+//                val p2 = hyperbolicPoints[3 * i + 2]
+//                val n0 = p0 crossM p1
+//                val n1 = p1 crossM p2
+//                val n2 = p2 crossM p0
+//// n0 is unit-normalised, so the sign matches det(p0, p1, p2)
+//                val s = if (n0.dotM(p2.toVector()) < 0f) -1f else 1f
+//                it[3 * i + 0](n0 * s)
+//                it[3 * i + 1](n1 * s)
+//                it[3 * i + 2](n2 * s)
+//            }
+//        }
     }
 
     /** Transforms a position in pixels on screen to [-1, 1]^2 */
@@ -161,13 +114,49 @@ fun Scene.hyperbolicGeometryScene() {
     var sliderValue = 0.25f
     var checked = false
     onUpdate {
+        construction.build()
+        val primitives = construction.primitives
+        hyperbolicQuads.edit {
+            var index = 0
+            primitives.forEach { element ->
+                it[index] {
+                    normalStart = index
+                    normalCount = element.normalCount
+                    color(Colors.primary)
+                }
+                index++
+            }
+        }
+//        fun updateVertices(index: Int, x: Float, y: Float) {
+//            if (index != -1) {
+//                hyperbolicPoints[index] = HyperbolicPoint(x, y)
+//            }
+//        }
+//        if (hyperbolicQuads.dirty) {
+            val proj = projection()
+            // Triangles
+//            for (i in 0 until 3) {
+//                val bounds = proj.getBoundingRect(hyperbolicPoints[3 * i + 0], hyperbolicPoints[3 * i + 1], hyperbolicPoints[3 * i + 2])
+//                hyperbolicQuads.edit(i) {
+//                    rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
+//                }
+//            }
+            // Points
+            for (i in 0 until 3) {
+                hyperbolicQuads.edit(i) {
+                    val center = proj.project(construction.getPoint(ShapeHandle(i))!!)
+                    val topLeft = center.minus(Vector2F(0.1f, 0.1f))
+                    rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
+                }
+            }
+//        }
         gui.use {
             panel("View") {
                 text("Projection: " + if (isDiskProj) "Disk" else "Plane")
                 button("Toggle projection") {
                     clicked++
                     isDiskProj = !isDiskProj
-                    updateVertices(-1, 0f, 0f)
+//                    TODO updateVertices(-1, 0f, 0f)
                 }
                 slider("Value", sliderValue) { sliderValue = it }
                 checkbox("Example checkbox", checked) { checked = it }
@@ -221,20 +210,19 @@ fun Scene.hyperbolicGeometryScene() {
                 val proj = projection()
                 val pos = proj.invProject(screenPos)
 //                if (started) {
-                val closestPoint = hyperbolicPoints.minByOrNull {
-                    proj.project(it).distanceTo(screenPos)
-                }
+//                val closestPoint = hyperbolicPoints.minByOrNull {
+//                    proj.project(it).distanceTo(screenPos)
+//                }
 //                    val closestPoint = hyperbolicPoints.minBy {
 //                        val screen = it.toPoincareDisk()
 //                        screen.distanceTo(pos)
 //                    }
-                selectedIndex = hyperbolicPoints.indexOf(closestPoint)
+//                selectedIndex = hyperbolicPoints.indexOf(closestPoint)
 //                }
-                updateVertices(selectedIndex, pos.x, pos.y)
+//             TODO   updateVertices(selectedIndex, pos.x, pos.y)
             }
         }
     }
-    updateVertices(0, -1f, 1f)
 }
 
 context(frame: FrameContext)

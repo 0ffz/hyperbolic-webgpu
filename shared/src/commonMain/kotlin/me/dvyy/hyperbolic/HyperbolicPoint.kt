@@ -10,8 +10,9 @@ sealed interface Hyperbolic
 data class HyperbolicPoint(
     val x: Float,
     val y: Float,
-    val t: Float = sqrt(x * x + y * y + 1f),
 ) {
+    val t: Float = sqrt(x * x + y * y + 1f)
+
     fun distanceTo(other: HyperbolicPoint) {
 
     }
@@ -42,6 +43,8 @@ data class HyperbolicPoint(
     infix fun cross(other: HyperbolicPoint): Vector3F {
         return Vector3F(x, y, t) cross Vector3F(other.x, other.y, other.t)
     }
+
+    operator fun component3() = t
 }
 
 fun Vector3F.dotM(other: Vector3F): Float {
