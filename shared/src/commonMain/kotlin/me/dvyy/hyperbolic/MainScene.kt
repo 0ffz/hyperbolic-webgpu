@@ -41,6 +41,7 @@ fun Scene.hyperbolicGeometryScene() {
         triangle(point(), point(), point())
         // Spare point to drag into the triangle's slots
         point()
+        clearHistory()
     }
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 128)
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 128)
@@ -58,7 +59,7 @@ fun Scene.hyperbolicGeometryScene() {
         planes set triangleNormals
     }
 
-    val hypGeometry = Geometry.FromBuffers(6, instances = hyperbolicQuads.count)
+    var instanceCount = 0
     val uiBuffers = UiResources(resources, gpuResources)
     val uiMaterial = UiMaterial.instance {
         camera set cameraUniforms
@@ -76,6 +77,7 @@ fun Scene.hyperbolicGeometryScene() {
             triangleNormals.upload()
             cameraUniforms.upload()
             hypUniforms.upload()
+            val hypGeometry = Geometry.FromBuffers(6, instances = instanceCount)
             cmd.draw(hypMaterial, hypGeometry)
         }
     }
@@ -91,7 +93,6 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     fun computeNormals() {
-        var i = 0
         triangleNormals.edit { normals ->
             var normalIndex = 0
             construction.primitives.forEach { shape ->
@@ -154,6 +155,7 @@ fun Scene.hyperbolicGeometryScene() {
     var sliderValue = 0.25f
     var checked = false
     var currentTool = Tool.Point
+    val selectedPoints = mutableListOf<ShapeHandle>()
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragging: ShapeHandle? = null
     onUpdate {
@@ -171,6 +173,7 @@ fun Scene.hyperbolicGeometryScene() {
                 index++
                 normalIndex += element.normalCount
             }
+            instanceCount = index
         }
 //        fun updateVertices(index: Int, x: Float, y: Float) {
 //            if (index != -1) {
@@ -192,7 +195,7 @@ fun Scene.hyperbolicGeometryScene() {
             when (primitive) {
                 is HyperbolicPrimitive.Point -> {
                     hyperbolicQuads.edit(i) {
-                        val center = proj.project(construction.getPoint(ShapeHandle(i))!!)
+                        val center = proj.project(primitive.point)
                         val topLeft = center.minus(Vector2F(0.1f, 0.1f))
                         rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
                     }
@@ -219,6 +222,10 @@ fun Scene.hyperbolicGeometryScene() {
                 slider("Value", sliderValue) { sliderValue = it }
                 checkbox("Example checkbox", checked) { checked = it }
                 section("Construction") {
+                    horizontal {
+                        button("Undo") { construction.undo() }
+                        button("Redo") { construction.redo() }
+                    }
                     Construction(construction)
                 }
                 section("Tools") {
@@ -234,18 +241,32 @@ fun Scene.hyperbolicGeometryScene() {
         }
         // Canvas interaction runs after the GUI so it only sees clicks the GUI didn't take
         gui.unhandledClick?.let { click ->
-            dragging = pointNear(click) ?: when (currentTool) {
+            dragging = when (currentTool) {
                 // Dragging the new point right away lets press-and-drag place it where the mouse is released
-                Tool.Move -> null
+                Tool.Move -> pointNear(click)
                 Tool.Point -> construction.point(proj.invProject(click.fromPxToScreen()))
-                Tool.Triangle -> null
+                Tool.Triangle -> {
+                    val nearby = pointNear(click) ?: return@let
+                    selectedPoints += nearby
+                    println(selectedPoints)
+                    if(selectedPoints.size == 3) {
+                        val (a,b,c) = selectedPoints
+                        construction.triangle(a,b,c)
+                        selectedPoints.clear()
+                    }
+                    null
+                }
             }
+            if(currentTool != Tool.Triangle) selectedPoints.clear()
         }
         dragging?.let { handle ->
             val input = engine.inputState
             if (input.isLeftClick) construction.setPoint(handle, proj.invProject(input.cursorPos.fromPxToScreen()))
             else dragging = null
         }
+        // Everything done during one press (placing a point and dragging it, scrubbing a dragFloat, ...)
+        // becomes a single undo step once the mouse is released
+        if (!engine.inputState.isLeftClick) construction.commit()
 //        val d = -0.5f * Time.gameTime.toFloat()
 //        val start1 = HyperbolicPoint(100f, 100f)
 //        val start2 = HyperbolicPoint(-100f, -1f)
@@ -276,6 +297,11 @@ fun Scene.hyperbolicGeometryScene() {
         }
     }
     input {
+        onKeyPress { press ->
+            if (press.primary && press.key == "z") {
+                if (press.shift) construction.redo() else construction.undo()
+            }
+        }
         var selectedIndex: Int = -1
         onCursorClick {
             if (isLeftClick) {
@@ -327,17 +353,20 @@ fun TinyGUI.Construction(construction: Construction) {
                         // Only points are drag sources, so slots only ever receive point handles
                         dragSource(name, handle)
                         val pt = constructed.point
-                        dragFloat("x", pt.x, onValueChanged = { constructed.point = pt.copy(x = it) })
-                        dragFloat("y", pt.y, onValueChanged = { constructed.point = pt.copy(y = it) })
+                        dragFloat("x", pt.x, onValueChanged = { construction.setPoint(handle, pt.copy(x = it)) })
+                        dragFloat("y", pt.y, onValueChanged = { construction.setPoint(handle, pt.copy(y = it)) })
                     }
 
                     is Constructed.Triangle -> {
                         text("triangle(", alignToFrame = true)
-                        pointSlot(construction, constructed.a) { constructed.a = it }
-                        pointSlot(construction, constructed.b) { constructed.b = it }
-                        pointSlot(construction, constructed.c) { constructed.c = it }
+                        pointSlot(construction, constructed.a) { construction[handle] = constructed.copy(a = it) }
+                        pointSlot(construction, constructed.b) { construction[handle] = constructed.copy(b = it) }
+                        pointSlot(construction, constructed.c) { construction[handle] = constructed.copy(c = it) }
                         text(")", alignToFrame = true)
                     }
+                }
+                button("-") {
+                    construction.remove(handle)
                 }
             }
         }

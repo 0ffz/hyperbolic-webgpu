@@ -70,6 +70,10 @@ class Engine(
             scenes.forEach { it.onInput[event]?.invoke(inputState) }
         }
         inputState.events.clear()
+        inputState.keyPresses.forEach { press ->
+            scenes.forEach { it.onKeyPress?.invoke(inputState, press) }
+        }
+        inputState.keyPresses.clear()
     }
 
     fun update(currentTimeMillis: Long) {
@@ -158,6 +162,13 @@ class RenderPassBuilder {
 @RenderGraphDSL
 class InputContext {
     val map = mutableMapOf<InputEvent, InputState.() -> Unit>()
+    var keyPress: (InputState.(KeyPress) -> Unit)? = null
+        private set
+
+    fun onKeyPress(block: InputState.(KeyPress) -> Unit) {
+        keyPress = block
+    }
+
     fun onCursorMove(block: InputState.() -> Unit) {
         map[InputEvent.MOUSE_MOVE] = block
     }

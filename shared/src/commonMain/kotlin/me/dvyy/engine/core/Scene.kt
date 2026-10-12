@@ -16,13 +16,16 @@ data class Scene(
 
     //TODO multiple input declarations
     internal val onInput = mutableMapOf<InputEvent, InputState.() -> Unit>()
+    internal var onKeyPress: (InputState.(KeyPress) -> Unit)? = null
 
     fun onUpdate(block: FrameContext.() -> Unit) {
         onUpdate += block
     }
 
     fun input(block: InputContext.() -> Unit) {
-        onInput.putAll(InputContext().apply(block).map)
+        val context = InputContext().apply(block)
+        onInput.putAll(context.map)
+        context.keyPress?.let { onKeyPress = it }
     }
 
     private val job = Job(ApplicationScope.job)

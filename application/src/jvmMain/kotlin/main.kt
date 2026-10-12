@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.Engine
 import me.dvyy.engine.core.InputEvent
 import me.dvyy.engine.core.InputState
+import me.dvyy.engine.core.KeyPress
 import me.dvyy.engine.core.Scene
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*
@@ -46,6 +47,31 @@ fun main() {
                 cursorPos = Vector2D(x, y).toFloat()
                 receiveEvent(InputEvent.MOUSE_MOVE)
             }
+
+            fun onKey(key: Int, scancode: Int, action: Int, mods: Int) {
+                if (action == GLFW_RELEASE) return
+                val name = glfwGetKeyName(key, scancode) ?: when (key) {
+                    GLFW_KEY_ESCAPE -> "Escape"
+                    GLFW_KEY_ENTER -> "Enter"
+                    GLFW_KEY_TAB -> "Tab"
+                    GLFW_KEY_BACKSPACE -> "Backspace"
+                    GLFW_KEY_DELETE -> "Delete"
+                    GLFW_KEY_LEFT -> "ArrowLeft"
+                    GLFW_KEY_RIGHT -> "ArrowRight"
+                    GLFW_KEY_UP -> "ArrowUp"
+                    GLFW_KEY_DOWN -> "ArrowDown"
+                    else -> return
+                }
+                receiveKeyPress(
+                    KeyPress(
+                        name,
+                        ctrl = mods and GLFW_MOD_CONTROL != 0,
+                        shift = mods and GLFW_MOD_SHIFT != 0,
+                        alt = mods and GLFW_MOD_ALT != 0,
+                        meta = mods and GLFW_MOD_SUPER != 0,
+                    )
+                )
+            }
         }
 
         val engine = Engine(glfwContext.wgpuContext, glfwInputState)
@@ -54,6 +80,7 @@ fun main() {
         // Handle inputs
         glfwSetMouseButtonCallback(glfwContext.windowHandler) { _, button, action, modifiers -> glfwInputState.onMouseButton(button, action) }
         glfwSetCursorPosCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onMouseMove(x, y) }
+        glfwSetKeyCallback(glfwContext.windowHandler) { _, key, scancode, action, mods -> glfwInputState.onKey(key, scancode, action, mods) }
         glfwShowWindow(glfwContext.windowHandler)
 
         // Handle resizing
