@@ -16,6 +16,7 @@ import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.engine.ui.icons.LucideIcon
 import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
 import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
@@ -24,7 +25,7 @@ import me.dvyy.hyperbolic.construction.ShapeHandle
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val label: String) {
     Move("${Lucide.Move} Move"),
-    Point("${Lucide.CirclePlus} Point"),
+    Point("${Lucide.CircleDot} Point"),
     Triangle("${Lucide.TriangleRight} Triangle"),
 }
 
@@ -347,7 +348,11 @@ fun TinyGUI.Construction(construction: Construction) {
     construction.forEach { handle, name, constructed ->
         withId(name) {
             horizontal {
-                text(name, alignToFrame = true)
+                val icon = when(constructed) {
+                    is Constructed.Triangle -> Lucide.TriangleRight
+                    is Constructed.Point -> Lucide.CircleDot
+                }
+                text("$icon $name: ", alignToFrame = true)
                 when (constructed) {
                     is Constructed.Point -> {
                         // Only points are drag sources, so slots only ever receive point handles
@@ -358,11 +363,9 @@ fun TinyGUI.Construction(construction: Construction) {
                     }
 
                     is Constructed.Triangle -> {
-                        text("triangle(", alignToFrame = true)
                         pointSlot(construction, constructed.a) { construction[handle] = constructed.copy(a = it) }
                         pointSlot(construction, constructed.b) { construction[handle] = constructed.copy(b = it) }
                         pointSlot(construction, constructed.c) { construction[handle] = constructed.copy(c = it) }
-                        text(")", alignToFrame = true)
                     }
                 }
                 withButtonColors(ButtonColors.gray) {
