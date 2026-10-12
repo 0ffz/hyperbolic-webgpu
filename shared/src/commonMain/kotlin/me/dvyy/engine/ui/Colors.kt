@@ -8,4 +8,5 @@ object Colors {
     val background = Tailwind.zinc.s800
     val backgroundLight = Tailwind.zinc.s700
     val backgroundBorder = Tailwind.zinc.s700
+    val transparent = hexColor("#00000000")
 }

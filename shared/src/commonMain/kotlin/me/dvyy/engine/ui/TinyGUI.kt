@@ -1,3 +1,26 @@
+/*
+The MIT License (MIT)
+
+Copyright (c) 2014-2026 Omar Cornut
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
 package me.dvyy.engine.ui
 
 import io.ygdrasil.webgpu.Color
@@ -12,6 +35,15 @@ enum class Direction {
     VERTICAL, HORIZONTAL
 }
 
+/**
+ * A very simple immediate-mode UI system that emits directly to [UiQuad]s.
+ * The full UI is evaluated every frame to avoid needing to track changes.
+ *
+ * A lot of this code is recreating logic from the excellent [Dear ImGUI](https://github.com/ocornut/imgui/),
+ * we just can't use it directly because it's hard to compile for Wasm or JS with Kotlin.
+ * Thus, much of this code is written with the help of an LLM, with instructions to base it on ImGUI,
+ * which is why I've included the above copyright statement.
+ */
 class TinyGUI(val res: UiResources, val inputState: InputState) {
     var cursor = Vector2F()
     var direction = Direction.VERTICAL
@@ -112,6 +144,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun allocate(size: Vector2F): Vector2F {
         val pos = cursor
         if (isInBounds(inputState.cursorPos, pos, size)) hoveredThisFrame = true
+        lastItemPos = pos
+        lastItemSize = size
         extendBounds(pos, size)
         appendCursor(size)
         return pos
@@ -207,7 +241,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     // ---- Widgets ----
 
-    fun text(text: String) = drawText(allocate(calcTextSize(text)), text)
+    /** [alignToFrame] pads the text vertically like framed widgets (buttons, drag fields), so it lines up beside them. */
+    fun text(text: String, alignToFrame: Boolean = false) {
+        val textSize = calcTextSize(text)
+        if (!alignToFrame) return drawText(allocate(textSize), text)
+        val pos = allocate(textSize + Vector2F(0f, padding.y * 2))
+        drawText(pos + Vector2F(0f, padding.y), text)
+    }
 
     fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) =
         drawRect(allocate(size), size, color, borderColor, borderWidth)
@@ -360,7 +400,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         var pos = Vector2F()
         horizontal {
             pos = allocate(size)
-            text(label)
+            text(label, alignToFrame = true)
         }
 
         val click = clickPos
@@ -390,6 +430,45 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawText(pos + Vector2F((size.x - valueSize.x) / 2, padding.y), valueText)
     }
 
+    // ---- Drag and drop: act on the last allocated item, like ImGui's BeginDragDropSource/Target ----
+
+    /** Rect of the last allocated item (a group counts as one item), which drag and drop attaches to. */
+    var lastItemPos = Vector2F()
+        private set
+    var lastItemSize = Vector2F()
+        private set
+
+    /** Payload currently being dragged, kept until the mouse is released (cleared in [finish]). */
+    var dragPayload: Any? = null
+        private set
+    private var dragLabel: String? = null
+
+    /**
+     * Makes the last item draggable, carrying [payload] and showing [label] next to the cursor:
+     * `text(name); dragSource(name, handle)`.
+     */
+    fun dragSource(label: String, payload: Any) {
+        val id = idFor(label)
+        if (consumeClick(lastItemPos, lastItemSize)) {
+            // Being active blocks hover and clicks on other widgets, and makes the scene ignore the mouse
+            activeId = id
+            dragPayload = payload
+            dragLabel = label
+        }
+    }
+
+    /**
+     * Makes the last item accept dragged payloads of type [T], highlighting it while one hovers over it
+     * and calling [onDrop] when it's released there: `text(slot); dropTarget<ShapeHandle> { slot = it }`.
+     */
+    inline fun <reified T : Any> dropTarget(onDrop: (T) -> Unit) {
+        val payload = dragPayload as? T ?: return
+        // Not isHovered(), which is false while anything is active
+        if (!isInBounds(inputState.cursorPos, lastItemPos, lastItemSize)) return
+        drawRect(lastItemPos, lastItemSize, Colors.transparent, Colors.primaryHover, 2f)
+        if (!inputState.isLeftClick) onDrop(payload)
+    }
+
     inline fun use(block: TinyGUI.() -> Unit) {
         if (!prepare()) {
             res.quadCount = 0
@@ -401,6 +480,19 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     fun finish() {
+        // Drawn last so the dragged label is on top of everything
+        dragLabel?.let { label ->
+            val pos = inputState.cursorPos + Vector2F(12f, 12f)
+            drawRect(pos, calcTextSize(label) + padding + padding, Colors.primaryDark)
+            drawText(pos + padding, label)
+        }
+        // Released here rather than in dragSource so drop targets see the payload on the release frame
+        // regardless of draw order, and a source that stopped being drawn can't leave the drag stuck
+        if (dragPayload != null && !inputState.isLeftClick) {
+            dragPayload = null
+            dragLabel = null
+            activeId = null
+        }
         // quadIndex already points one past the last written quad
         res.quadCount = quadIndex
         wantsMouse = hoveredThisFrame || activeId != null

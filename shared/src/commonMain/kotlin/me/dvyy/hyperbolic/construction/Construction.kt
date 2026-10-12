@@ -12,11 +12,13 @@ class Construction {
     val names = mutableListOf<String>()
     private var nextPoint = 'A'
     private var nextTriangle = 'a'
-    inline fun forEach(block: (name: String, constructed: Constructed) -> Unit) {
-        for(i in primitives.indices) {
-            block(names[i], constructed[i])
+    inline fun forEach(block: (handle: ShapeHandle, name: String, constructed: Constructed) -> Unit) {
+        for (i in constructed.indices) {
+            block(ShapeHandle(i), names[i], constructed[i])
         }
     }
+
+    fun nameOf(handle: ShapeHandle): String = names[handle.id]
     fun point(): ShapeHandle {
         constructed += Constructed.Point(HyperbolicPoint(0f, 0f))
         names += nextPoint++.toString()
@@ -54,7 +56,7 @@ class Construction {
 
 sealed interface Constructed {
     data class Point(var point: HyperbolicPoint) : Constructed
-    data class Triangle(val a: ShapeHandle, val b: ShapeHandle, val c: ShapeHandle) : Constructed
+    data class Triangle(var a: ShapeHandle, var b: ShapeHandle, var c: ShapeHandle) : Constructed
 }
 
 @JvmInline

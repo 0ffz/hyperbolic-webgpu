@@ -31,6 +31,8 @@ fun Scene.hyperbolicGeometryScene() {
 //    )
     val construction = Construction().apply {
         triangle(point(), point(), point())
+        // Spare point to drag into the triangle's slots
+        point()
     }
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 10)
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
@@ -258,20 +260,35 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
 }
 
 fun TinyGUI.Construction(construction: Construction) {
-    construction.forEach { name, constructed ->
+    construction.forEach { handle, name, constructed ->
         withId(name) {
             horizontal {
-                text(name)
+                text(name, alignToFrame = true)
                 when (constructed) {
                     is Constructed.Point -> {
+                        // Only points are drag sources, so slots only ever receive point handles
+                        dragSource(name, handle)
                         val pt = constructed.point
                         dragFloat("x", pt.x, onValueChanged = { constructed.point = pt.copy(x = it) })
                         dragFloat("y", pt.y, onValueChanged = { constructed.point = pt.copy(y = it) })
                     }
 
-                    else -> {}
+                    is Constructed.Triangle -> {
+                        text("triangle(", alignToFrame = true)
+                        pointSlot(construction, constructed.a) { constructed.a = it }
+                        pointSlot(construction, constructed.b) { constructed.b = it }
+                        pointSlot(construction, constructed.c) { constructed.c = it }
+                        text(")", alignToFrame = true)
+                    }
                 }
             }
         }
     }
+}
+
+/** Boxed point name that other points can be dragged onto to replace it. */
+private inline fun TinyGUI.pointSlot(construction: Construction, current: ShapeHandle, onChange: (ShapeHandle) -> Unit) {
+    padding { text(construction.nameOf(current)) }
+    drawRect(lastItemPos, lastItemSize, Colors.transparent, Colors.backgroundBorder, 2f)
+    dropTarget(onChange)
 }
