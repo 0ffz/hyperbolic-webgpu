@@ -68,9 +68,23 @@ class Construction {
     }
 
     fun getPoint(handle: ShapeHandle): HyperbolicPoint? = (get(handle) as? Constructed.Point)?.point
+    fun getTriangle(handle: ShapeHandle): HyperbolicPrimitive.Triangle? {
+        val item = (get(handle) as? Constructed.Triangle) ?: return null
+
+        val a = getPoint(item.a) ?: return null
+        val b = getPoint(item.b) ?: return null
+        val c = getPoint(item.c) ?: return null
+        return HyperbolicPrimitive.Triangle(a,b,c)
+    }
 
     fun setPoint(handle: ShapeHandle, coordinates: HyperbolicPoint) {
         if (get(handle) is Constructed.Point) set(handle, Constructed.Point(coordinates))
+    }
+    fun setTriangle(handle: ShapeHandle, coordinates: HyperbolicPrimitive.Triangle) {
+        val constructed = get(handle) as? Constructed.Triangle ?: return
+        setPoint(constructed.a, coordinates.a)
+        setPoint(constructed.b, coordinates.b)
+        setPoint(constructed.c, coordinates.c)
     }
 
     /** Removes [handle] along with every shape that (transitively) depends on it. */

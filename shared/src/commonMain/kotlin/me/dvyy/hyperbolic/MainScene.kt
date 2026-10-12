@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
+import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
@@ -11,20 +12,28 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.ButtonColors
 import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.Fonts
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.icons.Lucide
-import me.dvyy.engine.ui.icons.LucideIcon
 import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
 import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
 import me.dvyy.hyperbolic.construction.ShapeHandle
+import me.dvyy.hyperbolic.structs.CameraUniforms
+import me.dvyy.hyperbolic.structs.HypQuad
+import me.dvyy.hyperbolic.structs.color
+import me.dvyy.hyperbolic.structs.matrix
+import me.dvyy.hyperbolic.structs.normalCount
+import me.dvyy.hyperbolic.structs.normalStart
+import me.dvyy.hyperbolic.structs.rect
+import me.dvyy.hyperbolic.structs.viewport
+import kotlin.jvm.JvmInline
 
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val label: String) {
     Move("${Lucide.Move} Move"),
+    MoveTriangle("${Lucide.Move} Move Triangle"),
     Point("${Lucide.CircleDot} Point"),
     Triangle("${Lucide.TriangleRight} Triangle"),
 }
@@ -120,20 +129,20 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     /** Transforms a position in pixels on screen to [-1, 1]^2 */
-    fun Vector2F.fromPxToScreen(): Vector2F {
+    fun Vector2F.fromPxToScreen(): ScreenPos {
         val width = engine.windowSize.x.toFloat()
         val height = engine.windowSize.y.toFloat()
         val uv = Vector2F(2 * x / width - 1, 1 - 2 * y / height) // maps to [-1, 1] x [-1, 1]
         // apply our transformation matrix on this result
         val transformed = invTransformationMatrix * Vector4F(uv.x, uv.y, 0f, 1f)
-        return Vector2F(transformed.x, transformed.y)
+        return ScreenPos(Vector2F(transformed.x, transformed.y))
     }
 
     /** Inverse of [fromPxToScreen]. */
-    fun Vector2F.fromScreenToPx(): Vector2F {
+    fun ScreenPos.fromScreenToPx(): Vector2F {
         val width = engine.windowSize.x.toFloat()
         val height = engine.windowSize.y.toFloat()
-        val uv = transformationMatrix * Vector4F(x, y, 0f, 1f)
+        val uv = transformationMatrix * Vector4F(vec.x, vec.y, 0f, 1f)
         return Vector2F((uv.x + 1) / 2 * width, (1 - uv.y) / 2 * height)
     }
 
@@ -160,7 +169,8 @@ fun Scene.hyperbolicGeometryScene() {
     var currentTool = Tool.Point
     val selectedPoints = mutableListOf<ShapeHandle>()
     /** Point being dragged on the canvas, from mouse press until release. */
-    var dragging: ShapeHandle? = null
+    var dragCallback: ((HyperbolicPoint) -> Unit)? = null
+    var triangleDragStart: HyperbolicPrimitive.Triangle? = null
     onUpdate {
         construction.build()
         val primitives = construction.primitives
@@ -199,7 +209,7 @@ fun Scene.hyperbolicGeometryScene() {
                 is HyperbolicPrimitive.Point -> {
                     hyperbolicQuads.edit(i) {
                         val center = proj.project(primitive.point)
-                        val topLeft = center.minus(Vector2F(0.1f, 0.1f))
+                        val topLeft = center.vec.minus(Vector2F(0.1f, 0.1f))
                         rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
                     }
                 }
@@ -241,10 +251,31 @@ fun Scene.hyperbolicGeometryScene() {
             }
         }
         // Canvas interaction runs after the GUI so it only sees clicks the GUI didn't take
+        // Note: This is only ever not null at the start of a click, not while dragging
         gui.unhandledClick?.let { click ->
-            dragging = when (currentTool) {
+            when (currentTool) {
                 // Dragging the new point right away lets press-and-drag place it where the mouse is released
-                Tool.Move -> pointNear(click)
+                Tool.Move -> {
+                    val point = pointNear(click) ?: return@let
+                    dragCallback = { pos -> construction.setPoint(point, pos) }
+                }
+
+                Tool.MoveTriangle -> {
+                    val dragStartLocation = projection().invProject(click.fromPxToScreen())
+                    var handle: ShapeHandle? = null
+                    construction.forEach { h, name, constructed -> if (constructed is Constructed.Triangle) handle = h }
+                    if (handle == null) return@let
+                    val triangle = construction.getTriangle(handle) ?: return@let
+                    dragCallback = callback@{ pos ->
+                        val transformation = translation(dragStartLocation, pos)
+                        val translated = HyperbolicPrimitive.Triangle(
+                            transformation.times(triangle.a.toVector()).toHyperbolic(),
+                            transformation.times(triangle.b.toVector()).toHyperbolic(),
+                            transformation.times(triangle.c.toVector()).toHyperbolic(),
+                        )
+                        construction.setTriangle(handle, translated)
+                    }
+                }
                 Tool.Point -> construction.point(proj.invProject(click.fromPxToScreen()))
                 Tool.Triangle -> {
                     val nearby = pointNear(click) ?: return@let
@@ -255,20 +286,19 @@ fun Scene.hyperbolicGeometryScene() {
                         construction.triangle(a,b,c)
                         selectedPoints.clear()
                     }
-                    null
                 }
             }
             if(currentTool != Tool.Triangle) selectedPoints.clear()
         }
-        dragging?.let { handle ->
-            val input = engine.inputState
-            if (input.isLeftClick) construction.setPoint(handle, proj.invProject(input.cursorPos.fromPxToScreen()))
-            else dragging = null
+        val input = engine.inputState
+        dragCallback?.let {
+            val currPos = proj.invProject(input.cursorPos.fromPxToScreen())
+            it(currPos)
+            if(!input.isLeftClick) dragCallback = null
         }
         // Everything done during one press (placing a point and dragging it, scrubbing a dragFloat, ...)
         // becomes a single undo step once the mouse is released
         if (!engine.inputState.isLeftClick) construction.commit()
-//        val d = -0.5f * Time.gameTime.toFloat()
 //        val start1 = HyperbolicPoint(100f, 100f)
 //        val start2 = HyperbolicPoint(-100f, -1f)
 //        val start3 = HyperbolicPoint(1f, -100f)
@@ -277,14 +307,6 @@ fun Scene.hyperbolicGeometryScene() {
 ////            0f,      1f, 0f,
 ////            sinh(d), 0f, cosh(d)
 ////        )
-//        val transformation = Matrix3.fromRows(
-//            cos(d), -sin(d), 0f,
-//            sin(d), cos(d), 0f,
-//            0f, 0f, 1f
-//        )
-//        hyperbolicPoints[0] = transformation.times(start1.toVector()).toHyperbolic()
-//        hyperbolicPoints[1] = transformation.times(start2.toVector()).toHyperbolic()
-//        hyperbolicPoints[2] = transformation.times(start3.toVector()).toHyperbolic()
 //        updateVertices(-1, 0f, 0f)
         hypUniforms.edit {
             projection = if (isDiskProj) 0 else 1
@@ -383,4 +405,37 @@ private inline fun TinyGUI.pointSlot(construction: Construction, current: ShapeH
     padding { text(construction.nameOf(current)) }
     drawRect(lastItemPos, lastItemSize, Colors.transparent, Colors.backgroundBorder, 2f)
     dropTarget(onChange)
+}
+
+@JvmInline
+value class ScreenPos(val vec: Vector2F)
+
+/**
+ * TODO this is llm-generated as a placeholder, finish writing out in report first then rewrite this to the method I find there.
+ *
+ * Lorentz transformation (a pure boost along the geodesic) mapping [from] onto [to].
+ *
+ * With <a, b> the Minkowski product (signature +,+,-) and s = from + to:
+ *   M v = v - 2 <from, v> to + <s, v> s / (1 - <from, to>)
+ * Check: M from = from + 2 to - s = to.
+ */
+fun translation(from: HyperbolicPoint, to: HyperbolicPoint): Matrix3 {
+    val p = from.toVector()
+    val q = to.toVector()
+    val s = p + q
+    val k = 1f / (1f - (from dotM to))
+    // <p, .> and <s, .> as row vectors: the metric flips the sign of the last component
+    val jp = floatArrayOf(p.x, p.y, -p.z)
+    val js = floatArrayOf(s.x, s.y, -s.z)
+    val qa = floatArrayOf(q.x, q.y, q.z)
+    val sa = floatArrayOf(s.x, s.y, s.z)
+    val m = FloatArray(9)
+    for (i in 0 until 3) for (j in 0 until 3) {
+        m[i * 3 + j] = (if (i == j) 1f else 0f) - 2f * qa[i] * jp[j] + k * sa[i] * js[j]
+    }
+    return Matrix3.fromRows(
+        m[0], m[1], m[2],
+        m[3], m[4], m[5],
+        m[6], m[7], m[8],
+    )
 }

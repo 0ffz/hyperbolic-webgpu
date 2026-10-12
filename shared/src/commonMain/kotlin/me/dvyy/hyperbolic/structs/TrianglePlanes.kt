@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic
+package me.dvyy.hyperbolic.structs
 
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct

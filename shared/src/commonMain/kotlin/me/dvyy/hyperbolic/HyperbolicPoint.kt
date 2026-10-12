@@ -53,9 +53,9 @@ fun Vector3F.dotM(other: Vector3F): Float {
 fun Vector3F.toHyperbolic() = HyperbolicPoint(x, y)
 
 sealed interface Projection {
-    fun project(point: HyperbolicPoint): Vector2F
+    fun project(point: HyperbolicPoint): ScreenPos
 
-    fun invProject(screenPos: Vector2F): HyperbolicPoint
+    fun invProject(screenPos: ScreenPos): HyperbolicPoint
 
     data class BoundingRect(
         val min: Vector2F,
@@ -82,12 +82,13 @@ sealed interface Projection {
     fun getBoundingRect(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect
 
     object PoincareDisk : Projection {
-        override fun project(point: HyperbolicPoint): Vector2F {
+        override fun project(point: HyperbolicPoint): ScreenPos {
             val (x, y, t) = point
-            return Vector2F(x / (t + 1.0), y / (t + 1.0))
+            return ScreenPos(Vector2F(x / (t + 1.0), y / (t + 1.0)))
         }
 
-        override fun invProject(screenPos: Vector2F): HyperbolicPoint {
+        override fun invProject(screenPos: ScreenPos): HyperbolicPoint {
+            val screenPos = screenPos.vec
             val mag = screenPos.magnitude.coerceAtMost(0.99f)
             val (x, y) = screenPos.normalized * mag
             val a = x * x + y * y
@@ -112,9 +113,9 @@ sealed interface Projection {
             return bounds
         }
         override fun getBoundingRect(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect {
-            val proj1 = project(p1)
-            val proj2 = project(p2)
-            val proj3 = project(p3)
+            val proj1 = project(p1).vec
+            val proj2 = project(p2).vec
+            val proj3 = project(p3).vec
             val b1 = boundLine(p1, p2)
             val b2 = boundLine(p2, p3)
             val b3 = boundLine(p3, p1)
@@ -129,12 +130,13 @@ sealed interface Projection {
     }
 
     object UpperHalfPlane : Projection {
-        override fun project(point: HyperbolicPoint): Vector2F {
+        override fun project(point: HyperbolicPoint): ScreenPos {
             val (x, y, t) = point
-            return Vector2F(x / (t - y), 1 / (t - y))
+            return ScreenPos(Vector2F(x / (t - y), 1 / (t - y)))
         }
 
-        override fun invProject(screenPos: Vector2F): HyperbolicPoint {
+        override fun invProject(screenPos: ScreenPos): HyperbolicPoint {
+            val screenPos = screenPos.vec
             val x = screenPos.x
             val y = screenPos.y.coerceAtLeast(0.001f)
             val a = x * x + y * y
@@ -142,9 +144,9 @@ sealed interface Projection {
         }
 
         override fun getBoundingRect(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect {
-            val proj1 = project(p1)
-            val proj2 = project(p2)
-            val proj3 = project(p3)
+            val proj1 = project(p1).vec
+            val proj2 = project(p2).vec
+            val proj3 = project(p3).vec
             val minX = min(min(proj1.x, proj2.x), proj3.x)
             val maxX = max(max(proj1.x, proj2.x), proj3.x)
             val minY = min(min(proj1.y, proj2.y), proj3.y)
