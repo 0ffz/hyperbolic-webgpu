@@ -19,8 +19,8 @@ class Construction {
     }
 
     fun nameOf(handle: ShapeHandle): String = names[handle.id]
-    fun point(): ShapeHandle {
-        constructed += Constructed.Point(HyperbolicPoint(0f, 0f))
+    fun point(coordinates: HyperbolicPoint = HyperbolicPoint(0f,0f)): ShapeHandle {
+        constructed += Constructed.Point(coordinates)
         names += nextPoint++.toString()
         return ShapeHandle(constructed.lastIndex)
     }
@@ -33,6 +33,10 @@ class Construction {
 
     fun getPoint(handle: ShapeHandle): HyperbolicPoint? {
         return (constructed[handle.id] as? Constructed.Point)?.point
+    }
+
+    fun setPoint(handle: ShapeHandle, coordinates: HyperbolicPoint) {
+        (constructed[handle.id] as? Constructed.Point)?.point = coordinates
     }
 
     fun build() {

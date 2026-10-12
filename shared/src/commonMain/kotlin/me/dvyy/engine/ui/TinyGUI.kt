@@ -282,13 +282,26 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return true
     }
 
+    @PublishedApi internal var buttonColors = ButtonColors.primary
+
+    /** Draws buttons in [block] with [colors], like ImGui's PushStyleColor/PopStyleColor. */
+    inline fun withButtonColors(colors: ButtonColors, block: () -> Unit) {
+        val prev = buttonColors
+        buttonColors = colors
+        try {
+            block()
+        } finally {
+            buttonColors = prev
+        }
+    }
+
     inline fun button(text: String, onClick: () -> Unit) {
         val size = calcTextSize(text) + padding + padding
         val pos = allocate(size)
         if (consumeClick(pos, size)) onClick()
         val hovered = isHovered(pos, size)
-        val color = if (hovered) Colors.primaryHover else Colors.primary
-        drawRect(pos, size, color, borderColor = Colors.primaryDark, borderWidth = if (hovered) 0f else 2f)
+        val color = if (hovered) buttonColors.hovered else buttonColors.normal
+        drawRect(pos, size, color, borderColor = buttonColors.border, borderWidth = if (hovered) 0f else 2f)
         drawText(pos + padding, text)
     }
 
@@ -479,7 +492,16 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         reset()
     }
 
+    /**
+     * This frame's click if it didn't land on the GUI, for the scene to handle (ImGui's !WantCaptureMouse).
+     * Set in [finish], so read it after [use].
+     */
+    var unhandledClick: Vector2F? = null
+        private set
+
     fun finish() {
+        // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
+        unhandledClick = clickPos.takeIf { !hoveredThisFrame && activeId == null }
         // Drawn last so the dragged label is on top of everything
         dragLabel?.let { label ->
             val pos = inputState.cursorPos + Vector2F(12f, 12f)

@@ -9,6 +9,7 @@ import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
+import me.dvyy.engine.ui.ButtonColors
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
@@ -17,6 +18,13 @@ import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
 import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
 import me.dvyy.hyperbolic.construction.ShapeHandle
+
+/** Tools selectable from the "Tools" section. */
+enum class Tool(val label: String) {
+    Move("Move"),
+    Point("Point"),
+    Triangle("Triangle"),
+}
 
 fun Scene.hyperbolicGeometryScene() {
     var transformationMatrix: Matrix4 = Matrix4.IDENTITY
@@ -34,8 +42,8 @@ fun Scene.hyperbolicGeometryScene() {
         // Spare point to drag into the triangle's slots
         point()
     }
-    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 10)
-    val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 6)
+    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 128)
+    val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 128)
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
@@ -117,10 +125,37 @@ fun Scene.hyperbolicGeometryScene() {
         return Vector2F(transformed.x, transformed.y)
     }
 
+    /** Inverse of [fromPxToScreen]. */
+    fun Vector2F.fromScreenToPx(): Vector2F {
+        val width = engine.windowSize.x.toFloat()
+        val height = engine.windowSize.y.toFloat()
+        val uv = transformationMatrix * Vector4F(x, y, 0f, 1f)
+        return Vector2F((uv.x + 1) / 2 * width, (1 - uv.y) / 2 * height)
+    }
+
+    /** Closest point within [radius] pixels of [px], measured on screen so far-away points stay grabbable. */
+    fun pointNear(px: Vector2F, radius: Float = 24f): ShapeHandle? {
+        val proj = projection()
+        var closest: ShapeHandle? = null
+        var closestDist = radius
+        construction.forEach { handle, _, constructed ->
+            if (constructed !is Constructed.Point) return@forEach
+            val dist = proj.project(constructed.point).fromScreenToPx().distanceTo(px)
+            if (dist <= closestDist) {
+                closest = handle
+                closestDist = dist
+            }
+        }
+        return closest
+    }
+
     val gui = TinyGUI(uiBuffers, inputState = engine.inputState)
     var clicked = 0
     var sliderValue = 0.25f
     var checked = false
+    var currentTool = Tool.Point
+    /** Point being dragged on the canvas, from mouse press until release. */
+    var dragging: ShapeHandle? = null
     onUpdate {
         construction.build()
         val primitives = construction.primitives
@@ -186,7 +221,30 @@ fun Scene.hyperbolicGeometryScene() {
                 section("Construction") {
                     Construction(construction)
                 }
+                section("Tools") {
+                    horizontal {
+                        for (tool in Tool.entries) {
+                            withButtonColors(if (tool == currentTool) ButtonColors.primary else ButtonColors.gray) {
+                                button(tool.label) { currentTool = tool }
+                            }
+                        }
+                    }
+                }
             }
+        }
+        // Canvas interaction runs after the GUI so it only sees clicks the GUI didn't take
+        gui.unhandledClick?.let { click ->
+            dragging = pointNear(click) ?: when (currentTool) {
+                // Dragging the new point right away lets press-and-drag place it where the mouse is released
+                Tool.Move -> null
+                Tool.Point -> construction.point(proj.invProject(click.fromPxToScreen()))
+                Tool.Triangle -> null
+            }
+        }
+        dragging?.let { handle ->
+            val input = engine.inputState
+            if (input.isLeftClick) construction.setPoint(handle, proj.invProject(input.cursorPos.fromPxToScreen()))
+            else dragging = null
         }
 //        val d = -0.5f * Time.gameTime.toFloat()
 //        val start1 = HyperbolicPoint(100f, 100f)
