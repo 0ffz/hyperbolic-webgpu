@@ -26,8 +26,9 @@ package me.dvyy.engine.ui
 import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.InputState
-import me.dvyy.engine.core.text.MSDFAtlas
+import me.dvyy.engine.core.text.Font
 import me.dvyy.engine.structs.*
+import me.dvyy.engine.ui.icons.Lucide
 import kotlin.math.max
 import kotlin.math.round
 
@@ -81,21 +82,37 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         clickPos = position
     }
 
-    val fontSize = 20
-    private var atlas: MSDFAtlas? = null
-    private var glyphMap: Map<Int, MSDFAtlas.Glyph> = emptyMap()
+    /** Available after [prepare] returns true. */
+    lateinit var fonts: Fonts
+        private set
+
+    /** Font and size used to measure and draw text, swapped with [withFont]. */
+    lateinit var font: Font
+    var fontSize = 20f
 
     /** Returns false while the font atlas is still loading, in which case nothing should be drawn. */
     fun prepare(): Boolean {
-        val loaded = res.atlas.getOrNull() ?: return false
-        if (loaded !== atlas) {
-            atlas = loaded
-            glyphMap = loaded.glyphs.associateBy { it.unicode }
+        val loaded = res.fonts.getOrNull() ?: return false
+        if (!::fonts.isInitialized || loaded !== fonts) {
+            fonts = loaded
+            font = loaded.default
         }
         return true
     }
 
-    private fun glyph(char: Char) = glyphMap[char.code] ?: glyphMap['?'.code]
+    /** Measures and draws text in [block] with [font] at [size], like ImGui's PushFont/PopFont. */
+    inline fun withFont(font: Font, size: Float = fontSize, block: () -> Unit) {
+        val prevFont = this.font
+        val prevSize = fontSize
+        this.font = font
+        fontSize = size
+        try {
+            block()
+        } finally {
+            this.font = prevFont
+            fontSize = prevSize
+        }
+    }
 
     // ---- Widget identity ----
 
@@ -198,18 +215,17 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         writeRect(reserveQuad(), pos, size, color, borderColor, borderWidth)
 
     fun calcTextSize(text: String): Vector2F {
-        val atlas = atlas ?: return Vector2F()
-        val width = text.sumOf { glyph(it)?.advance ?: 0.0 }.toFloat() * fontSize
-        return Vector2F(width, atlas.metrics.lineHeight.toFloat() * fontSize)
+        val width = text.sumOf { font.glyph(it)?.advance ?: 0.0 }.toFloat() * fontSize
+        return Vector2F(width, font.metrics.lineHeight.toFloat() * fontSize)
     }
 
     fun drawText(pos: Vector2F, text: String) {
-        val atlas = atlas ?: return
+        val font = font
         var xOffset = pos.x
-        val baseline = round(pos.y + (atlas.metrics.ascender * fontSize).toFloat())
+        val baseline = round(pos.y + (font.metrics.ascender * fontSize).toFloat())
         res.primitiveQuadData.edit {
             for (char in text) {
-                val glyph = glyph(char) ?: continue
+                val glyph = font.glyph(char) ?: continue
                 val advance = glyph.advance.toFloat() * fontSize
                 xOffset += advance
                 // Whitespace has no plane bounds, only an advance
@@ -224,8 +240,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                     color { x = 1f; y = 1f; z = 1f; w = 1f }
                     atlasBounds {
                         val atlasBounds = glyph.atlasBounds ?: return@atlasBounds
-                        val width = atlas.atlas.width.toFloat()
-                        val height = atlas.atlas.height.toFloat()
+                        val width = font.atlas.width.toFloat()
+                        val height = font.atlas.height.toFloat()
                         x = atlasBounds.left.toFloat() / width
                         y = 1f - atlasBounds.top.toFloat() / height
                         z = atlasBounds.width.toFloat() / width
@@ -332,7 +348,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      */
     inline fun section(label: String, defaultOpen: Boolean = false, width: Float = 200f, block: () -> Unit): Boolean {
         val id = idFor(label)
-        val textSize = calcTextSize("v $label")
+        val textSize = calcTextSize("${Lucide.ChevronDown} $label")
         val size = Vector2F(max(width, textSize.x + padding.x * 2), textSize.y + padding.y * 2)
         val pos = allocate(size)
         var open = sectionsOpen.getOrPut(id) { defaultOpen }
@@ -341,7 +357,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             sectionsOpen[id] = open
         }
         drawRect(pos, size, if (isHovered(pos, size)) Colors.primaryDark else Colors.backgroundBorder)
-        drawText(pos + padding, (if (open) "v " else "> ") + label)
+        drawText(pos + padding, (if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label)
         if (open) group {
             cursor += Vector2F(padding.x * 2, 0f)
             withId(label, block)

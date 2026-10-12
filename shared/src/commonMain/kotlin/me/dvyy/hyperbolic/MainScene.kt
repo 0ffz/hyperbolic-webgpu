@@ -11,9 +11,11 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.ButtonColors
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.Fonts
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiMaterial
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.construction.Constructed
 import me.dvyy.hyperbolic.construction.Construction
 import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
@@ -21,9 +23,9 @@ import me.dvyy.hyperbolic.construction.ShapeHandle
 
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val label: String) {
-    Move("Move"),
-    Point("Point"),
-    Triangle("Triangle"),
+    Move("${Lucide.Move} Move"),
+    Point("${Lucide.CirclePlus} Point"),
+    Triangle("${Lucide.TriangleRight} Triangle"),
 }
 
 fun Scene.hyperbolicGeometryScene() {
@@ -223,17 +225,15 @@ fun Scene.hyperbolicGeometryScene() {
                 checkbox("Example checkbox", checked) { checked = it }
                 section("Construction") {
                     horizontal {
-                        button("Undo") { construction.undo() }
-                        button("Redo") { construction.redo() }
+                        button("${Lucide.Undo} Undo") { construction.undo() }
+                        button("${Lucide.Redo} Redo") { construction.redo() }
                     }
                     Construction(construction)
                 }
                 section("Tools") {
-                    horizontal {
-                        for (tool in Tool.entries) {
-                            withButtonColors(if (tool == currentTool) ButtonColors.primary else ButtonColors.gray) {
-                                button(tool.label) { currentTool = tool }
-                            }
+                    for (tool in Tool.entries) {
+                        withButtonColors(if (tool == currentTool) ButtonColors.primary else ButtonColors.gray) {
+                            button(tool.label) { currentTool = tool }
                         }
                     }
                 }
@@ -365,8 +365,10 @@ fun TinyGUI.Construction(construction: Construction) {
                         text(")", alignToFrame = true)
                     }
                 }
-                button("-") {
-                    construction.remove(handle)
+                withButtonColors(ButtonColors.gray) {
+                    button(Lucide.X.toString()) {
+                        construction.remove(handle)
+                    }
                 }
             }
         }

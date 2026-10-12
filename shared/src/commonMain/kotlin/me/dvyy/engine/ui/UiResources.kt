@@ -15,12 +15,12 @@ class UiResources(
     val gpu: GPUResourceManager,
 ) : ResourceScope {
     private val json = Json { ignoreUnknownKeys = true }
-    val atlas = load {
-        val data = Res.readBytes("files/FiraSans-Regular.json")
-        json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString())
+    val fonts = load {
+        val data = Res.readBytes("files/atlas.json")
+        Fonts(json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString()))
     }
     var quadCount = 0
-    val texture = gpu.texture("files/FiraSans-Regular.png")
+    val texture = gpu.texture("files/atlas.png")
     val sampler = gpu.sampler(SamplerDescriptor(minFilter = GPUFilterMode.Linear, magFilter = GPUFilterMode.Linear))
 
     val primitiveQuadData = gpu.storageBuffer(UiQuad, 1024)
