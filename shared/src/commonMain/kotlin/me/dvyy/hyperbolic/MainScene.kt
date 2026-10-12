@@ -169,8 +169,8 @@ fun Scene.hyperbolicGeometryScene() {
                     isDiskProj = !isDiskProj
                     updateVertices(-1, 0f, 0f)
                 }
-                sliderValue = slider("Value", sliderValue)
-                checked = checkbox("Example checkbox", checked)
+                slider("Value", sliderValue) { sliderValue = it }
+                checkbox("Example checkbox", checked) { checked = it }
                 section("Construction") {
                     Construction(construction)
                 }

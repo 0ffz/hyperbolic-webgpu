@@ -7,7 +7,6 @@ import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.engine.structs.*
 import kotlin.math.max
 import kotlin.math.round
-import kotlin.reflect.KMutableProperty0
 
 enum class Direction {
     VERTICAL, HORIZONTAL
@@ -219,13 +218,14 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawText(pos + padding, text)
     }
 
-    /** Checkbox followed by its label (both clickable), returns the updated value: `enabled = checkbox("Enabled", enabled)`. */
-    fun checkbox(label: String, checked: Boolean): Boolean {
+    /** Checkbox followed by its label (both clickable): `checkbox("Enabled", enabled) { enabled = it }`. */
+    inline fun checkbox(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
         val textSize = calcTextSize(label)
         val boxSize = Vector2F(textSize.y, textSize.y)
         val size = Vector2F(boxSize.x + padding.x + textSize.x, textSize.y)
         val pos = allocate(size)
         val newChecked = if (consumeClick(pos, size)) !checked else checked
+        if (newChecked != checked) onCheckedChange(newChecked)
         val hovered = isHovered(pos, size)
         drawRect(pos, boxSize, Colors.background, Colors.backgroundBorder, 2f)
         if (newChecked) drawRect(
@@ -234,7 +234,6 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         )
         else if (hovered) drawRect(pos + padding, boxSize - padding - padding, Colors.backgroundBorder)
         drawText(pos + Vector2F(boxSize.x + padding.x, 0f), label)
-        return newChecked
     }
 
     /** Open/closed state of [section]s, keyed by label since it has to survive between frames. */
@@ -264,10 +263,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     /**
-     * Horizontal slider, returns the updated value: `speed = slider("Speed", speed, 0f, 10f)`.
+     * Horizontal slider: `slider("Speed", speed, 0f, 10f) { speed = it }`.
      * Widgets are identified by [label], so two sliders shouldn't share one.
      */
-    fun slider(label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f): Float {
+    inline fun slider(
+        label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f,
+        onValueChange: (Float) -> Unit,
+    ) {
         val id = label.hashCode()
         val size = Vector2F(width, calcTextSize(label).y + padding.y * 2)
         val pos = allocate(size)
@@ -289,6 +291,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         if (dragX != null) {
             val t = ((dragX - pos.x - knobWidth / 2) / (size.x - knobWidth)).coerceIn(0f, 1f)
             newValue = min + t * (max - min)
+            onValueChange(newValue)
         }
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
@@ -299,11 +302,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             if (highlighted) Colors.primaryHover else Colors.primary
         )
         drawText(pos + padding, "$label: ${round(newValue * 100) / 100}")
-        return newValue
     }
-
-    fun slider(label: String, property: KMutableProperty0<Float>, min: Float = 0f, max: Float = 1f, width: Float = 200f) =
-        property.set(slider(label, property.get(), min, max, width))
 
     @PublishedApi
     internal var dragStartX = 0f
