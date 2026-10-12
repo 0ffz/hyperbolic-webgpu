@@ -1,0 +1,181 @@
+// Shared styling and note environments for the hyperbolic rendering notes.
+//
+// Environments mirror the margin labels of the original handwritten notes:
+//   #definition[...]   "def"    (from beautiframe; numbered per chapter, see beautiframe-setup in project())
+//   #example[...]      "ex"
+//   #remark[...]       "idea" (beautiframe has no #idea; map to the nearest environment it provides)
+//   #point[...]        "—"  followed by a sentence (title-like dashes become headings instead)
+//   #todo[...]         inline "check this" marker, collected in #open-questions()
+
+#import "@preview/beautiframe:0.4.6": beautiframe-setup
+#import "@preview/beautiframe:0.4.6" as bf
+
+// In HTML export, wrap each environment in a div with a class so style.css can style it.
+// In PDF export these are exactly beautiframe's environments.
+#let env(name, fn) = (..args) => context if target() == "html" {
+  html.elem("div", attrs: (class: "env " + name), fn(..args))
+} else { fn(..args) }
+#let definition = env("definition", bf.definition)
+#let example = env("example", bf.example)
+#let remark = env("remark", bf.remark)
+#let theorem = env("theorem", bf.theorem)
+#let lemma = env("lemma", bf.lemma)
+#let proposition = env("proposition", bf.proposition)
+#let corollary = env("corollary", bf.corollary)
+#let proof = env("proof", bf.proof)
+
+#let accent = rgb("#1f4fd1")
+#let hyp-green = rgb("#1b8a2f")
+#let hyp-red = rgb("#c62828")
+
+// Compile with `--input draft=true` to print each figure's label under it.
+#let draft = sys.inputs.at("draft", default: "false") == "true"
+
+// Every figure records (number, label) as <fig-index> metadata, so the current
+// numbering can be listed with `python3 tools/figures.py`. Figure numbers shift as
+// chapters grow; the labels (`<fig:name>`, named after the diagram or scan) don't.
+#let figure-index(it) = context {
+  let num = numbering(it.numbering, ..it.counter.get())
+  let lbl = if it.has("label") { str(it.label) } else { none }
+  [#metadata((number: num, label: lbl, page: here().page()))<fig-index>]
+  if draft {
+    align(center, text(size: 7.5pt, fill: hyp-red, raw(if lbl == none { "unlabelled" } else { "<" + lbl + ">" })))
+  }
+}
+
+#let project(title: none, author: none, date: none, body) = {
+  set document(title: title, author: if author == none { () } else { author })
+  set page(
+    paper: "a4",
+    margin: (x: 2.2cm, y: 2.4cm),
+    numbering: "1",
+    header: context {
+      if here().page() > 1 [
+        #set text(size: 8.5pt, fill: luma(110))
+        #title #h(1fr) #author
+      ]
+    },
+  )
+  set text(font: "New Computer Modern", size: 10.5pt)
+  set par(justify: true, leading: 0.65em)
+  set heading(numbering: "1.1")
+  // Environments are numbered per chapter ("Definition 1.2") and restart at each level-1
+  // heading. Vertical gaps are tight so consecutive definitions/examples sit close together.
+  beautiframe-setup(
+    definition-label: "Def", example-label: "Ex",
+    link-to-section: true,
+    counter-reset: "section",
+    definition-above: 0.3em, definition-below: 0.25em,
+    example-above: 0.3em, example-below: 0.25em,
+    theorem-above: 0.3em, theorem-below: 0.25em,
+    lemma-above: 0.3em, lemma-below: 0.25em,
+    proposition-above: 0.3em, proposition-below: 0.25em,
+    corollary-above: 0.3em, corollary-below: 0.25em,
+    remark-above: 0.3em, remark-below: 0.25em,
+  )
+  set math.equation(numbering: none)
+  // Figures are numbered per chapter ("Figure 4.2") and always show their number, even
+  // without a caption. See #figure-index above for how numbers map back to sources.
+  show figure.where(kind: image): set figure(
+    gap: 0.8em,
+    caption: [],
+    numbering: n => numbering("1.1", ..counter(heading).get().slice(0, 1), n),
+  )
+  show figure.caption.where(kind: image): it => {
+    set text(size: 9pt)
+    [#it.supplement #context it.counter.display(it.numbering)]
+    if it.body != [] [: #it.body]
+  }
+  // HTML export has no grid: render cells as a wrapping flex row.
+  show grid: it => if target() == "html" {
+    html.elem("div", attrs: (style: "display:flex;flex-wrap:wrap;gap:1.2em;align-items:center;justify-content:center"),
+      it.children.map(c => html.elem("div", if c.func() == grid.cell { c.body } else { c })).join())
+  } else { it }
+  show figure.where(kind: image): it => if target() == "html" {
+    // HTML export: lay the canvas out as a frame and emit it as inline SVG.
+    html.elem("figure", {
+      html.frame(it.body)
+      if it.caption != none and it.caption.body != [] {
+        html.elem("figcaption", it.caption.body)
+      }
+    })
+  } else {
+    block(breakable: false, {
+      it
+      figure-index(it)
+    })
+  }
+
+  show heading.where(level: 1): it => {
+    counter(figure.where(kind: image)).update(0)
+    v(1.2em)
+    block(below: 0.9em, {
+      set text(size: 15pt)
+      it
+      v(-0.4em)
+      line(length: 100%, stroke: 0.6pt + luma(160))
+    })
+  }
+
+  context if target() == "html" {
+    // Inline style.css: `typst watch`'s dev server only serves the HTML itself, so a
+    // <link> to a sibling file would 404. read() also makes watch rebuild on CSS edits.
+    html.elem("style", read("../style.css"))
+  }
+
+  align(center, {
+    text(size: 20pt, weight: "bold", title)
+    if author != none or date != none {
+      v(0.3em)
+      text(size: 10pt, fill: luma(90), (author, date).filter(x => x != none).join(" · "))
+    }
+  })
+  v(1em)
+  outline(depth: 2)
+  body
+}
+
+// A note entry with a small label in the left margin, like the notebook ruling.
+#let labelled(label, body, fill: luma(90)) = grid(
+  columns: (2.6em, 1fr),
+  column-gutter: 0.8em,
+  align(right, text(size: 8.5pt, weight: "bold", fill: fill, smallcaps(label))),
+  body,
+)
+
+#let point(body) = context if target() == "html" {
+  html.elem("div", attrs: (class: "point"), body)
+} else {
+  block(above: 0.8em, below: 0.8em, labelled("—", body))
+}
+
+// Inline marker for something still to verify. Every #todo is listed by #open-questions().
+#let todo(body) = context if target() == "html" {
+  html.elem("span", attrs: (class: "todo"), [*TODO:* #body])
+  [#metadata(body)<todo>]
+} else {
+  box(
+    fill: accent.lighten(85%),
+    inset: (x: 3pt, y: 1pt),
+    outset: (y: 2pt),
+    radius: 2pt,
+    text(fill: accent, size: 0.9em)[*TODO:* #body],
+  )
+  [#metadata(body)<todo>]
+}
+
+#let open-questions() = context {
+  let items = query(<todo>)
+  if items.len() == 0 [_Nothing open._] else {
+    list(..items.map(m => [
+      #m.value #h(1fr) #link(m.location(), text(fill: accent)[p. #m.location().page()])
+    ]))
+  }
+}
+
+// Embed a crop of the handwritten notebook as a figure. Label it after the file:
+//   #scan("bulge-large.png", width: 30%)<fig:bulge-large>
+#let scan(path, width: 50%, caption: []) = figure(
+  image("../figures/scans/" + path, width: width),
+  caption: caption,
+)

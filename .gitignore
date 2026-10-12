@@ -36,3 +36,10 @@ replay_pid*
 
 
 /wgpu4k
+
+# Report
+report/.*
+report/tools
+report/drafts
+report/*.html
+report/*.pdf
