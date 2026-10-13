@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 
 class ConstructionTest {
     private fun setup() = Construction().apply {
-        triangle(point(), point(), point())
+        triangle(freePoint(), freePoint(), freePoint())
         clearHistory()
     }
 
@@ -40,6 +40,6 @@ class ConstructionTest {
     fun handlesAreNotReusedAfterRemove() {
         val c = setup()
         c.remove(ShapeHandle(1))
-        assertEquals(ShapeHandle(4), c.point())
+        assertEquals(ShapeHandle(4), c.freePoint())
     }
 }

@@ -19,7 +19,7 @@ data class ConstructionState(
     val nextTriangle: Char = 'a',
 ) {
 
-    data class Entry(val name: String, val shape: Expression<*>)
+    data class Entry(val name: String, val expression: Expression<*>)
 }
 
 /**
@@ -49,13 +49,13 @@ class Construction {
 
     fun nameOf(handle: ShapeHandle<*>): String = state.shapes[handle]?.name ?: "?"
 
-    private fun <T : Primitive> add(name: String, shape: Expression<T>): ShapeHandle<T> {
+    fun <T : Primitive> add(name: String, shape: Expression<T>): ShapeHandle<T> {
         val handle = ShapeHandle<T>(state.nextId)
         state = state.copy(shapes = state.shapes.put(handle, ConstructionState.Entry(name, shape)), nextId = state.nextId + 1)
         return handle
     }
 
-    fun point(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): ShapeHandle<HyperbolicPoint> {
+    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): ShapeHandle<HyperbolicPoint> {
         val name = state.nextPoint
         state = state.copy(nextPoint = name + 1)
         return add(name.toString(), Expression.FreePoint(coordinates))
@@ -67,20 +67,19 @@ class Construction {
         return add(name.toString(), Expression.Triangle(a, b, c))
     }
 
-    operator fun <T> get(handle: ShapeHandle<T>): T = state.shapes[handle]?.shape?.evaluate() as T
+    operator fun <T> get(handle: ShapeHandle<T>): T = state.shapes[handle]?.expression?.evaluate() as T
 
     operator fun set(handle: ShapeHandle<HyperbolicPoint>, point: HyperbolicPoint) {
         val entry = state.shapes[handle] ?: return
-        state = state.copy(shapes = state.shapes.put(handle, entry.copy(shape = Expression.FreePoint(point))))
+        state = state.copy(shapes = state.shapes.put(handle, entry.copy(expression = Expression.FreePoint(point))))
     }
 
-    operator fun set(handle: ShapeHandle<Triangle>, triangle: Primitive.Triangle) {
+    operator fun set(handle: ShapeHandle<Triangle>, triangle: Expression.Triangle) {
         val entry = state.shapes[handle] ?: return
-        val ref = entry.shape as Expression.Triangle
-        set(ref.a, triangle.a)
-        set(ref.b, triangle.b)
-        set(ref.c, triangle.c)
-//        state = state.copy(shapes = state.shapes.put(handle, entry.copy(shape = triangle)))
+//        set(ref.a, triangle.a)
+//        set(ref.b, triangle.b)
+//        set(ref.c, triangle.c)
+        state = state.copy(shapes = state.shapes.put(handle, entry.copy(expression = triangle)))
     }
 
     /** Removes [handle] along with every shape that (transitively) depends on it. */
@@ -90,7 +89,7 @@ class Construction {
         do {
             val before = removed.size
             for ((other, entry) in state.shapes) {
-                if (other !in removed && entry.shape.dependencies().any { it in removed }) removed += other
+                if (other !in removed && entry.expression.dependencies().any { it in removed }) removed += other
             }
         } while (removed.size != before)
         state = state.copy(shapes = state.shapes.mutate { shapes -> removed.forEach { shapes.remove(it) } })
@@ -131,9 +130,13 @@ class Construction {
     fun build() {
         primitives.clear()
         for ((_, entry) in state.shapes) {
-            val primitive = entry.shape.evaluate()
+            val primitive = entry.expression.evaluate()
             primitives.add(primitive)
         }
+    }
+
+    fun <T: Primitive> expressionFor(handle: ShapeHandle<T>): Expression<T> {
+        return state.shapes[handle]?.expression as Expression<T>
     }
 
 //    val freePoint = expr2({ a: Variable, b: Variable ->
@@ -148,7 +151,7 @@ class Construction {
         fun collectLeaves(handle: ShapeHandle<*>) {
             if (visited.contains(handle)) return
             visited.add(handle)
-            val shape = state.shapes[handle]?.shape ?: return
+            val shape = state.shapes[handle]?.expression ?: return
             if (shape is Expression.FreePoint) {
                 leaves.add(handle as ShapeHandle<HyperbolicPoint>)
             }
@@ -161,22 +164,28 @@ class Construction {
         state = original.copy(shapes = original.shapes.mutate { shapes ->
             for (freePoint in leaves) {
                 val shape = shapes[freePoint] ?: continue
-                val before = shape.shape.evaluate() as HyperbolicPoint
+                val before = shape.expression.evaluate() as HyperbolicPoint
                 val after = lorentzMatrix * before
-                shapes[freePoint] = shape.copy(shape = Expression.FreePoint(after))
+                shapes[freePoint] = shape.copy(expression = Expression.FreePoint(after))
             }
         })
     }
-
-    fun <A, R> expr1(map: (A) -> R) {
-
-    }
-
-    fun <A, B, R> expr2(map: (A, B) -> R) {
-
-    }
 }
 
+object Expressions {
+
+//    fun <A, R : Primitive> expr1(map: (A) -> R) {
+//
+//    }
+//
+//    fun <A, B, R : Primitive> expr2(map: (A, B) -> R): Expression.Expr2<A, B, R> {
+//        Expression.Expr1()
+//    }
+//
+//    fun <A, B, C, R : Primitive> expr3(map: (A, B, C) -> R): Expression.Expr3<A, B, C, R> {
+//
+//    }
+}
 sealed interface Expression<out T: Primitive> {
     /** Shapes this one is constructed from. */
     fun dependencies(): List<ShapeHandle<*>>
@@ -184,23 +193,34 @@ sealed interface Expression<out T: Primitive> {
     context(construction: Construction)
     fun evaluate(): T
 
-//    class Expr1<A, R>(val a: ShapeHandle<A>, val block: (A) -> R) : Expression<R> {
-//        override fun dependencies(): List<ShapeHandle<*>> = listOf(a)
-//
-//        context(construction: Construction)
-//        override fun evaluate(): R {
-//            return block(construction[a])
-//        }
-//    }
-
-    data class FreePoint(val point: HyperbolicPoint) : Expression<HyperbolicPoint> {
-        override fun dependencies() = emptyList<ShapeHandle<*>>()
+    //TODO we need to separate inputs here and place into [block] instead so we can define expressions ahead of time in [Expressions]
+    class Expr1<A, R : Primitive>(val a: ShapeHandle<A>, val block: (A) -> R) : Expression<R> {
+        override fun dependencies(): List<ShapeHandle<*>> = listOf(a)
 
         context(construction: Construction)
-        override fun evaluate(): HyperbolicPoint {
-            return point
+        override fun evaluate(): R {
+            return block(construction[a])
         }
     }
+
+    class Expr2<A, B, R : Primitive>(val a: ShapeHandle<A>, val b: ShapeHandle<B>, val block: (A, B) -> R) : Expression<R> {
+        override fun dependencies(): List<ShapeHandle<*>> = listOf(a, b)
+
+        context(construction: Construction)
+        override fun evaluate(): R {
+            return block(construction[a], construction[b])
+        }
+    }
+
+    class Expr3<A, B, C, R : Primitive>(val a: ShapeHandle<A>, val b: ShapeHandle<B>, val c: ShapeHandle<C>, val block: (A, B, C) -> R) : Expression<R> {
+        override fun dependencies(): List<ShapeHandle<*>> = listOf(a, b)
+
+        context(construction: Construction)
+        override fun evaluate(): R {
+            return block(construction[a], construction[b], construction[c])
+        }
+    }
+
 
     data class Triangle(val a: ShapeHandle<HyperbolicPoint>, val b: ShapeHandle<HyperbolicPoint>, val c: ShapeHandle<HyperbolicPoint>) : Expression<Primitive.Triangle> {
         override fun dependencies() = listOf(a, b, c)
@@ -224,6 +244,15 @@ sealed interface Expression<out T: Primitive> {
             val b = (transformation * triangle.b.toVector()).toHyperbolic()
             val c = (transformation * triangle.c.toVector()).toHyperbolic()
             return Triangle(a, b, c)
+        }
+    }
+
+    data class FreePoint(val point: HyperbolicPoint) : Expression<HyperbolicPoint> {
+        override fun dependencies() = emptyList<ShapeHandle<*>>()
+
+        context(construction: Construction)
+        override fun evaluate(): HyperbolicPoint {
+            return point
         }
     }
 }

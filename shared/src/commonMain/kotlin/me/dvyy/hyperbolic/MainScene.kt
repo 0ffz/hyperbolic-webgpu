@@ -3,7 +3,6 @@ package me.dvyy.hyperbolic
 import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
-import korlibs.math.geom.Point
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
 import me.dvyy.engine.core.*
@@ -13,17 +12,14 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.*
 import me.dvyy.engine.ui.icons.Lucide
-import me.dvyy.hyperbolic.construction.Expression
 import me.dvyy.hyperbolic.construction.Construction
+import me.dvyy.hyperbolic.construction.Expression
 import me.dvyy.hyperbolic.construction.HyperbolicPoint
 import me.dvyy.hyperbolic.construction.Primitive
 import me.dvyy.hyperbolic.construction.ShapeHandle
 import me.dvyy.hyperbolic.construction.dotM
-import me.dvyy.hyperbolic.construction.toHyperbolic
 import me.dvyy.hyperbolic.structs.*
 import kotlin.jvm.JvmInline
-import kotlin.math.cosh
-import kotlin.math.sinh
 
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val label: String) {
@@ -41,9 +37,11 @@ fun Scene.hyperbolicGeometryScene() {
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
     val construction = Construction().apply {
-        triangle(point(), point(), point())
-        point()
+        val triangle = triangle(freePoint(), freePoint(), freePoint())
+        freePoint()
+        add("Test", Expression.TriangleTransform(triangle, translation(HyperbolicPoint(0f, 0f), HyperbolicPoint(0f,1f))))
         clearHistory()
+
     }
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 128)
     val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 128)
@@ -238,8 +236,10 @@ fun Scene.hyperbolicGeometryScene() {
 
                 Tool.MoveTriangle -> {
                     val dragStartLocation = projection().invProject(click.fromPxToScreen())
-                    var handle: ShapeHandle<Primitive.Triangle>? = null
-                    construction.forEach<Primitive.Triangle> { h, name, constructed -> handle = h }
+                    var handle: ShapeHandle<*>? = null
+                    construction.forEach<Primitive.Triangle> { h, name, constructed ->
+                        handle = h
+                    }
                     if (handle == null) return@let
                     val originalState = construction.state
                     dragCallback = callback@{ pos ->
@@ -253,7 +253,7 @@ fun Scene.hyperbolicGeometryScene() {
 //                        construction.set(handle, translated)
                     }
                 }
-                Tool.Point -> construction.point(proj.invProject(click.fromPxToScreen()))
+                Tool.Point -> construction.freePoint(proj.invProject(click.fromPxToScreen()))
                 Tool.Triangle -> {
                     val nearby = pointNear(click) ?: return@let
                     selectedPoints += nearby
@@ -364,15 +364,17 @@ fun TinyGUI.Construction(construction: Construction) {
                         // Only points are drag sources, so slots only ever receive point handles
                         dragSource(name, handle)
                         val pt = constructed
-                        dragFloat("x", pt.x, onValueChanged = { construction.set(handle, pt.copy(x = it)) })
-                        dragFloat("y", pt.y, onValueChanged = { construction.set(handle, pt.copy(y = it)) })
+                        dragFloat("x", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) })
+                        dragFloat("y", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) })
                     }
 
                     is Primitive.Triangle -> {
                         val handle = handle as ShapeHandle<Primitive.Triangle>
-//                        pointSlot(construction, constructed.a) { construction[handle] = constructed.copy(a = it) }
-//                        pointSlot(construction, constructed.b) { construction[handle] = constructed.copy(b = it) }
-//                        pointSlot(construction, constructed.c) { construction[handle] = constructed.copy(c = it) }
+                        (construction.expressionFor(handle) as?  Expression.Triangle)?.let { expr ->
+                            pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
+                            pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+                            pointSlot(construction, expr.c) { construction[handle] = expr.copy(c = it) }
+                        }
                     }
                 }
                 withButtonColors(ButtonColors.gray) {
