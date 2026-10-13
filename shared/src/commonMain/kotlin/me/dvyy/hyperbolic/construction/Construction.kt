@@ -1,9 +1,11 @@
 package me.dvyy.hyperbolic.construction
 
+import korlibs.math.geom.Matrix3
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
-import me.dvyy.hyperbolic.HyperbolicPoint
+import me.dvyy.engine.helpers.times
+import me.dvyy.hyperbolic.construction.Primitive.Triangle
 import kotlin.jvm.JvmInline
 
 /**
@@ -11,12 +13,13 @@ import kotlin.jvm.JvmInline
  * Shapes are ordered by creation, which is also their draw order.
  */
 data class ConstructionState(
-    val shapes: PersistentMap<ShapeHandle, Entry> = persistentMapOf(),
+    val shapes: PersistentMap<ShapeHandle<*>, Entry> = persistentMapOf(),
     val nextId: Int = 0,
     val nextPoint: Char = 'A',
     val nextTriangle: Char = 'a',
 ) {
-    data class Entry(val name: String, val shape: Constructed)
+
+    data class Entry(val name: String, val shape: Expression<*>)
 }
 
 /**
@@ -33,63 +36,56 @@ class Construction {
     private val undoStack = ArrayDeque<ConstructionState>()
     private val redoStack = ArrayDeque<ConstructionState>()
 
-    val primitives = mutableListOf<HyperbolicPrimitive>()
+    val primitives = mutableListOf<Primitive>()
 
-    inline fun forEach(block: (handle: ShapeHandle, name: String, constructed: Constructed) -> Unit) {
-        for ((handle, entry) in state.shapes) block(handle, entry.name, entry.shape)
+    inline fun <reified T : Primitive> forEach(block: (handle: ShapeHandle<T>, name: String, constructed: T) -> Unit) {
+        for ((handle, entry) in state.shapes) {
+            val primitive = get(handle)
+            if (primitive is T) {
+                block(handle as ShapeHandle<T>, entry.name, primitive)
+            }
+        }
     }
 
-    fun nameOf(handle: ShapeHandle): String = state.shapes[handle]?.name ?: "?"
+    fun nameOf(handle: ShapeHandle<*>): String = state.shapes[handle]?.name ?: "?"
 
-    private fun add(name: String, shape: Constructed): ShapeHandle {
-        val handle = ShapeHandle(state.nextId)
+    private fun <T : Primitive> add(name: String, shape: Expression<T>): ShapeHandle<T> {
+        val handle = ShapeHandle<T>(state.nextId)
         state = state.copy(shapes = state.shapes.put(handle, ConstructionState.Entry(name, shape)), nextId = state.nextId + 1)
         return handle
     }
 
-    fun point(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): ShapeHandle {
+    fun point(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): ShapeHandle<HyperbolicPoint> {
         val name = state.nextPoint
         state = state.copy(nextPoint = name + 1)
-        return add(name.toString(), Constructed.Point(coordinates))
+        return add(name.toString(), Expression.FreePoint(coordinates))
     }
 
-    fun triangle(a: ShapeHandle, b: ShapeHandle, c: ShapeHandle): ShapeHandle {
+    fun triangle(a: ShapeHandle<HyperbolicPoint>, b: ShapeHandle<HyperbolicPoint>, c: ShapeHandle<HyperbolicPoint>): ShapeHandle<Triangle> {
         val name = state.nextTriangle
         state = state.copy(nextTriangle = name + 1)
-        return add(name.toString(), Constructed.Triangle(a, b, c))
+        return add(name.toString(), Expression.Triangle(a, b, c))
     }
 
-    operator fun get(handle: ShapeHandle): Constructed? = state.shapes[handle]?.shape
+    operator fun <T> get(handle: ShapeHandle<T>): T = state.shapes[handle]?.shape?.evaluate() as T
 
-    /** Replaces the shape at [handle], keeping its name. Does nothing if [handle] was removed. */
-    operator fun set(handle: ShapeHandle, shape: Constructed) {
+    operator fun set(handle: ShapeHandle<HyperbolicPoint>, point: HyperbolicPoint) {
         val entry = state.shapes[handle] ?: return
-        state = state.copy(shapes = state.shapes.put(handle, entry.copy(shape = shape)))
+        state = state.copy(shapes = state.shapes.put(handle, entry.copy(shape = Expression.FreePoint(point))))
     }
 
-    fun getPoint(handle: ShapeHandle): HyperbolicPoint? = (get(handle) as? Constructed.Point)?.point
-    fun getTriangle(handle: ShapeHandle): HyperbolicPrimitive.Triangle? {
-        val item = (get(handle) as? Constructed.Triangle) ?: return null
-
-        val a = getPoint(item.a) ?: return null
-        val b = getPoint(item.b) ?: return null
-        val c = getPoint(item.c) ?: return null
-        return HyperbolicPrimitive.Triangle(a,b,c)
-    }
-
-    fun setPoint(handle: ShapeHandle, coordinates: HyperbolicPoint) {
-        if (get(handle) is Constructed.Point) set(handle, Constructed.Point(coordinates))
-    }
-    fun setTriangle(handle: ShapeHandle, coordinates: HyperbolicPrimitive.Triangle) {
-        val constructed = get(handle) as? Constructed.Triangle ?: return
-        setPoint(constructed.a, coordinates.a)
-        setPoint(constructed.b, coordinates.b)
-        setPoint(constructed.c, coordinates.c)
+    operator fun set(handle: ShapeHandle<Triangle>, triangle: Primitive.Triangle) {
+        val entry = state.shapes[handle] ?: return
+        val ref = entry.shape as Expression.Triangle
+        set(ref.a, triangle.a)
+        set(ref.b, triangle.b)
+        set(ref.c, triangle.c)
+//        state = state.copy(shapes = state.shapes.put(handle, entry.copy(shape = triangle)))
     }
 
     /** Removes [handle] along with every shape that (transitively) depends on it. */
-    fun remove(handle: ShapeHandle) {
-        val removed = mutableSetOf(handle)
+    fun <T : Primitive> remove(handle: ShapeHandle<T>) {
+        val removed = mutableSetOf<ShapeHandle<*>>(handle)
         // Dependencies can point at later shapes (e.g. a slot reassigned by drag-and-drop), so loop until stable
         do {
             val before = removed.size
@@ -135,35 +131,108 @@ class Construction {
     fun build() {
         primitives.clear()
         for ((_, entry) in state.shapes) {
-            when (val item = entry.shape) {
-                is Constructed.Point -> {
-                    primitives.add(HyperbolicPrimitive.Point(item.point))
-                }
+            val primitive = entry.shape.evaluate()
+            primitives.add(primitive)
+        }
+    }
 
-                is Constructed.Triangle -> {
-                    val a = getPoint(item.a) ?: continue
-                    val b = getPoint(item.b) ?: continue
-                    val c = getPoint(item.c) ?: continue
-                    primitives.add(HyperbolicPrimitive.Triangle(a, b, c))
-                }
+//    val freePoint = expr2({ a: Variable, b: Variable ->
+//        HyperbolicPoint(a.value.toFloat(), b.value.toFloat())
+//    })
+
+    fun applyTransform(rootHandle: ShapeHandle<*>, original: ConstructionState, lorentzMatrix: Matrix3) {
+        val visited = mutableSetOf<ShapeHandle<*>>()
+        val leaves = mutableSetOf<ShapeHandle<HyperbolicPoint>>()
+
+        // Collect all free points, we call them "leaves" here
+        fun collectLeaves(handle: ShapeHandle<*>) {
+            if (visited.contains(handle)) return
+            visited.add(handle)
+            val shape = state.shapes[handle]?.shape ?: return
+            if (shape is Expression.FreePoint) {
+                leaves.add(handle as ShapeHandle<HyperbolicPoint>)
             }
+            val deps = shape.dependencies()
+            deps.forEach { collectLeaves(it) }
+        }
+        collectLeaves(rootHandle)
+
+        // Apply our lorentz transform to any free points we found
+        state = original.copy(shapes = original.shapes.mutate { shapes ->
+            for (freePoint in leaves) {
+                val shape = shapes[freePoint] ?: continue
+                val before = shape.shape.evaluate() as HyperbolicPoint
+                val after = lorentzMatrix * before
+                shapes[freePoint] = shape.copy(shape = Expression.FreePoint(after))
+            }
+        })
+    }
+
+    fun <A, R> expr1(map: (A) -> R) {
+
+    }
+
+    fun <A, B, R> expr2(map: (A, B) -> R) {
+
+    }
+}
+
+sealed interface Expression<out T: Primitive> {
+    /** Shapes this one is constructed from. */
+    fun dependencies(): List<ShapeHandle<*>>
+
+    context(construction: Construction)
+    fun evaluate(): T
+
+//    class Expr1<A, R>(val a: ShapeHandle<A>, val block: (A) -> R) : Expression<R> {
+//        override fun dependencies(): List<ShapeHandle<*>> = listOf(a)
+//
+//        context(construction: Construction)
+//        override fun evaluate(): R {
+//            return block(construction[a])
+//        }
+//    }
+
+    data class FreePoint(val point: HyperbolicPoint) : Expression<HyperbolicPoint> {
+        override fun dependencies() = emptyList<ShapeHandle<*>>()
+
+        context(construction: Construction)
+        override fun evaluate(): HyperbolicPoint {
+            return point
+        }
+    }
+
+    data class Triangle(val a: ShapeHandle<HyperbolicPoint>, val b: ShapeHandle<HyperbolicPoint>, val c: ShapeHandle<HyperbolicPoint>) : Expression<Primitive.Triangle> {
+        override fun dependencies() = listOf(a, b, c)
+
+        context(construction: Construction)
+        override fun evaluate(): Primitive.Triangle {
+            val a = construction[a]
+            val b = construction[b]
+            val c = construction[c]
+            return Triangle(a, b, c)
+        }
+    }
+
+    data class TriangleTransform(val triangle: ShapeHandle<Primitive.Triangle>, val transformation: Matrix3) : Expression<Primitive.Triangle> {
+        override fun dependencies() = listOf(triangle)
+
+        context(construction: Construction)
+        override fun evaluate(): Primitive.Triangle {
+            val triangle = construction[triangle]
+            val a = (transformation * triangle.a.toVector()).toHyperbolic()
+            val b = (transformation * triangle.b.toVector()).toHyperbolic()
+            val c = (transformation * triangle.c.toVector()).toHyperbolic()
+            return Triangle(a, b, c)
         }
     }
 }
 
-sealed interface Constructed {
-    /** Shapes this one is constructed from. */
-    fun dependencies(): List<ShapeHandle>
-
-    data class Point(val point: HyperbolicPoint) : Constructed {
-        override fun dependencies() = emptyList<ShapeHandle>()
-    }
-
-    data class Triangle(val a: ShapeHandle, val b: ShapeHandle, val c: ShapeHandle) : Constructed {
-        override fun dependencies() = listOf(a, b, c)
-    }
+/** Represents an operation that is invertible, i.e. it's a bijection and given an output we can get back unique inputs that. */
+interface Bijection<T : Bijection<T>> {
+    fun set(new: T)
 }
 
 /** Stable id of a shape in a [Construction]. Ids are never reused, so handles stay valid across undo. */
 @JvmInline
-value class ShapeHandle(val id: Int)
+value class ShapeHandle<T>(val id: Int)

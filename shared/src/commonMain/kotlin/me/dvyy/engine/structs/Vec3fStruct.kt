@@ -1,7 +1,7 @@
 package me.dvyy.engine.structs
 
 import korlibs.math.geom.Vector3F
-import me.dvyy.hyperbolic.HyperbolicPoint
+import me.dvyy.hyperbolic.construction.HyperbolicPoint
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getFloat
 import me.dvyy.memorysegment.setFloat

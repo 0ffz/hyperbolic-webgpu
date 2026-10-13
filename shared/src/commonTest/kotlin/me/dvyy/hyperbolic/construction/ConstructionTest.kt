@@ -1,6 +1,5 @@
 package me.dvyy.hyperbolic.construction
 
-import me.dvyy.hyperbolic.HyperbolicPoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -33,7 +32,7 @@ class ConstructionTest {
         assertNull(c[a])
         assertNull(c[tri])
         c.undo()
-        assertEquals(Constructed.Triangle(a, ShapeHandle(1), ShapeHandle(2)), c[tri])
+        assertEquals(Expression.Triangle(a, ShapeHandle(1), ShapeHandle(2)), c[tri])
         assertEquals("A", c.nameOf(a))
     }
 

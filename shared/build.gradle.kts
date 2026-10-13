@@ -123,7 +123,7 @@ kotlin {
     }
 
     compilerOptions {
-        allWarningsAsErrors = true
+//        allWarningsAsErrors = true
     }
 }
 

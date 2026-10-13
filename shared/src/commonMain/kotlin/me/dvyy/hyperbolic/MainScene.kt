@@ -3,6 +3,7 @@ package me.dvyy.hyperbolic
 import io.ygdrasil.webgpu.Color
 import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
+import korlibs.math.geom.Point
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector4F
 import me.dvyy.engine.core.*
@@ -10,25 +11,19 @@ import me.dvyy.engine.helpers.times
 import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.ButtonColors
-import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.TinyGUI
-import me.dvyy.engine.ui.UiMaterial
-import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.*
 import me.dvyy.engine.ui.icons.Lucide
-import me.dvyy.hyperbolic.construction.Constructed
+import me.dvyy.hyperbolic.construction.Expression
 import me.dvyy.hyperbolic.construction.Construction
-import me.dvyy.hyperbolic.construction.HyperbolicPrimitive
+import me.dvyy.hyperbolic.construction.HyperbolicPoint
+import me.dvyy.hyperbolic.construction.Primitive
 import me.dvyy.hyperbolic.construction.ShapeHandle
-import me.dvyy.hyperbolic.structs.CameraUniforms
-import me.dvyy.hyperbolic.structs.HypQuad
-import me.dvyy.hyperbolic.structs.color
-import me.dvyy.hyperbolic.structs.matrix
-import me.dvyy.hyperbolic.structs.normalCount
-import me.dvyy.hyperbolic.structs.normalStart
-import me.dvyy.hyperbolic.structs.rect
-import me.dvyy.hyperbolic.structs.viewport
+import me.dvyy.hyperbolic.construction.dotM
+import me.dvyy.hyperbolic.construction.toHyperbolic
+import me.dvyy.hyperbolic.structs.*
 import kotlin.jvm.JvmInline
+import kotlin.math.cosh
+import kotlin.math.sinh
 
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val label: String) {
@@ -45,13 +40,8 @@ fun Scene.hyperbolicGeometryScene() {
     //TODO gpu buffer interface, takes struct as param, separate for uniforms and storage?
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
-//    val primitives = mutableListOf<HyperbolicPrimitive>(
-//        HyperbolicPrimitive.Triangle(HyperbolicPoint(0f, 1f), HyperbolicPoint(-100f, -100f), HyperbolicPoint(1f, 0f)),
-//        HyperbolicPrimitive.Point(HyperbolicPoint(0f, 1f)),
-//    )
     val construction = Construction().apply {
         triangle(point(), point(), point())
-        // Spare point to drag into the triangle's slots
         point()
         clearHistory()
     }
@@ -108,7 +98,7 @@ fun Scene.hyperbolicGeometryScene() {
         triangleNormals.edit { normals ->
             var normalIndex = 0
             construction.primitives.forEach { shape ->
-                if(shape is HyperbolicPrimitive.Triangle) {
+                if(shape is Primitive.Triangle) {
                     //TODO write out how this ensures inwards facing normals
                     //TODO make sure these stay inwards if ever applying transformations
                     val p0 = shape.a
@@ -147,13 +137,12 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     /** Closest point within [radius] pixels of [px], measured on screen so far-away points stay grabbable. */
-    fun pointNear(px: Vector2F, radius: Float = 24f): ShapeHandle? {
+    fun pointNear(px: Vector2F, radius: Float = 24f): ShapeHandle<HyperbolicPoint>? {
         val proj = projection()
-        var closest: ShapeHandle? = null
+        var closest: ShapeHandle<HyperbolicPoint>? = null
         var closestDist = radius
-        construction.forEach { handle, _, constructed ->
-            if (constructed !is Constructed.Point) return@forEach
-            val dist = proj.project(constructed.point).fromScreenToPx().distanceTo(px)
+        construction.forEach<HyperbolicPoint> { handle, _, point ->
+            val dist = proj.project(point).fromScreenToPx().distanceTo(px)
             if (dist <= closestDist) {
                 closest = handle
                 closestDist = dist
@@ -167,10 +156,10 @@ fun Scene.hyperbolicGeometryScene() {
     var sliderValue = 0.25f
     var checked = false
     var currentTool = Tool.Point
-    val selectedPoints = mutableListOf<ShapeHandle>()
+    val selectedPoints = mutableListOf<ShapeHandle<HyperbolicPoint>>()
+    var alpha = 0f
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
-    var triangleDragStart: HyperbolicPrimitive.Triangle? = null
     onUpdate {
         construction.build()
         val primitives = construction.primitives
@@ -188,33 +177,19 @@ fun Scene.hyperbolicGeometryScene() {
             }
             instanceCount = index
         }
-//        fun updateVertices(index: Int, x: Float, y: Float) {
-//            if (index != -1) {
-//                hyperbolicPoints[index] = HyperbolicPoint(x, y)
-//            }
-//        }
-//        if (hyperbolicQuads.dirty) {
             val proj = projection()
-            // Triangles
-//            for (i in 0 until 3) {
-//                val bounds = proj.getBoundingRect(hyperbolicPoints[3 * i + 0], hyperbolicPoints[3 * i + 1], hyperbolicPoints[3 * i + 2])
-//                hyperbolicQuads.edit(i) {
-//                    rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
-//                }
-//            }
-            // Points
         var i = 0
         construction.primitives.forEach { primitive ->
             when (primitive) {
-                is HyperbolicPrimitive.Point -> {
+                is HyperbolicPoint -> {
                     hyperbolicQuads.edit(i) {
-                        val center = proj.project(primitive.point)
+                        val center = proj.project(primitive)
                         val topLeft = center.vec.minus(Vector2F(0.1f, 0.1f))
                         rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
                     }
                 }
 
-                is HyperbolicPrimitive.Triangle -> {
+                is Primitive.Triangle -> {
                     val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
                     hyperbolicQuads.edit(i) {
                         rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
@@ -232,6 +207,7 @@ fun Scene.hyperbolicGeometryScene() {
                     isDiskProj = !isDiskProj
 //                    TODO updateVertices(-1, 0f, 0f)
                 }
+                dragFloat("alpha", alpha, onValueChanged = { alpha = it })
                 slider("Value", sliderValue) { sliderValue = it }
                 checkbox("Example checkbox", checked) { checked = it }
                 section("Construction") {
@@ -257,23 +233,24 @@ fun Scene.hyperbolicGeometryScene() {
                 // Dragging the new point right away lets press-and-drag place it where the mouse is released
                 Tool.Move -> {
                     val point = pointNear(click) ?: return@let
-                    dragCallback = { pos -> construction.setPoint(point, pos) }
+                    dragCallback = { pos -> construction.set(point, pos) }
                 }
 
                 Tool.MoveTriangle -> {
                     val dragStartLocation = projection().invProject(click.fromPxToScreen())
-                    var handle: ShapeHandle? = null
-                    construction.forEach { h, name, constructed -> if (constructed is Constructed.Triangle) handle = h }
+                    var handle: ShapeHandle<Primitive.Triangle>? = null
+                    construction.forEach<Primitive.Triangle> { h, name, constructed -> handle = h }
                     if (handle == null) return@let
-                    val triangle = construction.getTriangle(handle) ?: return@let
+                    val originalState = construction.state
                     dragCallback = callback@{ pos ->
                         val transformation = translation(dragStartLocation, pos)
-                        val translated = HyperbolicPrimitive.Triangle(
-                            transformation.times(triangle.a.toVector()).toHyperbolic(),
-                            transformation.times(triangle.b.toVector()).toHyperbolic(),
-                            transformation.times(triangle.c.toVector()).toHyperbolic(),
-                        )
-                        construction.setTriangle(handle, translated)
+                        construction.applyTransform(handle,originalState, transformation)
+//                        val translated = Primitive.Triangle(
+//                            transformation.times(triangle.a.toVector()).toHyperbolic(),
+//                            transformation.times(triangle.b.toVector()).toHyperbolic(),
+//                            transformation.times(triangle.c.toVector()).toHyperbolic(),
+//                        )
+//                        construction.set(handle, translated)
                     }
                 }
                 Tool.Point -> construction.point(proj.invProject(click.fromPxToScreen()))
@@ -290,6 +267,12 @@ fun Scene.hyperbolicGeometryScene() {
             }
             if(currentTool != Tool.Triangle) selectedPoints.clear()
         }
+
+//        val transformation = Matrix3.fromRows(
+//            cosh(alpha), sinh(alpha), 0f,
+//            sinh(alpha), cosh(alpha), 0f,
+//            0f, 0f, 1f,
+//        )
         val input = engine.inputState
         dragCallback?.let {
             val currPos = proj.invProject(input.cursorPos.fromPxToScreen())
@@ -367,27 +350,29 @@ fun getTransformationMatrix(projection: Projection): Matrix4 {
 }
 
 fun TinyGUI.Construction(construction: Construction) {
-    construction.forEach { handle, name, constructed ->
+    construction.forEach<Primitive> { handle, name, constructed ->
         withId(name) {
             horizontal {
                 val icon = when(constructed) {
-                    is Constructed.Triangle -> Lucide.TriangleRight
-                    is Constructed.Point -> Lucide.CircleDot
+                    is Primitive.Triangle -> Lucide.TriangleRight
+                    is HyperbolicPoint -> Lucide.CircleDot
                 }
                 text("$icon $name: ", alignToFrame = true)
                 when (constructed) {
-                    is Constructed.Point -> {
+                    is HyperbolicPoint -> {
+                        val handle = handle as ShapeHandle<HyperbolicPoint>
                         // Only points are drag sources, so slots only ever receive point handles
                         dragSource(name, handle)
-                        val pt = constructed.point
-                        dragFloat("x", pt.x, onValueChanged = { construction.setPoint(handle, pt.copy(x = it)) })
-                        dragFloat("y", pt.y, onValueChanged = { construction.setPoint(handle, pt.copy(y = it)) })
+                        val pt = constructed
+                        dragFloat("x", pt.x, onValueChanged = { construction.set(handle, pt.copy(x = it)) })
+                        dragFloat("y", pt.y, onValueChanged = { construction.set(handle, pt.copy(y = it)) })
                     }
 
-                    is Constructed.Triangle -> {
-                        pointSlot(construction, constructed.a) { construction[handle] = constructed.copy(a = it) }
-                        pointSlot(construction, constructed.b) { construction[handle] = constructed.copy(b = it) }
-                        pointSlot(construction, constructed.c) { construction[handle] = constructed.copy(c = it) }
+                    is Primitive.Triangle -> {
+                        val handle = handle as ShapeHandle<Primitive.Triangle>
+//                        pointSlot(construction, constructed.a) { construction[handle] = constructed.copy(a = it) }
+//                        pointSlot(construction, constructed.b) { construction[handle] = constructed.copy(b = it) }
+//                        pointSlot(construction, constructed.c) { construction[handle] = constructed.copy(c = it) }
                     }
                 }
                 withButtonColors(ButtonColors.gray) {
@@ -401,7 +386,7 @@ fun TinyGUI.Construction(construction: Construction) {
 }
 
 /** Boxed point name that other points can be dragged onto to replace it. */
-private inline fun TinyGUI.pointSlot(construction: Construction, current: ShapeHandle, onChange: (ShapeHandle) -> Unit) {
+private inline fun TinyGUI.pointSlot(construction: Construction, current: ShapeHandle<HyperbolicPoint>, onChange: (ShapeHandle<HyperbolicPoint>) -> Unit) {
     padding { text(construction.nameOf(current)) }
     drawRect(lastItemPos, lastItemSize, Colors.transparent, Colors.backgroundBorder, 2f)
     dropTarget(onChange)
