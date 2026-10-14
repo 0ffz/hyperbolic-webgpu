@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic
+package me.dvyy.hyperbolic.render
 
 import SimpleShader
 import io.ygdrasil.webgpu.GPUCullMode

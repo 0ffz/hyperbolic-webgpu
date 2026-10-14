@@ -11,8 +11,8 @@ import me.dvyy.engine.core.text.MSDFAtlas
 import me.dvyy.shared.generated.resources.Res
 
 class UiResources(
-    override val resources: ResourceOwner,
     val gpu: GPUResourceManager,
+    override val resources: ResourceOwner,
 ) : ResourceScope {
     private val json = Json { ignoreUnknownKeys = true }
     val fonts = load {

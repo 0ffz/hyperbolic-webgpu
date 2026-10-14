@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic.construction
+package me.dvyy.hyperbolic.model.primitive
 
 import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.structs.Vec3fStruct

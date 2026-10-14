@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic
+package me.dvyy.hyperbolic.render
 
 import Shader
 import io.ygdrasil.webgpu.GPUCompareFunction
@@ -10,8 +10,8 @@ import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
 import me.dvyy.engine.structs.Vec3fStruct
-import me.dvyy.hyperbolic.structs.CameraUniforms
-import me.dvyy.hyperbolic.structs.HypQuad
+import me.dvyy.hyperbolic.render.structs.CameraUniforms
+import me.dvyy.hyperbolic.render.structs.HypQuad
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getInt
 import me.dvyy.memorysegment.setInt

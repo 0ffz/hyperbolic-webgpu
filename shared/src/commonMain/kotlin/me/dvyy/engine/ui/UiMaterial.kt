@@ -7,7 +7,7 @@ import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
 import me.dvyy.engine.core.MaterialDefinition
 import me.dvyy.engine.core.resources.ShaderDefinition
-import me.dvyy.hyperbolic.structs.CameraUniforms
+import me.dvyy.hyperbolic.render.structs.CameraUniforms
 
 object UiMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(UiShader.vertexCode, UiShader.vertexEntryPoint),

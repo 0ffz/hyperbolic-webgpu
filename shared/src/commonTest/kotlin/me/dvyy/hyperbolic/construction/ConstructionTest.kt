@@ -1,5 +1,9 @@
 package me.dvyy.hyperbolic.construction
 
+import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.construction.Expression
+import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -13,7 +17,7 @@ class ConstructionTest {
     @Test
     fun dragUndoesAsOneStep() {
         val c = setup()
-        val a = ShapeHandle(0)
+        val a = PrimitiveHandle(0)
         repeat(10) { c.setPoint(a, HyperbolicPoint(it.toFloat(), 0f)) }
         c.commit()
         c.undo()
@@ -25,21 +29,21 @@ class ConstructionTest {
     @Test
     fun removeCascadesAndUndoRestoresHandles() {
         val c = setup()
-        val a = ShapeHandle(0)
-        val tri = ShapeHandle(3)
+        val a = PrimitiveHandle(0)
+        val tri = PrimitiveHandle(3)
         c.remove(a)
         c.commit()
         assertNull(c[a])
         assertNull(c[tri])
         c.undo()
-        assertEquals(Expression.Triangle(a, ShapeHandle(1), ShapeHandle(2)), c[tri])
+        assertEquals(Expression.Triangle(a, PrimitiveHandle(1), PrimitiveHandle(2)), c[tri])
         assertEquals("A", c.nameOf(a))
     }
 
     @Test
     fun handlesAreNotReusedAfterRemove() {
         val c = setup()
-        c.remove(ShapeHandle(1))
-        assertEquals(ShapeHandle(4), c.freePoint())
+        c.remove(PrimitiveHandle(1))
+        assertEquals(PrimitiveHandle(4), c.freePoint())
     }
 }

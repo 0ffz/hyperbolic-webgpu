@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic.construction
+package me.dvyy.hyperbolic.model.primitive
 
 import korlibs.math.geom.*
 import me.dvyy.engine.buffers.StorageBuffer
@@ -17,19 +17,10 @@ data class HyperbolicPoint(
 
     val t: Float = sqrt(x * x + y * y + 1f)
 
-    fun distanceTo(other: HyperbolicPoint) {
-
-    }
-
-    /** Exact geodesic distance in the hyperboloid model */
-    fun hyperbolicDistanceTo(other: HyperbolicPoint): Float {
+    /** Exact geodesic distance in the hyperboloid model TODO llm generated, verify */
+    fun distanceTo(other: HyperbolicPoint): Float {
         val coshD = -this.dotM(other)
         return acosh(max(1.0f, coshD))
-    }
-
-
-    fun toPoincareDisk(): Vector2F {
-        return Vector2F(x / (t + 1.0), y / (t + 1.0))
     }
 
     fun toVector() = Vector3F(x, y, t)

@@ -4,8 +4,8 @@ import korlibs.math.geom.Matrix3
 import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector3F
 import korlibs.math.geom.Vector4F
-import me.dvyy.hyperbolic.construction.HyperbolicPoint
-import me.dvyy.hyperbolic.construction.toHyperbolic
+import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.toHyperbolic
 
 operator fun Matrix4.times(vector: Vector4F): Vector4F {
     return Vector4F(

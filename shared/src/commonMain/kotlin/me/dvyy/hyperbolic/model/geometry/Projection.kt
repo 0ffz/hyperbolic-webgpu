@@ -1,10 +1,11 @@
-package me.dvyy.hyperbolic
+package me.dvyy.hyperbolic.model.geometry
 
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.max
 import korlibs.math.geom.min
 import korlibs.math.geom.vec2
-import me.dvyy.hyperbolic.construction.HyperbolicPoint
+import me.dvyy.hyperbolic.editor.ScreenPos
+import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import kotlin.math.sign
 import kotlin.math.sqrt
 
@@ -53,8 +54,8 @@ sealed interface Projection {
 
         fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect {
             val normal = p1.cross(p2)
-            val A = p1.toPoincareDisk()
-            val B = p2.toPoincareDisk()
+            val A = project(p1).vec
+            val B = project(p2).vec
             var bounds = BoundingRect.of(A, B)
             if (normal.z < 1e-4) return bounds
             val circleCenter = -Vector2F(normal.x, normal.y) / normal.z
