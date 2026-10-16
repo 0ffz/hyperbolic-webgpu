@@ -8,7 +8,6 @@ import me.dvyy.engine.core.Scene
 import me.dvyy.engine.core.draw
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
@@ -21,9 +20,10 @@ import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
-import me.dvyy.hyperbolic.render.computeNormals
 import me.dvyy.hyperbolic.render.projection
-import me.dvyy.hyperbolic.render.structs.*
+import me.dvyy.hyperbolic.render.structs.CameraUniforms
+import me.dvyy.hyperbolic.render.structs.matrix
+import me.dvyy.hyperbolic.render.structs.viewport
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolPanel
 import me.dvyy.hyperbolic.ui.viewPanel
@@ -36,16 +36,15 @@ fun Scene.hyperbolicGeometryScene() {
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
     val construction = Construction().apply {
-        val triangle = triangle(freePoint(), freePoint(), freePoint())
-        freePoint()
+        val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
+        freePoint(HyperbolicPoint(-1f,-1f))
         add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
         add("cw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4).inverse() * LorentzMatrix.yAxisTranslation(1f)))
         clearHistory()
     }
-    var instanceCount = 0
     val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
     val uiRenderer = UiRenderer(cameraUniforms, UiResources(gpuResources, resources))
-    val constructionRenderer = ConstructionRenderer(cameraUniforms, gpuResources, resources)
+    val constructionRenderer = ConstructionRenderer(cameraUniforms, construction, viewport, gpuResources, resources)
 
     graph.renderPass("Hyperbolic geometry") {
         write(colorTarget, LoadOp.Clear(Color(0.35, 0.35, 0.35, 1.0)))
@@ -56,7 +55,7 @@ fun Scene.hyperbolicGeometryScene() {
             constructionRenderer.triangleNormals.upload()
             cameraUniforms.upload()
             constructionRenderer.hypUniforms.upload()
-            val hypGeometry = Geometry.FromBuffers(6, instances = instanceCount)
+            val hypGeometry = constructionRenderer.geometry
             cmd.draw(constructionRenderer.hypMaterial, hypGeometry)
         }
     }
@@ -93,42 +92,7 @@ fun Scene.hyperbolicGeometryScene() {
     onUpdate {
         viewport.update(windowSize)
         construction.build()
-        val primitives = construction.primitives
-        constructionRenderer.hyperbolicQuads.edit {
-            var index = 0
-            var normalIndex = 0
-            primitives.forEach { element ->
-                it[index] {
-                    normalStart = normalIndex
-                    normalCount = element.normalCount
-                    color(Colors.primary)
-                }
-                index++
-                normalIndex += element.normalCount
-            }
-            instanceCount = index
-        }
-        val proj = viewport.projection
-        var i = 0
-        construction.primitives.forEach { primitive ->
-            when (primitive) {
-                is HyperbolicPoint -> {
-                    constructionRenderer.hyperbolicQuads.edit(i) {
-                        val center = proj.project(primitive)
-                        val topLeft = center.vec.minus(Vector2F(0.1f, 0.1f))
-                        rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
-                    }
-                }
-
-                is Primitive.Triangle -> {
-                    val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
-                    constructionRenderer.hyperbolicQuads.edit(i) {
-                        rect(bounds.min.x, bounds.min.y, bounds.width, bounds.height)
-                    }
-                }
-            }
-            i++
-        }
+        constructionRenderer.updateConstructionBuffers()
 
         gui.use {
             viewPanel(viewport)
@@ -192,7 +156,6 @@ fun Scene.hyperbolicGeometryScene() {
         }
         // Projection may have been toggled by the GUI this frame
         viewport.update(windowSize)
-        if (constructionRenderer.hyperbolicQuads.dirty) computeNormals(construction, constructionRenderer.triangleNormals)
         cameraUniforms.edit {
             matrix.write(viewport.matrix)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())

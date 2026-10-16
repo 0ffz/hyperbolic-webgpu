@@ -21,6 +21,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                 val icon = when (constructed) {
                     is Primitive.Triangle -> Lucide.TriangleRight
                     is HyperbolicPoint -> Lucide.CircleDot
+                    is Primitive.Geodesic -> TODO()
                 }
                 text("$icon $name: ", alignToFrame = true)
                 when (constructed) {

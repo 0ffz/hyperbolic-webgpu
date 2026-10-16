@@ -42,7 +42,6 @@ sealed interface Expression<out T: Primitive> {
         }
     }
 
-
     data class Triangle(val a: PrimitiveHandle<HyperbolicPoint>, val b: PrimitiveHandle<HyperbolicPoint>, val c: PrimitiveHandle<HyperbolicPoint>) : Expression<Primitive.Triangle> {
         override fun dependencies() = listOf(a, b, c)
 

@@ -4,6 +4,10 @@ import "../vertexHelpers";
 
 // TODO switch to [SpecializationConstant]
 static const bool DEBUG_VISUALS = false;
+static const float STROKE_PX = 6;
+static const float POINT_RADIUS_PX = 8;
+static const float POINT_BORDER_PX = 2;
+
 
 struct TrianglePlanes {
     HyperbolicPoint n0;
@@ -98,26 +102,43 @@ Projection getProjection(ProjectionType projectionType) {
 float4 fragmentMain(VertexOutput input) : SV_Target {
     let projection = getProjection(material.projection);
     HyperbolicPoint p = projection.invProject(input.fragPosition);
+    // TODO add to writeup and clean up comments to explain the AA logic better here, this was updated by an llm from my simple discards but I think it can be explained a lot better.
+    //  Mostly the idea seems to be to convert NDC distance into pixel distances, (which we can find by taking derivatives of properties on our fragment as a trick)
+    //  then use this to lerp between colors (including in essence a transparent color where we were previously discarding, and instead only discard when alpha < 0
+
+    // Disk units per pixel: same everywhere on screen, changes only with window size
+    float unitsPerPx = length(ddx(input.fragPosition));
+    // Hyperbolic stroke width that is STROKE_PX wide at the disk centre (metric factor 2 there)
+    float strokeH = STROKE_PX * 2.0 * unitsPerPx;
+
+    // Signed hyperbolic distance to the nearest edge, >= 0 inside the triangle
+    float dist = min(min(distanceToLine(p, input.n0), distanceToLine(p, input.n1)), distanceToLine(p, input.n2));
+    // Hyperbolic units per pixel *at this fragment* (grows towards the boundary)
+    float hypPerPx = length(float2(ddx(dist), ddy(dist)));
+    // Quad uv units per pixel, for point rendering
+    float uvPerPx = length(ddx(input.fragUV));
+
     if (input.type == ElementType.Triangle) {
-        // Test the fragment against the three planes
-        float d0 = sign(p.dotM(input.n0));
-        float d1 = sign(p.dotM(input.n1));
-        float d2 = sign(p.dotM(input.n2));
-        if (!((d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0))) {
-            if (DEBUG_VISUALS)
-                return float4(1, 0, 0, 1);
-            else
-                discard;
-        }
-        float distance = min(min(distanceToLine(p, input.n0), distanceToLine(p, input.n1)), distanceToLine(p, input.n2));
-        if (distance > 0.05)
-            return float4(input.color.xyz, 0.1);
+        float distPx = dist / hypPerPx;                 // px from the triangle's edge
+        float widthPx = strokeH / hypPerPx;             // stroke width in px here: 16 at centre, -> 0 at boundary
+        float outside = saturate(0.5 - distPx);         // AA'd triangle edge (replaces the sign test + discard)
+        float inStroke = saturate(0.5 - (distPx - widthPx));
+        float alpha = lerp(0.1, 1.0, inStroke) * (1.0 - outside);
+        if (alpha <= 0.0) discard;
+        return float4(input.color.xyz, alpha * input.color.a);
     } else {
-        float dist = length(input.fragUV - 0.5f);
-        // Point rendering
-        if(dist > 0.1f) discard;
+        // Point rendering: disc of POINT_RADIUS_PX with a POINT_BORDER_PX border, both edges AA'd
+        float4 fillColor = input.color;
+        float4 borderColor = float4(0, 0, 0, 1);
+        float distancePx = length(input.fragUV - 0.5f) / uvPerPx;
+        // Coverage of the whole disc, and how far we are into the border (0 = fill, 1 = border)
+        float discAlpha = saturate(0.5 - (distancePx - POINT_RADIUS_PX));
+        float borderMix = saturate(0.5 + (distancePx - (POINT_RADIUS_PX - POINT_BORDER_PX)));
+        float4 color = lerp(fillColor, borderColor, borderMix);
+        float alpha = color.a * discAlpha;
+        if (alpha <= 0.0) discard;
+        return float4(color.rgb, alpha);
     }
-    return input.color;
 }
 
 float distanceToLine(HyperbolicPoint point, float3 normal) {

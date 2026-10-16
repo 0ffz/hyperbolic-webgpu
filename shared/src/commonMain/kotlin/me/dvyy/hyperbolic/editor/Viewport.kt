@@ -7,6 +7,7 @@ import korlibs.math.geom.Vector4F
 import me.dvyy.engine.helpers.times
 import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import kotlin.math.min
 
 /**
  * Owns the active [Projection] and the camera transform, and converts between pixels, screen space ([-1, 1]^2)
@@ -26,6 +27,8 @@ class Viewport {
         private set
     var height = 1f
         private set
+
+    val unitsPerPx get() = 2f / min(width, height)
 
     fun toggleProjection() {
         projection = if (isDisk) Projection.UpperHalfPlane else Projection.PoincareDisk
