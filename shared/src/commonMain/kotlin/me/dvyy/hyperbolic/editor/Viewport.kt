@@ -18,6 +18,9 @@ class Viewport {
 
     val isDisk get() = projection == Projection.PoincareDisk
 
+    /** Camera for the 3D view, kept across toggles so it can be moved independently. */
+    val hyperboloid = Projection.Hyperboloid()
+
     var matrix: Matrix4 = Matrix4.IDENTITY
         private set
     private var inverse: Matrix4 = Matrix4.IDENTITY
@@ -28,7 +31,11 @@ class Viewport {
         private set
 
     fun toggleProjection() {
-        projection = if (isDisk) Projection.UpperHalfPlane else Projection.PoincareDisk
+        projection = when (projection) {
+            Projection.PoincareDisk -> Projection.UpperHalfPlane
+            Projection.UpperHalfPlane -> hyperboloid
+            is Projection.Hyperboloid -> Projection.PoincareDisk
+        }
     }
 
     fun update(windowSize: Vector2I) {

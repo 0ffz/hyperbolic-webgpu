@@ -10,6 +10,7 @@ import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
 import me.dvyy.engine.structs.Vec3fStruct
+import me.dvyy.engine.structs.Vec4fStruct
 import me.dvyy.hyperbolic.render.structs.CameraUniforms
 import me.dvyy.hyperbolic.render.structs.HypQuad
 import me.dvyy.memorysegment.MemorySegment
@@ -32,9 +33,18 @@ object HyperbolicMaterial : MaterialDefinition(
     val planes = storage(2, 1, Vec3fStruct)
 }
 
+/** [HypQuad.normalCount] marking the quad that draws the hyperboloid surface itself, see ElementType.Surface. */
+const val SURFACE_NORMAL_COUNT = -1
+
 object HyperbolicUniforms : Struct<HyperbolicUniforms> {
-    override val byteSize = 16 // uniform buffer alignment
+    override val byteSize = 16 + 64 // uniform buffer alignment
 }
+
+/** Matches HyperboloidCamera in hyperbolic.slang, xyz are vectors, eye.w = tMax, forward.w = focal length. */
+val Ref<HyperbolicUniforms>.eye get() = Ref<Vec4fStruct>(offset + 16)
+val Ref<HyperbolicUniforms>.right get() = Ref<Vec4fStruct>(offset + 32)
+val Ref<HyperbolicUniforms>.up get() = Ref<Vec4fStruct>(offset + 48)
+val Ref<HyperbolicUniforms>.forward get() = Ref<Vec4fStruct>(offset + 64)
 
 context(m: MemorySegment)
 var Ref<HyperbolicUniforms>.projection

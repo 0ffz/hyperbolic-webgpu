@@ -42,7 +42,7 @@ data class HyperbolicPoint(
     operator fun component3() = t
 }
 
-fun Vector3F.dotM(other: Vector3F): Float {
+infix fun Vector3F.dotM(other: Vector3F): Float {
     return x * other.x + y * other.y - z * other.z
 }
 fun Vector3F.toHyperbolic() = HyperbolicPoint(x, y)

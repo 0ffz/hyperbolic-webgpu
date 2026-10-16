@@ -9,6 +9,7 @@ import me.dvyy.engine.core.draw
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.Tailwind
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
@@ -18,16 +19,24 @@ import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expression
 import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
 import me.dvyy.hyperbolic.model.geometry.Lorentz
+import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.computeNormals
+import me.dvyy.hyperbolic.render.SURFACE_NORMAL_COUNT
+import me.dvyy.hyperbolic.render.eye
+import me.dvyy.hyperbolic.render.forward
 import me.dvyy.hyperbolic.render.projection
+import me.dvyy.hyperbolic.render.right
+import me.dvyy.hyperbolic.render.up
 import me.dvyy.hyperbolic.render.structs.*
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolPanel
 import me.dvyy.hyperbolic.ui.viewPanel
 import kotlin.math.PI
+
+private const val ORBIT_RADIANS_PER_PX = 0.008f
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -90,13 +99,33 @@ fun Scene.hyperbolicGeometryScene() {
     val selectedPoints = mutableListOf<PrimitiveHandle<HyperbolicPoint>>()
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
+    /** Cursor position last frame while orbiting the 3D camera with right click held. */
+    var orbitFrom: Vector2F? = null
     onUpdate {
         viewport.update(windowSize)
+        // Orbit before building quads so their bounds use this frame's camera
+        val camera3d = viewport.projection as? Projection.Hyperboloid
+        val cursor = engine.inputState.cursorPos
+        if (camera3d != null && engine.inputState.isRightClick) {
+            orbitFrom?.let { from ->
+                // Dragging right turns the surface right, dragging down looks from further above
+                camera3d.orbit(-(cursor.x - from.x) * ORBIT_RADIANS_PER_PX, (cursor.y - from.y) * ORBIT_RADIANS_PER_PX)
+            }
+            orbitFrom = cursor
+        } else orbitFrom = null
         construction.build()
         val primitives = construction.primitives
+        // In 3D the hyperboloid surface is drawn as a full-screen quad first, so shapes blend on top of it
+        val surfaceCount = if (viewport.projection is Projection.Hyperboloid) 1 else 0
         constructionRenderer.hyperbolicQuads.edit {
             var index = 0
             var normalIndex = 0
+            if (surfaceCount == 1) it[index++] {
+                normalStart = 0
+                normalCount = SURFACE_NORMAL_COUNT
+                color(Tailwind.zinc.s300)
+                rect(-100f, -100f, 200f, 200f)
+            }
             primitives.forEach { element ->
                 it[index] {
                     normalStart = normalIndex
@@ -109,7 +138,7 @@ fun Scene.hyperbolicGeometryScene() {
             instanceCount = index
         }
         val proj = viewport.projection
-        var i = 0
+        var i = surfaceCount
         construction.primitives.forEach { primitive ->
             when (primitive) {
                 is HyperbolicPoint -> {
@@ -188,7 +217,17 @@ fun Scene.hyperbolicGeometryScene() {
         if (!engine.inputState.isLeftClick) construction.commit()
 
         constructionRenderer.hypUniforms.edit {
-            projection = if (viewport.isDisk) 0 else 1
+            projection = when (val proj = viewport.projection) {
+                Projection.PoincareDisk -> 0
+                Projection.UpperHalfPlane -> 1
+                is Projection.Hyperboloid -> {
+                    eye(proj.eye.x, proj.eye.y, proj.eye.z, proj.tMax)
+                    right(proj.right.x, proj.right.y, proj.right.z, 0f)
+                    up(proj.up.x, proj.up.y, proj.up.z, 0f)
+                    forward(proj.forward.x, proj.forward.y, proj.forward.z, proj.focalLength)
+                    2
+                }
+            }
         }
         // Projection may have been toggled by the GUI this frame
         viewport.update(windowSize)

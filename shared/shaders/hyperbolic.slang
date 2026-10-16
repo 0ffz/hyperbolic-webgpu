@@ -60,3 +60,33 @@ HyperbolicPoint fromPoincare(float2 uv) {
   return HyperbolicPoint(
       float3(2 * u / (1 - A), 2 * v / (1 - A), (1 + A) / (1 - A)));
 }
+
+/* Camera for the 3D view of the hyperboloid, see Projection.Hyperboloid. eye.w = tMax, forward.w = focal length. */
+struct HyperboloidCamera {
+  float4 eye;
+  float4 right;
+  float4 up;
+  float4 forward;
+
+  /* Unnormalized direction of the ray through a screen position in [-1, 1]^2. */
+  float3 rayDirection(float2 screenPos) {
+    return forward.xyz * forward.w + right.xyz * screenPos.x + up.xyz * screenPos.y;
+  }
+}
+
+/* Ray parameters s0 <= s1 where o + s d meets x^2 + y^2 - t^2 = -1 (either sheet), false on a miss. */
+bool intersectHyperboloid(float3 o, float3 d, out float s0, out float s1) {
+  s0 = 0;
+  s1 = 0;
+  float a = d.x * d.x + d.y * d.y - d.z * d.z;
+  float b = o.x * d.x + o.y * d.y - o.z * d.z;
+  float c = o.x * o.x + o.y * o.y - o.z * o.z + 1.0;
+  float disc = b * b - a * c;
+  if (disc < 0)
+    return false;
+  // Stable form, a is ~0 for rays parallel to the light cone
+  float q = -(b + (b >= 0 ? 1.0 : -1.0) * sqrt(disc));
+  s0 = min(q / a, c / q);
+  s1 = max(q / a, c / q);
+  return true;
+}

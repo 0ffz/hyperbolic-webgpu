@@ -1,14 +1,20 @@
 package me.dvyy.hyperbolic.model.geometry
 
 import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector3F
 import korlibs.math.geom.max
 import korlibs.math.geom.min
 import korlibs.math.geom.vec2
 import me.dvyy.hyperbolic.editor.ScreenPos
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.dotM
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sign
+import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 sealed interface Projection {
     fun project(point: HyperbolicPoint): ScreenPos
@@ -113,6 +119,120 @@ sealed interface Projection {
             // bound vertices to cube
             //TODO handle cases where midpoints extend beyond each vertex position
             return BoundingRect(Vector2F(minX, minY), Vector2F(maxX, maxY))
+        }
+    }
+
+    /**
+     * Perspective view of the hyperboloid itself in (x, y, t) space, with t pointing up.
+     * Screen positions are found by intersecting the camera ray through a pixel with the upper sheet, clipped to [tMax].
+     */
+    class Hyperboloid(
+        /** Point the camera orbits around. */
+        val target: Vector3F = Vector3F(0f, 0f, 1.8f),
+        val distance: Float = 9.7f,
+        /** Angle around the t axis, measured from +x. */
+        yaw: Float = -1.03f,
+        /** Angle above the xy plane. */
+        pitch: Float = 0.45f,
+        val fovY: Float = 50f * PI.toFloat() / 180f,
+        /** Height at which the hyperboloid is cut off, it's infinite otherwise. */
+        val tMax: Float = 4f,
+    ) : Projection {
+        var yaw = yaw; private set
+        var pitch = pitch; private set
+        var eye = Vector3F.ZERO; private set
+        var forward = Vector3F.FORWARD; private set
+        var right = Vector3F.RIGHT; private set
+        var up = Vector3F.UP; private set
+
+        /** Distance from the eye to the screen plane, for a screen spanning [-1, 1]. */
+        var focalLength = 1f; private set
+
+        init {
+            orbit(0f, 0f)
+        }
+
+        /** Rotates the camera around [target], keeping t pointing up on screen. */
+        fun orbit(deltaYaw: Float, deltaPitch: Float) {
+            yaw += deltaYaw
+            // Stop short of straight up/down, where the right vector is undefined
+            pitch = (pitch + deltaPitch).coerceIn(-MAX_PITCH, MAX_PITCH)
+            val offset = Vector3F(cos(pitch) * cos(yaw), cos(pitch) * sin(yaw), sin(pitch)) * distance
+            lookAt(target + offset, target, fovY)
+        }
+
+        private fun lookAt(eye: Vector3F, target: Vector3F, fovY: Float) {
+            this.eye = eye
+            forward = (target - eye).normalized()
+            right = (forward cross Vector3F(0f, 0f, 1f)).normalized()
+            up = right cross forward
+            focalLength = 1f / tan(fovY / 2)
+        }
+
+        override fun project(point: HyperbolicPoint): ScreenPos = projectVector(point.toVector())
+            ?: ScreenPos(Vector2F(Float.MAX_VALUE, Float.MAX_VALUE))
+
+        /** Perspective projection of any point in space, or null if it's behind the camera. */
+        fun projectVector(p: Vector3F): ScreenPos? {
+            val d = p - eye
+            val z = d dot forward
+            if (z <= 1e-4f) return null
+            return ScreenPos(Vector2F(d dot right, d dot up) * (focalLength / z))
+        }
+
+        /** Unnormalized direction of the camera ray through [screenPos]. */
+        fun rayDirection(screenPos: ScreenPos): Vector3F =
+            forward * focalLength + right * screenPos.vec.x + up * screenPos.vec.y
+
+        /**
+         * Front-most hit of the ray through [screenPos] on the visible part of the hyperboloid.
+         * When the ray misses, falls back to the point below where the ray crosses the rim's height.
+         */
+        override fun invProject(screenPos: ScreenPos): HyperbolicPoint {
+            val dir = rayDirection(screenPos)
+            intersect(eye, dir)?.let { (s0, s1) ->
+                for (s in floatArrayOf(s0, s1)) {
+                    val p = eye + dir * s
+                    if (s > 0f && p.z > 0f && p.z <= tMax) return HyperbolicPoint(p.x, p.y)
+                }
+            }
+            val s = if (abs(dir.z) > 1e-6f) (tMax - eye.z) / dir.z else -1f
+            val p = if (s > 0f) eye + dir * s else eye + dir * 100f
+            return HyperbolicPoint(p.x, p.y)
+        }
+
+        /**
+         * A triangle lies in the cone spanned by its vertices, between t = 1 and its largest vertex t,
+         * since t = cosh(distance from origin) is convex. That region is the hull of the vertices scaled to both heights.
+         */
+        override fun getBoundingRect(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect {
+            val vertices = listOf(p1.toVector(), p2.toVector(), p3.toVector())
+            val top = vertices.maxOf { it.z }
+            var bounds: BoundingRect? = null
+            for (v in vertices) for (height in floatArrayOf(1f, top)) {
+                val corner = projectVector(v * (height / v.z))?.vec ?: return OFFSCREEN_BOUNDS
+                bounds = bounds?.include(corner) ?: BoundingRect(corner, corner)
+            }
+            return bounds!!
+        }
+
+        companion object {
+            private const val MAX_PITCH = 1.5f
+            private val OFFSCREEN_BOUNDS = BoundingRect(Vector2F(-100f, -100f), Vector2F(100f, 100f))
+
+            /** Ray parameters (s0 <= s1) where o + s d meets x² + y² - t² = -1 (either sheet), or null on a miss. */
+            fun intersect(o: Vector3F, d: Vector3F): Pair<Float, Float>? {
+                val a = d dotM d
+                val b = o dotM d
+                val c = (o dotM o) + 1f
+                val disc = b * b - a * c
+                if (disc < 0f) return null
+                // Stable form, a is ~0 for rays parallel to the light cone
+                val q = -(b + (if (b >= 0f) 1f else -1f) * sqrt(disc))
+                val r0 = q / a
+                val r1 = c / q
+                return if (r0 <= r1) r0 to r1 else r1 to r0
+            }
         }
     }
 }
