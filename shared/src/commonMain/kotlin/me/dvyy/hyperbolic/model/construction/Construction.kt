@@ -3,6 +3,7 @@ package me.dvyy.hyperbolic.model.construction
 import korlibs.math.geom.Matrix3
 import kotlinx.collections.immutable.mutate
 import me.dvyy.engine.helpers.times
+import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Primitive.Triangle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -129,7 +130,7 @@ class Construction {
 //        HyperbolicPoint(a.value.toFloat(), b.value.toFloat())
 //    })
 
-    fun applyTransform(rootHandle: PrimitiveHandle<*>, original: ConstructionState, lorentzMatrix: Matrix3) {
+    fun applyTransform(rootHandle: PrimitiveHandle<*>, original: ConstructionState, lorentzMatrix: LorentzMatrix) {
         val visited = mutableSetOf<PrimitiveHandle<*>>()
         val leaves = mutableSetOf<PrimitiveHandle<HyperbolicPoint>>()
 

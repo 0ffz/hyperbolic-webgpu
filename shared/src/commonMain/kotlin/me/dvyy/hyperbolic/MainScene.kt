@@ -17,7 +17,7 @@ import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expression
 import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
-import me.dvyy.hyperbolic.model.geometry.Lorentz
+import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
@@ -38,8 +38,8 @@ fun Scene.hyperbolicGeometryScene() {
     val construction = Construction().apply {
         val triangle = triangle(freePoint(), freePoint(), freePoint())
         freePoint()
-        add("ccw", Expression.TriangleTransform(triangle, Lorentz.originRotation(PI.toFloat() / 4) * Lorentz.yAxisTranslation(1f)))
-        add("cw", Expression.TriangleTransform(triangle, Lorentz.inverse(Lorentz.originRotation(PI.toFloat() / 4)) * Lorentz.yAxisTranslation(1f)))
+        add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
+        add("cw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4).inverse() * LorentzMatrix.yAxisTranslation(1f)))
         clearHistory()
     }
     var instanceCount = 0
@@ -158,7 +158,7 @@ fun Scene.hyperbolicGeometryScene() {
                     if (handle == null) return@let
                     val originalState = construction.state
                     dragCallback = callback@{ pos ->
-                        val transformation = Lorentz.translation(dragStartLocation, pos)
+                        val transformation = LorentzMatrix.translation(dragStartLocation, pos)
                         construction.applyTransform(handle,originalState, transformation)
                     }
                 }

@@ -23,6 +23,3 @@ operator fun Matrix3.times(vector: Vector3F): Vector3F {
         z = v20 * vector.x + v21 * vector.y + v22 * vector.z,
     )
 }
-operator fun Matrix3.times(vector: HyperbolicPoint): HyperbolicPoint {
-    return times(vector.toVector()).toHyperbolic() //TODO we should have a type safe lorentz matrix class since this might not actually preserve x^2+y^2-t^2=-1
-}
