@@ -6,6 +6,7 @@ import korlibs.math.geom.min
 import korlibs.math.geom.vec2
 import me.dvyy.hyperbolic.editor.ScreenPos
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.math.sqrt
 
@@ -57,7 +58,8 @@ sealed interface Projection {
             val A = project(p1).vec
             val B = project(p2).vec
             var bounds = BoundingRect.of(A, B)
-            if (normal.z < 1e-4) return bounds
+            // normal.z flips sign with the order of p1, p2, and is ~0 when the geodesic is a straight diameter
+            if (abs(normal.z) < 1e-4) return bounds
             val circleCenter = -Vector2F(normal.x, normal.y) / normal.z
             val radius = sqrt(circleCenter.lengthSquared - 1)
             for (offset in listOf(vec2(-1f, 0f), vec2(1f, 0f), vec2(0f, 1f), vec2(0f, -1f))) {

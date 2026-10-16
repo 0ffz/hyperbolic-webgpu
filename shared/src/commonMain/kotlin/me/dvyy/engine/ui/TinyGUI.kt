@@ -268,7 +268,31 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun rect(color: Color, size: Vector2F, borderColor: Color = color, borderWidth: Float = 0f) =
         drawRect(allocate(size), size, color, borderColor, borderWidth)
 
+    /** Positions of panels that have been dragged out of the layout by their header, kept across frames. */
+    @PublishedApi internal val panelPositions = HashMap<Int, Vector2F>()
+
+    /** Where in the header a dragged panel was grabbed, so it doesn't jump to the mouse. */
+    @PublishedApi internal var panelGrabOffset = Vector2F()
+
+    /**
+     * Titled panel laid out at the cursor, until it's dragged by its header. From then on it floats at the
+     * dragged position and no longer takes up space in the layout.
+     *
+     * NOTE: there's no z-order yet, so where floating panels overlap, the one drawn first gets the clicks
+     * while the one drawn last is on top.
+     */
     inline fun panel(name: String, minWidth: Float = 220f, block: () -> Unit) {
+        val id = idFor(name)
+        // Moved before drawing so the panel doesn't lag a frame behind the mouse
+        if (activeId == id) {
+            if (inputState.isLeftClick) panelPositions[id] = inputState.cursorPos - panelGrabOffset
+            else activeId = null
+        }
+        val floatingPos = panelPositions[id]
+        val layoutCursor = cursor
+        val layoutMax = groupMax
+        if (floatingPos != null) cursor = floatingPos
+
         // Backgrounds are drawn under the children but sized after them, so reserve their quads up front
         val background = reserveQuad()
         val header = reserveQuad()
@@ -280,8 +304,21 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 withId(name, block)
             }
         }
+        val headerSize = Vector2F(size.x, calcTextSize(name).y + padding.y * 2)
+        val click = clickPos
+        if (click != null && consumeClick(pos, headerSize)) {
+            activeId = id
+            panelGrabOffset = click - pos
+            panelPositions[id] = pos
+        }
+        // Floating panels sit outside the layout, so undo the space group() allocated for them
+        if (floatingPos != null) {
+            cursor = layoutCursor
+            groupMax = layoutMax
+        }
+        val dragging = activeId == id
         writeRect(background, pos, size, Colors.background, Colors.backgroundBorder, 1f)
-        writeRect(header, pos, Vector2F(size.x, calcTextSize(name).y + padding.y * 2), Colors.backgroundBorder)
+        writeRect(header, pos, headerSize, if (dragging) Colors.primaryDark else Colors.backgroundBorder)
     }
 
     fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Vector2F): Boolean {
