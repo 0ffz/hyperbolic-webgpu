@@ -11,16 +11,22 @@ object HypQuad : Struct<HypQuad> {
     override val byteSize = 32 + 16
 }
 
+/** Mirrors `ElementType` in shader.slang. */
+enum class ElementType(val id: Int) {
+    Triangle(0),
+    Point(1),
+}
+
 val Ref<HypQuad>.rect get() = Ref<Vec4fStruct>(offset + 0)
 val Ref<HypQuad>.color get() = Ref<Vec4fStruct>(offset + 16)
 
+/** Byte offset of this element's data in the primitive data buffer. */
 context(m: MemorySegment)
-var Ref<HypQuad>.normalStart
+var Ref<HypQuad>.dataOffset
     get() = m.getInt(offset + 32)
     set(value) = m.setInt(offset + 32, value)
 
-
 context(m: MemorySegment)
-var Ref<HypQuad>.normalCount
-    get() = m.getInt(offset + 32 + 4)
-    set(value) = m.setInt(offset + 32 + 4, value)
+var Ref<HypQuad>.type: ElementType
+    get() = ElementType.entries.first { it.id == m.getInt(offset + 32 + 4) }
+    set(value) = m.setInt(offset + 32 + 4, value.id)

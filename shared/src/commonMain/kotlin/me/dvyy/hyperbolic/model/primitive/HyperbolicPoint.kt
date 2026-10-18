@@ -1,8 +1,6 @@
 package me.dvyy.hyperbolic.model.primitive
 
 import korlibs.math.geom.*
-import me.dvyy.engine.buffers.StorageBuffer
-import me.dvyy.engine.structs.Vec3fStruct
 import kotlin.math.*
 
 /**
@@ -12,9 +10,6 @@ data class HyperbolicPoint(
     val x: Float,
     val y: Float,
 ): Primitive {
-    override val byteSize: Int = 0 // Points don't emit any normals
-    override fun writeData(index: Int, storage: StorageBuffer<Vec3fStruct>) = Unit
-
     val t: Float = sqrt(x * x + y * y + 1f)
 
     /** Exact geodesic distance in the hyperboloid model TODO llm generated, verify */

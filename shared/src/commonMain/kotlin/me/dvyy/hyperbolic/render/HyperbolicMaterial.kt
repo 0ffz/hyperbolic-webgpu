@@ -9,7 +9,6 @@ import me.dvyy.engine.core.MaterialDefinition
 import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
-import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.hyperbolic.render.structs.CameraUniforms
 import me.dvyy.hyperbolic.render.structs.HypQuad
 import me.dvyy.memorysegment.MemorySegment
@@ -29,7 +28,7 @@ object HyperbolicMaterial : MaterialDefinition(
     val camera = uniform(0, 0, CameraUniforms)
     val uniforms = uniform(0, 1, HyperbolicUniforms)
     val vertices = storage(1, 1, HypQuad)
-    val data = storage(2, 1, Vec3fStruct)
+    val data = byteAddress(2, 1)
 }
 
 object HyperbolicUniforms : Struct<HyperbolicUniforms> {

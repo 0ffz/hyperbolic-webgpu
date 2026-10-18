@@ -8,7 +8,6 @@ import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResourceOwner
 import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.set
-import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
 import me.dvyy.hyperbolic.editor.Viewport
@@ -25,7 +24,7 @@ class ConstructionRenderer(
     override val resources: ResourceOwner,
 ) : ResourceScope {
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 128)
-    val triangleNormals = gpuResources.storageBuffer(Vec3fStruct, 128)
+    val primitiveData = gpuResources.byteAddressBuffer(4096)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
     // expects a single color target output
@@ -33,7 +32,7 @@ class ConstructionRenderer(
         camera set cameraUniforms
         uniforms set hypUniforms
         vertices set hyperbolicQuads
-        data set triangleNormals
+        data set primitiveData
     }
 
     private var instanceCount = 0
@@ -41,22 +40,30 @@ class ConstructionRenderer(
 
     fun updateConstructionBuffers() {
         val proj = viewport.projection
-        var normalIndex = 0
+        primitiveData.clear()
         hyperbolicQuads.edit { buffer ->
             construction.primitives.forEachIndexed { index, primitive ->
                 buffer[index] {
-                    normalStart = normalIndex
-                    normalCount = primitive.byteSize
                     color(Colors.primary)
 
                     when (primitive) {
                         is HyperbolicPoint -> {
+                            type = ElementType.Point
+                            dataOffset = 0
                             val center = proj.project(primitive)
                             val topLeft = center.vec.minus(Vector2F(0.1f, 0.1f))
                             rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
                         }
 
                         is Primitive.Triangle -> {
+                            type = ElementType.Triangle
+                            // Only touch the triangle's own refs in here, the context segment is primitiveData's, not the quad buffer's
+                            dataOffset = primitiveData.append(HypTriangle) {
+                                val (e0, e1, e2) = primitive.edgeNormals()
+                                n0(e0)
+                                n1(e1)
+                                n2(e2)
+                            }.offset
                             val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
                             val pad = 2f * viewport.unitsPerPx   // room for the AA fringe outside the edge
                             rect(bounds.min.x - pad, bounds.min.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad)
@@ -64,10 +71,7 @@ class ConstructionRenderer(
 
                         is Primitive.Geodesic -> TODO()
                     }
-                    primitive.writeData(normalIndex, triangleNormals)
                 }
-                // Normals are in a separate buffer, each primitive defines how many it needs, we increment them here indepenent from idnex
-                normalIndex += primitive.byteSize
             }
             instanceCount = construction.primitives.size
         }

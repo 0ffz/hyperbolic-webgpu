@@ -55,7 +55,7 @@ fun Scene.hyperbolicGeometryScene() {
         uses(constructionRenderer.hypMaterial)
         execute { cmd -> // RenderPassDescriptor is created for us based on targets
             constructionRenderer.hyperbolicQuads.upload() //TODO this should be done automatically by render graph or something else?
-            constructionRenderer.triangleNormals.upload()
+            constructionRenderer.primitiveData.upload()
             cameraUniforms.upload()
             constructionRenderer.hypUniforms.upload()
             val hypGeometry = constructionRenderer.geometry
