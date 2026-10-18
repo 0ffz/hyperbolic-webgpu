@@ -130,7 +130,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         // Point rendering: disc of POINT_RADIUS_PX with a POINT_BORDER_PX border, both edges AA'd
         float4 fillColor = input.color;
         float4 borderColor = float4(0, 0, 0, 1);
-        float distancePx = length(input.fragUV - 0.5f) / uvPerPx;
+        float distancePx = length(input.fragUV - 0.5) / uvPerPx;
         // Coverage of the whole disc, and how far we are into the border (0 = fill, 1 = border)
         float discAlpha = saturate(0.5 - (distancePx - POINT_RADIUS_PX));
         float borderMix = saturate(0.5 + (distancePx - (POINT_RADIUS_PX - POINT_BORDER_PX)));

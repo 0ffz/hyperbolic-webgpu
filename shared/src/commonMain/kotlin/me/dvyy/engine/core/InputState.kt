@@ -6,6 +6,9 @@ import korlibs.math.geom.Vector2F
 abstract class InputState {
     var cursorPos: Vector2F = Vector2F.ZERO
         protected set
+    var cursorDelta: Vector2F = Vector2F.ZERO
+        protected set
+    var cursorScroll: Vector2F = Vector2F.ZERO
     var isLeftClick: Boolean = false
         protected set
     var isRightClick: Boolean = false
@@ -55,4 +58,5 @@ data class KeyPress(
 enum class InputEvent {
     MOUSE_MOVE,
     MOUSE_BUTTON,
+    SCROLL,
 }

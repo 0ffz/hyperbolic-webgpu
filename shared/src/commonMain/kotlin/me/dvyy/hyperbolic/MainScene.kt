@@ -1,6 +1,8 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
+import korlibs.math.geom.Angle
+import korlibs.math.geom.Matrix4
 import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.Geometry
 import me.dvyy.engine.core.LoadOp
@@ -11,6 +13,7 @@ import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -114,7 +117,7 @@ fun Scene.hyperbolicGeometryScene() {
                 }
 
                 Tool.MoveTriangle -> {
-                    val dragStartLocation = viewport.pxToHyperbolic(click)
+                    val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
                     var handle: PrimitiveHandle<*>? = null
                     construction.forEach<Primitive.Triangle> { h, name, constructed ->
                         handle = h
@@ -127,7 +130,10 @@ fun Scene.hyperbolicGeometryScene() {
                     }
                 }
 
-                Tool.Point -> construction.freePoint(viewport.pxToHyperbolic(click))
+                Tool.Point -> {
+                    val pt = viewport.pxToHyperbolic(click) ?: return@let
+                    construction.freePoint(pt)
+                }
                 Tool.Triangle -> {
                     val nearby = pointNear(click) ?: return@let
                     selectedPoints += nearby
@@ -143,7 +149,7 @@ fun Scene.hyperbolicGeometryScene() {
         }
         val input = engine.inputState
         dragCallback?.let {
-            val currPos = viewport.pxToHyperbolic(input.cursorPos)
+            val currPos = viewport.pxToHyperbolic(input.cursorPos) ?: return@let
             it(currPos)
             if(!input.isLeftClick) dragCallback = null
         }
@@ -157,7 +163,7 @@ fun Scene.hyperbolicGeometryScene() {
         // Projection may have been toggled by the GUI this frame
         viewport.update(windowSize)
         cameraUniforms.edit {
-            matrix.write(viewport.matrix)
+            matrix.write(viewport.viewProjectionMatrix)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
     }
@@ -174,9 +180,17 @@ fun Scene.hyperbolicGeometryScene() {
                 gui.withClick(cursorPos)
             }
         }
+        onScroll {
+            viewport.zoom(-cursorScroll.y)
+        }
         onCursorMove {
+            if(gui.wantsMouse) return@onCursorMove
+
 //            if (released) selectedIndex = -1
-            if (isLeftClick && !gui.wantsMouse) {
+            if(isRightClick) {
+                viewport.rotate3D(cursorDelta)
+            }
+            if (isLeftClick) {
                 // TODO ensure inside poincare disk
                 val pos = viewport.pxToHyperbolic(cursorPos)
 //                if (started) {

@@ -176,6 +176,10 @@ class InputContext {
     fun onCursorClick(block: InputState.() -> Unit) {
         map[InputEvent.MOUSE_BUTTON] = block
     }
+
+    fun onScroll(block: InputState.() -> Unit) {
+        map[InputEvent.SCROLL] = block
+    }
 }
 
 

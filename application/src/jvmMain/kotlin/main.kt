@@ -3,12 +3,10 @@ import io.ygdrasil.webgpu.glfwContextRenderer
 import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2I
 import korlibs.math.geom.toFloat
+import korlibs.math.geom.vec
+import korlibs.math.geom.vec2
 import kotlinx.coroutines.runBlocking
-import me.dvyy.engine.core.Engine
-import me.dvyy.engine.core.InputEvent
-import me.dvyy.engine.core.InputState
-import me.dvyy.engine.core.KeyPress
-import me.dvyy.engine.core.Scene
+import me.dvyy.engine.core.*
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*
 
@@ -43,7 +41,13 @@ fun main() {
                 )
             }
 
+            fun onScroll(xOffset: Double, yOffset: Double) {
+                cursorScroll = vec(xOffset.toFloat(), yOffset.toFloat())
+                receiveEvent(InputEvent.SCROLL)
+            }
+
             fun onMouseMove(x: Double, y: Double) {
+                cursorDelta = Vector2D(x, y).toFloat() - cursorPos
                 cursorPos = Vector2D(x, y).toFloat()
                 receiveEvent(InputEvent.MOUSE_MOVE)
             }
@@ -81,8 +85,8 @@ fun main() {
         glfwSetMouseButtonCallback(glfwContext.windowHandler) { _, button, action, modifiers -> glfwInputState.onMouseButton(button, action) }
         glfwSetCursorPosCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onMouseMove(x, y) }
         glfwSetKeyCallback(glfwContext.windowHandler) { _, key, scancode, action, mods -> glfwInputState.onKey(key, scancode, action, mods) }
+        glfwSetScrollCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onScroll(x, y) }
         glfwShowWindow(glfwContext.windowHandler)
-
         // Handle resizing
         glfwSetWindowAttrib(glfwContext.windowHandler, GLFW_RESIZABLE, GLFW_TRUE)
         glfwSetFramebufferSizeCallback(glfwContext.windowHandler) { window, width, height ->
