@@ -10,14 +10,14 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.set
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
+import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import me.dvyy.hyperbolic.render.structs.*
 
 class ConstructionRenderer(
-    private val cameraUniforms: UniformBuffer<CameraUniforms>,
+    private val cameraUniforms: UniformBuffer<Camera>,
     private val construction: Construction,
     private val viewport: Viewport,
     private val gpuResources: GPUResourceManager,

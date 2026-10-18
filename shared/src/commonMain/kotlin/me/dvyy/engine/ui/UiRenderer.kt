@@ -3,10 +3,10 @@ package me.dvyy.engine.ui
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.instance
 import me.dvyy.engine.core.set
-import me.dvyy.hyperbolic.render.structs.CameraUniforms
+import me.dvyy.generated.shaders.Camera
 
 class UiRenderer(
-    private val cameraUniforms: UniformBuffer<CameraUniforms>,
+    private val cameraUniforms: UniformBuffer<Camera>,
     val buffers: UiResources
 ) {
     val material = UiMaterial.instance {

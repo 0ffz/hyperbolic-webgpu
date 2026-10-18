@@ -14,6 +14,9 @@ import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.generated.shaders.Camera
+import me.dvyy.generated.shaders.modelViewProjectionMatrix
+import me.dvyy.generated.shaders.viewport
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -24,9 +27,6 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
-import me.dvyy.hyperbolic.render.structs.CameraUniforms
-import me.dvyy.hyperbolic.render.structs.matrix
-import me.dvyy.hyperbolic.render.structs.viewport
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolPanel
 import me.dvyy.hyperbolic.ui.viewPanel
@@ -45,7 +45,7 @@ fun Scene.hyperbolicGeometryScene() {
         add("cw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4).inverse() * LorentzMatrix.yAxisTranslation(1f)))
         clearHistory()
     }
-    val cameraUniforms = gpuResources.uniformBuffer(CameraUniforms)
+    val cameraUniforms = gpuResources.uniformBuffer(Camera)
     val uiRenderer = UiRenderer(cameraUniforms, UiResources(gpuResources, resources))
     val constructionRenderer = ConstructionRenderer(cameraUniforms, construction, viewport, gpuResources, resources)
 
@@ -163,7 +163,7 @@ fun Scene.hyperbolicGeometryScene() {
         // Projection may have been toggled by the GUI this frame
         viewport.update(windowSize)
         cameraUniforms.edit {
-            matrix.write(viewport.viewProjectionMatrix)
+            modelViewProjectionMatrix.write(viewport.viewProjectionMatrix)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
     }

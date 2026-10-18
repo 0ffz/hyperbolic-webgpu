@@ -1,3 +1,4 @@
+import "../host";
 import "../hyperbolic";
 import "../uniforms";
 import "../vertexHelpers";
@@ -36,6 +37,7 @@ struct VertexInput {
     int planesIndex : PLANES;
 };
 
+[HostStruct("storage")]
 struct HypQuad {
     float4 rect;
     float4 color;
@@ -56,6 +58,7 @@ interface Primitive {
     // static This load(ByteAddressBuffer buf, uint offset);
 }
 
+[HostStruct("packed")]
 struct HypTriangle : Primitive {
     float3 n0, n1, n2;
     // static This load(ByteAddressBuffer b, uint o) { return b.Load<HypTriangle>(o); }

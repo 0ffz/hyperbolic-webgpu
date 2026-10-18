@@ -7,7 +7,8 @@ import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
 import me.dvyy.engine.core.MaterialDefinition
 import me.dvyy.engine.core.resources.ShaderDefinition
-import me.dvyy.hyperbolic.render.structs.CameraUniforms
+import me.dvyy.generated.shaders.Camera
+import me.dvyy.generated.shaders.UiQuad
 
 object UiMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(UiShader.vertexCode, UiShader.vertexEntryPoint),
@@ -19,7 +20,7 @@ object UiMaterial : MaterialDefinition(
         cullMode = GPUCullMode.None
     )
 ) {
-    val camera = uniform(0, 0, CameraUniforms)
+    val camera = uniform(0, 0, Camera)
     val quads = storage(0, 1, UiQuad)
     val texture = texture(1, 1)
     val sampler = sampler(2, 1)

@@ -1,6 +1,8 @@
+import "../host";
 import "../uniforms";
 import "../vertexHelpers";
 
+[HostStruct("storage")]
 struct UiQuad {
     float4 rect;
     float4 color;

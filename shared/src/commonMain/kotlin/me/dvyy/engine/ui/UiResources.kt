@@ -8,6 +8,7 @@ import me.dvyy.engine.core.resources.ResourceOwner
 import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.resources.load
 import me.dvyy.engine.core.text.MSDFAtlas
+import me.dvyy.generated.shaders.UiQuad
 import me.dvyy.shared.generated.resources.Res
 
 class UiResources(

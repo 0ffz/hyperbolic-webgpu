@@ -29,6 +29,7 @@ import me.dvyy.engine.core.InputState
 import me.dvyy.engine.core.text.Font
 import me.dvyy.engine.structs.*
 import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.generated.shaders.*
 import kotlin.math.max
 import kotlin.math.round
 

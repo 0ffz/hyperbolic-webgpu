@@ -84,6 +84,37 @@ val compileSlangShaders = tasks.register("compileSlangShaders") {
     }
 }
 
+val slangCodegen by configurations.creating {
+    isCanBeConsumed = false
+    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
+}
+
+dependencies {
+    slangCodegen(projects.slangCodegen)
+}
+
+val generateShaderStructs = tasks.register<JavaExec>("generateShaderStructs") {
+    description = "Generate Kotlin structs and enums from [HostStruct] declarations in slang shaders"
+    val shadersDir = file("shaders")
+    val shaders = fileTree(shadersDir) { include("**/*.slang") }
+    val outputDir = layout.buildDirectory.dir("generated/source/shaderStructs/kotlin")
+    val slangLibrary = slangLibrary
+
+    inputs.files(shaders).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("slangLibrary", slangLibrary)
+    outputs.dir(outputDir)
+    outputs.cacheIf { true }
+
+    classpath = slangCodegen
+    mainClass = "me.dvyy.slang.codegen.MainKt"
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(outputDir.get().asFile.path, "me.dvyy.generated.shaders", slangLibrary.get(), shadersDir.path) +
+                shaders.files.map { it.path }.sorted()
+    })
+}
+
 kotlin {
     js {
         browser {
@@ -102,6 +133,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(compileSlangShaders.map { layout.buildDirectory.dir("generated/source/shaders/kotlin") })
+            kotlin.srcDir(generateShaderStructs)
             dependencies {
                 api(libs.wgpu4k)
                 api(libs.korge.foundation)
