@@ -36,16 +36,67 @@ class UniformBuffer<T>(
     }
 }
 
-class StorageBuffer<T>(
-    val struct: Struct<T>,
+/**
+ * A [segment] mirrored into a storage [buffer], which can be filled by appending from the start.
+ * Subclasses decide how appended data is laid out.
+ */
+abstract class AppendBuffer(
     val segment: MemorySegment,
     val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
 ) : Uploading {
     val byteSize get() = segment.byteSize
+    var dirty = true
+
+    /** Bytes appended since the last [clear], the next append starts here. */
+    var usedBytes = 0
+        private set
+
+    /** Lets appends start from the beginning again, old data stays in place until overwritten. */
+    fun clear() {
+        usedBytes = 0
+        dirty = true
+    }
+
+    /** Reserves [bytes] at the end of the appended data, returning their byte offset. */
+    @PublishedApi
+    internal fun reserve(bytes: Int): Int {
+        val offset = usedBytes
+        if ((offset + bytes).toULong() > byteSize) {
+            throw IndexOutOfBoundsException("Appending $bytes bytes at $offset overflows buffer of $byteSize bytes")
+        }
+        usedBytes = offset + bytes
+        dirty = true
+        return offset
+    }
+
+    context(render: RenderStage)
+    override fun upload() {
+        if (dirty) {
+            render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
+            dirty = false
+        }
+    }
+}
+
+class StorageBuffer<T>(
+    val struct: Struct<T>,
+    segment: MemorySegment,
+    buffer: GPUBuffer,
+    bufferHandle: BufferHandle,
+) : AppendBuffer(segment, buffer, bufferHandle) {
     val itemSize = struct.stride
     val count: Int = (segment.byteSize / itemSize.toULong()).toInt()
-    var dirty = true
+
+    /** Number of items appended since the last [clear]. */
+    val size get() = usedBytes / itemSize
+
+    /** Appends an item after the last one, writing it with [block]. */
+    inline fun append(block: context(MemorySegment) Ref<T>.() -> Unit): Ref<T> {
+        val ref = Ref<T>(reserve(itemSize))
+        block(segment, ref)
+        return ref
+    }
 
     /** Ref to the item at [index], usable inside [edit] or [forEach]. */
     operator fun get(index: Int): Ref<T> {
@@ -68,12 +119,24 @@ class StorageBuffer<T>(
         dirty = true
         for (i in 0..<count) block(segment, Ref(i * itemSize))
     }
+}
 
-    context(render: RenderStage)
-    override fun upload() {
-        if (dirty) {
-            render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
-            dirty = false
-        }
+/**
+ * Structs of any type packed back to back, read by byte offset from a Slang `ByteAddressBuffer`.
+ *
+ * [Ref] only tags its offset with a type at compile time, so each append can pick its own struct
+ * and gets back a ref exposing that struct's fields.
+ */
+class ByteAddressBuffer(
+    segment: MemorySegment,
+    buffer: GPUBuffer,
+    bufferHandle: BufferHandle,
+) : AppendBuffer(segment, buffer, bufferHandle) {
+    /** Appends a [struct] after the last one, writing it with [block]. */
+    inline fun <T> append(struct: Struct<T>, block: context(MemorySegment) Ref<T>.() -> Unit): Ref<T> {
+        // Byte address loads read whole words, so 4 byte alignment is enough regardless of the struct's WGSL alignment
+        val ref = Ref<T>(reserve((struct.byteSize + 3) and 3.inv()))
+        block(segment, ref)
+        return ref
     }
 }

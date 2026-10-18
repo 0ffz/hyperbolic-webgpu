@@ -12,8 +12,8 @@ data class HyperbolicPoint(
     val x: Float,
     val y: Float,
 ): Primitive {
-    override val normalCount: Int = 0 // Points don't emit any normals
-    override fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>) = Unit
+    override val byteSize: Int = 0 // Points don't emit any normals
+    override fun writeData(index: Int, storage: StorageBuffer<Vec3fStruct>) = Unit
 
     val t: Float = sqrt(x * x + y * y + 1f)
 

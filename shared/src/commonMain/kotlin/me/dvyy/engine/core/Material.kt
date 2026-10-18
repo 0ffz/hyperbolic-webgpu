@@ -1,6 +1,7 @@
 package me.dvyy.engine.core
 
 import io.ygdrasil.webgpu.*
+import me.dvyy.engine.buffers.ByteAddressBuffer
 import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.resources.Handle
@@ -36,6 +37,10 @@ abstract class MaterialDefinition(
         return Bind.Storage(group, bind)
     }
 
+    fun byteAddress(bind: Int, group: Int): Bind.Storage<ByteAddressBuffer> {
+        return Bind.Storage(group, bind)
+    }
+
     fun texture(bind: Int, group: Int): Bind.Texture {
         return Bind.Texture(group, bind)
     }
@@ -66,6 +71,11 @@ infix fun <T> Bind.Uniform<T>.set(buffer: UniformBuffer<T>) {
 
 context(binds: MaterialBindContext)
 infix fun <T> Bind.Storage<T>.set(buffer: StorageBuffer<T>) {
+    binds.binds += this to buffer.bufferHandle
+}
+
+context(binds: MaterialBindContext)
+infix fun Bind.Storage<ByteAddressBuffer>.set(buffer: ByteAddressBuffer) {
     binds.binds += this to buffer.bufferHandle
 }
 

@@ -33,7 +33,7 @@ class ConstructionRenderer(
         camera set cameraUniforms
         uniforms set hypUniforms
         vertices set hyperbolicQuads
-        planes set triangleNormals
+        data set triangleNormals
     }
 
     private var instanceCount = 0
@@ -46,7 +46,7 @@ class ConstructionRenderer(
             construction.primitives.forEachIndexed { index, primitive ->
                 buffer[index] {
                     normalStart = normalIndex
-                    normalCount = primitive.normalCount
+                    normalCount = primitive.byteSize
                     color(Colors.primary)
 
                     when (primitive) {
@@ -64,10 +64,10 @@ class ConstructionRenderer(
 
                         is Primitive.Geodesic -> TODO()
                     }
-                    primitive.applyNormals(normalIndex, triangleNormals)
+                    primitive.writeData(normalIndex, triangleNormals)
                 }
                 // Normals are in a separate buffer, each primitive defines how many it needs, we increment them here indepenent from idnex
-                normalIndex += primitive.normalCount
+                normalIndex += primitive.byteSize
             }
             instanceCount = construction.primitives.size
         }

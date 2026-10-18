@@ -7,6 +7,7 @@ import korlibs.image.format.PNG
 import korlibs.io.lang.portableSimpleName
 import korlibs.math.geom.SizeI
 import kotlinx.coroutines.withContext
+import me.dvyy.engine.buffers.ByteAddressBuffer
 import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.AppDispatchers
@@ -131,6 +132,14 @@ class GPUResourceManager(
         val data = memorySegmentOf(count * struct.stride)
         val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
         return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
+    }
+
+    context(resources: ResourceScope)
+    fun byteAddressBuffer(byteSize: Int): ByteAddressBuffer {
+        require(byteSize % 4 == 0) { "ByteAddressBuffer size must be a multiple of 4, was $byteSize" }
+        val data = memorySegmentOf(byteSize)
+        val gpuBuffer = buffer("ByteAddressBuffer", setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap())
+        return ByteAddressBuffer(data, resolve(gpuBuffer), gpuBuffer)
     }
 
     context(resources: ResourceScope)

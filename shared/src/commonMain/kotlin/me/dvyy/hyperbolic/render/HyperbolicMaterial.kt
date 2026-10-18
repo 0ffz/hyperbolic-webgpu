@@ -29,7 +29,7 @@ object HyperbolicMaterial : MaterialDefinition(
     val camera = uniform(0, 0, CameraUniforms)
     val uniforms = uniform(0, 1, HyperbolicUniforms)
     val vertices = storage(1, 1, HypQuad)
-    val planes = storage(2, 1, Vec3fStruct)
+    val data = storage(2, 1, Vec3fStruct)
 }
 
 object HyperbolicUniforms : Struct<HyperbolicUniforms> {

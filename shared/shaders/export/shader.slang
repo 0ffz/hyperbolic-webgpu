@@ -8,6 +8,10 @@ static const float STROKE_PX = 6;
 static const float POINT_RADIUS_PX = 8;
 static const float POINT_BORDER_PX = 2;
 
+enum ElementType : uint {
+    Triangle = 0,
+    Point = 1,
+};
 
 struct TrianglePlanes {
     HyperbolicPoint n0;
@@ -18,8 +22,8 @@ struct TrianglePlanes {
 struct Material {
     ProjectionType projection;
     StructuredBuffer<HypQuad> vertexBuffer;
-    /* Buffer for the normals of each plane representing a hyperbolic line on the hyperboloid. */
-    StructuredBuffer<HyperbolicPoint> lineNormals;
+    /* Data buffer for rendered objects. Instance of [Primitive], though byte lengths vary and thus must be accessed by exact byte not index. */
+    ByteAddressBuffer data;
 }
 
 ParameterBlock<Camera> camera;
@@ -35,22 +39,27 @@ struct VertexInput {
 struct HypQuad {
     float4 rect;
     float4 color;
-    int normalStart;
-    int normalCount;
+    int dataOffset;
+    ElementType type;
 }
 
 struct VertexOutput {
     float4 position : SV_Position;
-    // [vk::location(0)]
     float2 fragUV;
-    // [vk::location(1)]
     float2 fragPosition;
-    nointerpolation float3 n0;
-    nointerpolation float3 n1;
-    nointerpolation float3 n2;
+    nointerpolation uint dataOffset;
     float4 color;
-    ElementType type;
+    nointerpolation ElementType type;
 };
+
+interface Primitive {
+    // static This load(ByteAddressBuffer buf, uint offset);
+}
+
+struct HypTriangle : Primitive {
+    float3 n0, n1, n2;
+    // static This load(ByteAddressBuffer b, uint o) { return b.Load<HypTriangle>(o); }
+}
 
 [shader("vertex")]
 VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_InstanceID) {
@@ -64,14 +73,16 @@ VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_Instance
     output.fragUV = uv;
     output.fragPosition = modelPos;
     output.color = input.color;
-    if (input.normalCount == 3) {
-        output.n0 = material.lineNormals[input.normalStart].position;
-        output.n1 = material.lineNormals[input.normalStart + 1].position;
-        output.n2 = material.lineNormals[input.normalStart + 2].position;
-        output.type = ElementType.Triangle;
-    } else {
-        output.type = ElementType.Point;
-    }
+    output.dataOffset = input.dataOffset;
+    output.type = input.type;
+    // if (input.normalCount == 3) {
+    // output.n0 = material.lineNormals[input.normalStart].position;
+    // output.n1 = material.lineNormals[input.normalStart + 1].position;
+    // output.n2 = material.lineNormals[input.normalStart + 2].position;
+    // output.type = ElementType.Triangle;
+    // } else {
+    // output.type = ElementType.Point;
+    // }
     return output;
 }
 // Minkowski inner product
@@ -85,10 +96,6 @@ enum ProjectionType : uint {
     PoincareDisk = 0,
     UpperHalfPlane = 1,
 };
-enum ElementType : uint {
-    Triangle = 0,
-    Point = 1,
-};
 
 Projection getProjection(ProjectionType projectionType) {
     switch (projectionType) {
@@ -98,6 +105,7 @@ Projection getProjection(ProjectionType projectionType) {
         return PoincareDiskProjection();
     }
 }
+
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
     let projection = getProjection(material.projection);
@@ -110,21 +118,23 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float unitsPerPx = length(ddx(input.fragPosition));
     // Hyperbolic stroke width that is STROKE_PX wide at the disk centre (metric factor 2 there)
     float strokeH = STROKE_PX * 2.0 * unitsPerPx;
-
-    // Signed hyperbolic distance to the nearest edge, >= 0 inside the triangle
-    float dist = min(min(distanceToLine(p, input.n0), distanceToLine(p, input.n1)), distanceToLine(p, input.n2));
-    // Hyperbolic units per pixel *at this fragment* (grows towards the boundary)
-    float hypPerPx = length(float2(ddx(dist), ddy(dist)));
     // Quad uv units per pixel, for point rendering
     float uvPerPx = length(ddx(input.fragUV));
 
+    var triangle = material.data.Load<HypTriangle>(input.dataOffset); // for points this reads garbage data but is ignored, placed here so derivative isn't causing issue in if statement.
+    float dist = min(min(distanceToLine(p, triangle.n0), distanceToLine(p, triangle.n1)), distanceToLine(p, triangle.n2));
+    // Hyperbolic units per pixel *at this fragment* (grows towards the boundary)
+    float hypPerPx = length(float2(ddx(dist), ddy(dist)));
+
     if (input.type == ElementType.Triangle) {
-        float distPx = dist / hypPerPx;                 // px from the triangle's edge
-        float widthPx = strokeH / hypPerPx;             // stroke width in px here: 16 at centre, -> 0 at boundary
-        float outside = saturate(0.5 - distPx);         // AA'd triangle edge (replaces the sign test + discard)
+        // Signed hyperbolic distance to the nearest edge, >= 0 inside the triangle
+        float distPx = dist / hypPerPx;         // px from the triangle's edge
+        float widthPx = strokeH / hypPerPx;     // stroke width in px here: 16 at centre, -> 0 at boundary
+        float outside = saturate(0.5 - distPx); // AA'd triangle edge (replaces the sign test + discard)
         float inStroke = saturate(0.5 - (distPx - widthPx));
         float alpha = lerp(0.1, 1.0, inStroke) * (1.0 - outside);
-        if (alpha <= 0.0) discard;
+        if (alpha <= 0.0)
+            discard;
         return float4(input.color.xyz, alpha * input.color.a);
     } else {
         // Point rendering: disc of POINT_RADIUS_PX with a POINT_BORDER_PX border, both edges AA'd
@@ -136,7 +146,8 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float borderMix = saturate(0.5 + (distancePx - (POINT_RADIUS_PX - POINT_BORDER_PX)));
         float4 color = lerp(fillColor, borderColor, borderMix);
         float alpha = color.a * discAlpha;
-        if (alpha <= 0.0) discard;
+        if (alpha <= 0.0)
+            discard;
         return float4(color.rgb, alpha);
     }
 }

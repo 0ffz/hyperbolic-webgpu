@@ -5,12 +5,12 @@ import me.dvyy.engine.structs.Vec3fStruct
 import me.dvyy.engine.structs.invoke
 
 sealed interface Primitive {
-    val normalCount: Int
-    fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>)
+    val byteSize: Int
+    fun writeData(index: Int, storage: StorageBuffer<Vec3fStruct>)
 
     data class Triangle(val a: HyperbolicPoint, val b: HyperbolicPoint, val c: HyperbolicPoint) : Primitive {
-        override val normalCount: Int = 3
-        override fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>) {
+        override val byteSize: Int = 3
+        override fun writeData(index: Int, storage: StorageBuffer<Vec3fStruct>) {
             storage.edit {
                 //TODO write out how this ensures inwards facing normals
                 val p0 = a
@@ -30,8 +30,8 @@ sealed interface Primitive {
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint): Primitive {
-        override val normalCount: Int = 1
-        override fun applyNormals(index: Int, storage: StorageBuffer<Vec3fStruct>) {
+        override val byteSize: Int = 1
+        override fun writeData(index: Int, storage: StorageBuffer<Vec3fStruct>) {
             storage.edit {
                 it[index](a crossM b)
             }
