@@ -105,6 +105,7 @@ float3 crossM(float3 a, float3 b) {
 enum ProjectionType : uint {
     PoincareDisk = 0,
     UpperHalfPlane = 1,
+    Hyperboloid = 2,
 };
 
 Projection getProjection(ProjectionType projectionType) {

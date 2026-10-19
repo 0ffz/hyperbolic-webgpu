@@ -5,7 +5,7 @@ import me.dvyy.hyperbolic.editor.Viewport
 
 fun TinyGUI.viewPanel(viewport: Viewport) {
     panel("View") {
-        text("Projection: " + if (viewport.isDisk) "Disk" else "Plane")
+        text("Projection: ${viewport.projection.name}")
         button("Toggle projection") {
             viewport.toggleProjection()
         }

@@ -20,8 +20,6 @@ class Viewport {
     var projection: Projection = Projection.PoincareDisk
         private set
 
-    val isDisk get() = projection == Projection.PoincareDisk
-
     var viewMatrix: Matrix4 = Matrix4.IDENTITY
         private set
     var projectionMatrix: Matrix4 = Matrix4.IDENTITY
@@ -39,37 +37,47 @@ class Viewport {
     val unitsPerPx get() = 2f / min(width, height)
 
     fun toggleProjection() {
-        projection = if (isDisk) Projection.UpperHalfPlane else Projection.PoincareDisk
+        projection = when(projection) {
+            Projection.UpperHalfPlane -> Projection.PoincareDisk
+            Projection.PoincareDisk -> Projection.Hyperboloid
+            Projection.Hyperboloid -> Projection.UpperHalfPlane
+        }
     }
 
     fun update(windowSize: Vector2I) {
         width = windowSize.x.toFloat()
         height = windowSize.y.toFloat()
-        val fov = 70.degrees
-        val f = (1 / tan(fov / 2)).toFloat()
-        val aspect = width / height
-        val far = 100f
-        val near = 0.1f
-        projectionMatrix = Matrix4.fromRows(
-            f / aspect, 0f, 0f, 0f,
-            0f, f, 0f, 0f,
-            0f, 0f, far / (near - far), near * far / (near - far),
-            0f, 0f, -1f, 0f
-        )
-        val eye = vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
-        val target = vec(0f, 0f, 0f) // Center/Target position
-        val up = vec(0f, 0f, 1f)  // Up vector
-        val z = (eye - target).normalized()
-        val x = (up cross z).normalized()
-        val y = (z cross x).normalized()
-        viewMatrix = Matrix4.fromRows(
-            x.x, x.y, x.z, -x.dot(eye),
-            y.x, y.y, y.z, -y.dot(eye),
-            z.x, z.y, z.z, -z.dot(eye),
-            0f, 0f, 0f, 1f,
-        )
-        viewMatrix = Matrix4.IDENTITY //TODO remove, temporary testing
-        projectionMatrix = projectionMatrix() //TODO remove, temporary testing
+        when(projection) {
+            Projection.Hyperboloid -> {
+                val fov = 70.degrees
+                val f = (1 / tan(fov / 2)).toFloat()
+                val aspect = width / height
+                val far = 100f
+                val near = 0.1f
+                projectionMatrix = Matrix4.fromRows(
+                    f / aspect, 0f, 0f, 0f,
+                    0f, f, 0f, 0f,
+                    0f, 0f, far / (near - far), near * far / (near - far),
+                    0f, 0f, -1f, 0f
+                )
+                val eye = vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
+                val target = vec(0f, 0f, 0f) // Center/Target position
+                val up = vec(0f, 0f, 1f)  // Up vector
+                val z = (eye - target).normalized()
+                val x = (up cross z).normalized()
+                val y = (z cross x).normalized()
+                viewMatrix = Matrix4.fromRows(
+                    x.x, x.y, x.z, -x.dot(eye),
+                    y.x, y.y, y.z, -y.dot(eye),
+                    z.x, z.y, z.z, -z.dot(eye),
+                    0f, 0f, 0f, 1f,
+                )
+            }
+            else -> {
+                viewMatrix = Matrix4.IDENTITY
+                projectionMatrix = projectionMatrix()
+            }
+        }
         viewProjectionMatrix = projectionMatrix * viewMatrix
         viewProjectionInverse = viewProjectionMatrix.inverted()
     }

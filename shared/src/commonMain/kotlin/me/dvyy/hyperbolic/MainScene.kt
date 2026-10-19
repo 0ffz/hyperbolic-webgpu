@@ -15,6 +15,7 @@ import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.generated.shaders.Camera
+import me.dvyy.generated.shaders.ProjectionType
 import me.dvyy.generated.shaders.modelViewProjectionMatrix
 import me.dvyy.generated.shaders.viewport
 import me.dvyy.hyperbolic.editor.Viewport
@@ -23,6 +24,7 @@ import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expression
 import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
@@ -158,7 +160,11 @@ fun Scene.hyperbolicGeometryScene() {
         if (!engine.inputState.isLeftClick) construction.commit()
 
         constructionRenderer.hypUniforms.edit {
-            projection = if (viewport.isDisk) 0 else 1
+            projection = when(viewport.projection) {
+                Projection.PoincareDisk -> ProjectionType.PoincareDisk
+                Projection.UpperHalfPlane -> ProjectionType.UpperHalfPlane
+                Projection.Hyperboloid -> ProjectionType.Hyperboloid
+            }.id
         }
         // Projection may have been toggled by the GUI this frame
         viewport.update(windowSize)

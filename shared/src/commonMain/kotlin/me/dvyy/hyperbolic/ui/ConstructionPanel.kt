@@ -31,8 +31,8 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         // Only points are drag sources, so slots only ever receive point handles
                         dragSource(name, handle)
                         val pt = constructed
-                        dragFloat("x", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) })
-                        dragFloat("y", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) })
+                        dragFloat("", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) })
+                        dragFloat("", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) })
                     }
 
                     is Primitive.Triangle -> {
