@@ -10,6 +10,7 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.set
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.Tailwind
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -41,18 +42,13 @@ class ConstructionRenderer(
     fun updateConstructionBuffers() {
         val proj = viewport.projection
         primitiveData.clear()
+        hyperbolicQuads.clear()
         hyperbolicQuads.edit { buffer ->
-            construction.primitives.forEachIndexed { index, primitive ->
-                buffer[index] {
-                    color(Colors.primary)
-
+            construction.primitives.forEach { primitive ->
+                if (primitive is HyperbolicPoint) return@forEach
+                buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
-                            type = ElementType.Point
-                            dataOffset = 0
-                            val center = proj.project(primitive)
-                            val topLeft = center.vec.minus(Vector2F(0.1f, 0.1f))
-                            rect(topLeft.x, topLeft.y, 0.2f, 0.2f)
                         }
 
                         is Primitive.Triangle -> {
@@ -65,11 +61,43 @@ class ConstructionRenderer(
                                 n2(e2)
                             }.offset
                             val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
-                            val pad = 2f * viewport.unitsPerPx   // room for the AA fringe outside the edge
+                            val strokePx = 6f;
+                            val pad = strokePx * viewport.unitsPerPx   // room for the AA fringe outside the edge
                             rect(bounds.min.x - pad, bounds.min.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad)
+                            style {
+                                fill(Colors.primary.copy(a = 0.1))
+                                outline(Colors.primary)
+                            }
                         }
 
                         is Primitive.Geodesic -> TODO()
+                        Primitive.Background -> {
+                            type = ElementType.Circle
+                            rect(-1.1f, -1.1f, 2.2f, 2.2f)
+                            style.fill(Tailwind.zinc.s300)
+                            style.outline(Tailwind.zinc.s300)
+                        }
+                    }
+                }
+            }
+            construction.primitives.forEach { primitive ->
+                if (primitive !is HyperbolicPoint) return@forEach
+                buffer.append {
+                    when (primitive) {
+                        is HyperbolicPoint -> {
+                            type = ElementType.Point
+                            dataOffset = 0
+                            val center = proj.project(primitive)
+                            val size = 0.025f
+                            val topLeft = center.vec.minus(Vector2F(size, size))
+                            rect(topLeft.x, topLeft.y, 2 * size, 2 * size)
+                            style {
+                                fill(Tailwind.zinc.s300)
+                                outline(Tailwind.zinc.s900)
+                            }
+                        }
+
+                        else -> {}
                     }
                 }
             }

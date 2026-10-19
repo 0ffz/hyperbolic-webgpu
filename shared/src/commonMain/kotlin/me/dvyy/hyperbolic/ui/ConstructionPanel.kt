@@ -22,6 +22,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                     is Primitive.Triangle -> Lucide.TriangleRight
                     is HyperbolicPoint -> Lucide.CircleDot
                     is Primitive.Geodesic -> TODO()
+                    Primitive.Background -> { return@horizontal }
                 }
                 text("$icon $name: ", alignToFrame = true)
                 when (constructed) {

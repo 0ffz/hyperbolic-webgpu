@@ -68,6 +68,8 @@ class Viewport {
             z.x, z.y, z.z, -z.dot(eye),
             0f, 0f, 0f, 1f,
         )
+        viewMatrix = Matrix4.IDENTITY //TODO remove, temporary testing
+        projectionMatrix = projectionMatrix() //TODO remove, temporary testing
         viewProjectionMatrix = projectionMatrix * viewMatrix
         viewProjectionInverse = viewProjectionMatrix.inverted()
     }

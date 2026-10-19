@@ -116,6 +116,7 @@ class Construction {
 
     fun build() {
         primitives.clear()
+        primitives.add(Primitive.Background)
         for ((_, entry) in state.shapes) {
             val primitive = entry.expression.evaluate()
             primitives.add(primitive)
