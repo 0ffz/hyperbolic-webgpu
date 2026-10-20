@@ -85,7 +85,7 @@ VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_Instance
     // TODO generate position for each vertex id
     var uv = getQuadVertexUV(vertexId);
     float2 modelPos = input.rect.xy + (uv * input.rect.zw);
-    float4 position = mul(camera.modelViewProjectionMatrix, float4(modelPos, 0, 1));
+    float4 position = float4(modelPos, camera.modelViewProjectionMatrix._11 * 0, 1);
     output.position = position;
     output.fragUV = uv;
     output.fragPosition = modelPos;
@@ -153,9 +153,10 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float borderMix = saturate(0.5 + (distancePx - (POINT_RADIUS_PX - POINT_BORDER_PX)));
         float4 color = lerp(fillColor, borderColor, borderMix);
         float alpha = color.a * discAlpha;
-        if (alpha <= 0.0)
-            discard;
-        return float4(color.rgb, alpha);
+        return float4(1,0,0, 1);
+//        if (alpha <= 0.0)
+//            discard;
+//        return float4(color.rgb, alpha);
 //        float dist = (0.5 - length(input.fragUV - 0.5));
 //        return shadeSDF(dist, uvPerPx, POINT_BORDER_PX * uvPerPx, fillColor, borderColor);
     }

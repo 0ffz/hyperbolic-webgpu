@@ -1,9 +1,6 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
-import korlibs.math.geom.Angle
-import korlibs.math.geom.Matrix4
-import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.Geometry
 import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.core.Scene
@@ -13,11 +10,12 @@ import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.generated.shaders.Camera
 import me.dvyy.generated.shaders.ProjectionType
 import me.dvyy.generated.shaders.modelViewProjectionMatrix
 import me.dvyy.generated.shaders.viewport
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -42,7 +40,7 @@ fun Scene.hyperbolicGeometryScene() {
     val colorTarget = graph.swapchainTarget
     val construction = Construction().apply {
         val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
-        freePoint(HyperbolicPoint(-1f,-1f))
+        freePoint(HyperbolicPoint(-1f, -1f))
         add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
         add("cw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4).inverse() * LorentzMatrix.yAxisTranslation(1f)))
         clearHistory()
@@ -76,11 +74,11 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     /** Closest point within [radius] pixels of [px], measured on screen so far-away points stay grabbable. */
-    fun pointNear(px: Vector2F, radius: Float = 24f): PrimitiveHandle<HyperbolicPoint>? {
+    fun pointNear(px: Vec2<Px>, radius: Float = 24f): PrimitiveHandle<HyperbolicPoint>? {
         var closest: PrimitiveHandle<HyperbolicPoint>? = null
         var closestDist = radius
         construction.forEach<HyperbolicPoint> { handle, _, point ->
-            val dist = viewport.hyperbolicToPx(point).distanceTo(px)
+            val dist = viewport.hyperbolicToPx(point).vec.distanceTo(px.vec)
             if (dist <= closestDist) {
                 closest = handle
                 closestDist = dist
@@ -92,6 +90,7 @@ fun Scene.hyperbolicGeometryScene() {
     val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     var currentTool = Tool.Point
     val selectedPoints = mutableListOf<PrimitiveHandle<HyperbolicPoint>>()
+
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
     onUpdate {
@@ -128,7 +127,7 @@ fun Scene.hyperbolicGeometryScene() {
                     val originalState = construction.state
                     dragCallback = callback@{ pos ->
                         val transformation = LorentzMatrix.translation(dragStartLocation, pos)
-                        construction.applyTransform(handle,originalState, transformation)
+                        construction.applyTransform(handle, originalState, transformation)
                     }
                 }
 
@@ -136,31 +135,32 @@ fun Scene.hyperbolicGeometryScene() {
                     val pt = viewport.pxToHyperbolic(click) ?: return@let
                     construction.freePoint(pt)
                 }
+
                 Tool.Triangle -> {
                     val nearby = pointNear(click) ?: return@let
                     selectedPoints += nearby
                     println(selectedPoints)
-                    if(selectedPoints.size == 3) {
-                        val (a,b,c) = selectedPoints
-                        construction.triangle(a,b,c)
+                    if (selectedPoints.size == 3) {
+                        val (a, b, c) = selectedPoints
+                        construction.triangle(a, b, c)
                         selectedPoints.clear()
                     }
                 }
             }
-            if(currentTool != Tool.Triangle) selectedPoints.clear()
+            if (currentTool != Tool.Triangle) selectedPoints.clear()
         }
         val input = engine.inputState
         dragCallback?.let {
-            val currPos = viewport.pxToHyperbolic(input.cursorPos) ?: return@let
+            val currPos = viewport.pxToHyperbolic(Vec2<Px>(input.cursorPos)) ?: return@let
             it(currPos)
-            if(!input.isLeftClick) dragCallback = null
+            if (!input.isLeftClick) dragCallback = null
         }
         // Everything done during one press (placing a point and dragging it, scrubbing a dragFloat, ...)
         // becomes a single undo step once the mouse is released
         if (!engine.inputState.isLeftClick) construction.commit()
 
         constructionRenderer.hypUniforms.edit {
-            projection = when(viewport.projection) {
+            projection = when (viewport.projection) {
                 Projection.PoincareDisk -> ProjectionType.PoincareDisk
                 Projection.UpperHalfPlane -> ProjectionType.UpperHalfPlane
                 Projection.Hyperboloid -> ProjectionType.Hyperboloid
@@ -190,15 +190,15 @@ fun Scene.hyperbolicGeometryScene() {
             viewport.zoom(-cursorScroll.y)
         }
         onCursorMove {
-            if(gui.wantsMouse) return@onCursorMove
+            if (gui.wantsMouse) return@onCursorMove
 
 //            if (released) selectedIndex = -1
-            if(isRightClick) {
+            if (isRightClick) {
                 viewport.rotate3D(cursorDelta)
             }
             if (isLeftClick) {
                 // TODO ensure inside poincare disk
-                val pos = viewport.pxToHyperbolic(cursorPos)
+//                val pos = viewport.pxToHyperbolic(cursorPos)
 //                if (started) {
 //                val closestPoint = hyperbolicPoints.minByOrNull {
 //                    proj.project(it).distanceTo(screenPos)

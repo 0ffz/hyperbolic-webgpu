@@ -30,6 +30,8 @@ import me.dvyy.engine.core.text.Font
 import me.dvyy.engine.structs.*
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.generated.shaders.*
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import kotlin.math.max
 import kotlin.math.round
 
@@ -62,9 +64,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     var wantsMouse = false
         private set
 
-    @PublishedApi internal var groupStart = Vector2F()
-    @PublishedApi internal var groupMax = Vector2F()
-    @PublishedApi internal var hoveredThisFrame = false
+    @PublishedApi
+    internal var groupStart = Vector2F()
+    @PublishedApi
+    internal var groupMax = Vector2F()
+    @PublishedApi
+    internal var hoveredThisFrame = false
 
     fun reset() {
         cursor = Vector2F()
@@ -117,8 +122,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     // ---- Widget identity ----
 
-    @PublishedApi internal val idStack = ArrayList<Int>().apply { add(0) }
-    @PublishedApi internal val idCounts = HashMap<Int, Int>()
+    @PublishedApi
+    internal val idStack = ArrayList<Int>().apply { add(0) }
+    @PublishedApi
+    internal val idCounts = HashMap<Int, Int>()
 
     /**
      * Identifies a widget as hash(enclosing scopes, [label]). If the same id comes up twice in one frame
@@ -129,7 +136,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * of dynamic lists in [withId] to avoid this. If that turns out to be too easy to forget or too limiting,
      * we may want something more robust (e.g. required explicit keys, or caller-owned widget state).
      */
-    @PublishedApi internal fun idFor(label: String): Int {
+    @PublishedApi
+    internal fun idFor(label: String): Int {
         val base = 31 * idStack.last() + label.hashCode()
         val n = (idCounts[base] ?: 0) + 1
         idCounts[base] = n
@@ -270,10 +278,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawRect(allocate(size), size, color, borderColor, borderWidth)
 
     /** Positions of panels that have been dragged out of the layout by their header, kept across frames. */
-    @PublishedApi internal val panelPositions = HashMap<Int, Vector2F>()
+    @PublishedApi
+    internal val panelPositions = HashMap<Int, Vector2F>()
 
     /** Where in the header a dragged panel was grabbed, so it doesn't jump to the mouse. */
-    @PublishedApi internal var panelGrabOffset = Vector2F()
+    @PublishedApi
+    internal var panelGrabOffset = Vector2F()
 
     /**
      * Titled panel laid out at the cursor, until it's dragged by its header. From then on it floats at the
@@ -336,7 +346,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return true
     }
 
-    @PublishedApi internal var buttonColors = ButtonColors.primary
+    @PublishedApi
+    internal var buttonColors = ButtonColors.primary
 
     /** Draws buttons in [block] with [colors], like ImGui's PushStyleColor/PopStyleColor. */
     inline fun withButtonColors(colors: ButtonColors, block: () -> Unit) {
@@ -378,7 +389,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     /** Open/closed state of [section]s, keyed by label since it has to survive between frames. */
-    @PublishedApi internal val sectionsOpen = mutableMapOf<Int, Boolean>()
+    @PublishedApi
+    internal val sectionsOpen = mutableMapOf<Int, Boolean>()
 
     /**
      * Collapsible header (ImGui's CollapsingHeader), [block] only runs while it's open. Returns whether it's open.
@@ -550,12 +562,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * This frame's click if it didn't land on the GUI, for the scene to handle (ImGui's !WantCaptureMouse).
      * Set in [finish], so read it after [use].
      */
-    var unhandledClick: Vector2F? = null
+    var unhandledClick: Vec2<Px>? = null
         private set
 
     fun finish() {
         // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
-        unhandledClick = clickPos.takeIf { !hoveredThisFrame && activeId == null }
+        unhandledClick = clickPos.takeIf { !hoveredThisFrame && activeId == null }?.let { Vec2(it) }
         // Drawn last so the dragged label is on top of everything
         dragLabel?.let { label ->
             val pos = inputState.cursorPos + Vector2F(12f, 12f)

@@ -116,7 +116,7 @@ class Construction {
 
     fun build() {
         primitives.clear()
-        primitives.add(Primitive.Background)
+//        primitives.add(Primitive.Background) //TODO add back once implemented on shader
         for ((_, entry) in state.shapes) {
             val primitive = entry.expression.evaluate()
             primitives.add(primitive)

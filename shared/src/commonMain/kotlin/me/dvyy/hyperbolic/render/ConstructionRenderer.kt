@@ -1,6 +1,5 @@
 package me.dvyy.hyperbolic.render
 
-import korlibs.math.geom.Vector2F
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.Geometry
 import me.dvyy.engine.core.instance
@@ -12,6 +11,7 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Tailwind
 import me.dvyy.generated.shaders.*
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
@@ -60,7 +60,7 @@ class ConstructionRenderer(
                                 n1(e1)
                                 n2(e2)
                             }.offset
-                            val bounds = proj.getBoundingRect(primitive.a, primitive.b, primitive.c)
+                            val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c)
                             val strokePx = 6f;
                             val pad = strokePx * viewport.unitsPerPx   // room for the AA fringe outside the edge
                             rect(bounds.min.x - pad, bounds.min.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad)
@@ -87,9 +87,10 @@ class ConstructionRenderer(
                         is HyperbolicPoint -> {
                             type = ElementType.Point
                             dataOffset = 0
-                            val center = proj.project(primitive)
+                            //TODO figure this out for hyperboloid model since it doesn't lay at z=0
+                            val center = viewport.worldSpaceToNDC(proj.toWorld(primitive))
                             val size = 0.025f
-                            val topLeft = center.vec.minus(Vector2F(size, size))
+                            val topLeft = center.minus(Vec2(size, size))
                             rect(topLeft.x, topLeft.y, 2 * size, 2 * size)
                             style {
                                 fill(Tailwind.zinc.s300)

@@ -149,6 +149,7 @@ kotlin {
         }
         commonTest {
             dependencies {
+                implementation(miaLibs.kotest.assertions)
                 implementation(kotlin("test"))
             }
         }

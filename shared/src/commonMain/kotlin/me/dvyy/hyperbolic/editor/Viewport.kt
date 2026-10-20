@@ -3,14 +3,15 @@ package me.dvyy.hyperbolic.editor
 import korlibs.math.PIF
 import korlibs.math.geom.*
 import me.dvyy.engine.helpers.times
+import me.dvyy.hyperbolic.model.geometry.NDC
 import me.dvyy.hyperbolic.model.geometry.Projection
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Ray3
+import me.dvyy.hyperbolic.model.geometry.Vec2
+import me.dvyy.hyperbolic.model.geometry.Vec3
+import me.dvyy.hyperbolic.model.geometry.World
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
+import kotlin.math.*
 
 /**
  * Owns the active [Projection] and the camera transform, and converts between pixels, screen space ([-1, 1]^2)
@@ -37,17 +38,17 @@ class Viewport {
     val unitsPerPx get() = 2f / min(width, height)
 
     fun toggleProjection() {
-        projection = when(projection) {
-            Projection.UpperHalfPlane -> Projection.PoincareDisk
-            Projection.PoincareDisk -> Projection.Hyperboloid
-            Projection.Hyperboloid -> Projection.UpperHalfPlane
+        projection = when (projection) {
+            Projection.PoincareDisk -> Projection.UpperHalfPlane
+            Projection.UpperHalfPlane -> Projection.Hyperboloid
+            Projection.Hyperboloid -> Projection.PoincareDisk
         }
     }
 
     fun update(windowSize: Vector2I) {
         width = windowSize.x.toFloat()
         height = windowSize.y.toFloat()
-        when(projection) {
+        when (projection) {
             Projection.Hyperboloid -> {
                 val fov = 70.degrees
                 val f = (1 / tan(fov / 2)).toFloat()
@@ -61,7 +62,7 @@ class Viewport {
                     0f, 0f, -1f, 0f
                 )
                 val eye = vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
-                val target = vec(0f, 0f, 0f) // Center/Target position
+                val target = vec(0f, 0f, 1f) // Center/Target position
                 val up = vec(0f, 0f, 1f)  // Up vector
                 val z = (eye - target).normalized()
                 val x = (up cross z).normalized()
@@ -73,6 +74,7 @@ class Viewport {
                     0f, 0f, 0f, 1f,
                 )
             }
+
             else -> {
                 viewMatrix = Matrix4.IDENTITY
                 projectionMatrix = projectionMatrix()
@@ -82,35 +84,29 @@ class Viewport {
         viewProjectionInverse = viewProjectionMatrix.inverted()
     }
 
-    /** Transforms a position in pixels on screen to [-1, 1]^2, with the camera transform undone. */
-    fun pxToNdc(px: Vector2F): ScreenPos {
-        val uv = Vector2F(2 * px.x / width - 1, 1 - 2 * px.y / height)
-        return ScreenPos(uv)
+    fun pxToNdc(px: Vec2<Px>): Vec2<NDC> {
+        return Vec2(2 * px.vec.x / width - 1, 1 - 2 * px.vec.y / height)
     }
 
-    fun pxToRay(px: Vector2F): Ray3F {
+    fun pxToRay(px: Vec2<Px>): Ray3<World> {
         val ndc = pxToNdc(px).vec
-        val from = (viewProjectionInverse * Vector4F(ndc.x, ndc.y, 0.5f, 1f)).let { it / it.w }
+        val from = (viewProjectionInverse * Vector4F(ndc.x, ndc.y, 0f, 1f)).let { it / it.w }
         val to = (viewProjectionInverse * Vector4F(ndc.x, ndc.y, 1f, 1f)).let { it / it.w }
-        return Ray3F(from.xyz, (to.xyz - from.xyz).normalized())
+        return Ray3<World>(Vec3(from.xyz), Vec3((to.xyz - from.xyz).normalized()))
     }
 
     /** Inverse of [pxToNdc]. */
-    fun ndcToPx(pos: ScreenPos): Vector2F {
-        val uv = (viewProjectionMatrix * Vector4F(pos.vec.x, pos.vec.y, 0f, 1f)).let { it / it.w }
-        return Vector2F((uv.x + 1) / 2 * width, (1 - uv.y) / 2 * height)
+    fun ndcToPx(pos: Vec2<NDC>): Vec2<Px> {
+        val uv = pos.vec//(viewProjectionMatrix * Vector4F(pos.vec.x, pos.vec.y, 0f, 1f)).let { it / it.w }
+        return Vec2((uv.x + 1) / 2 * width, (1 - uv.y) / 2 * height)
     }
 
-    fun rayToModelSpace(ray: Ray3F): HyperbolicPoint? {
-        val t = -ray.pos.z / ray.dir.z
-        if(t.isNaN()) return null
-        val uv = (ray.pos + t * ray.dir)
-        return projection.invProject(ScreenPos(Vector2F(uv.x,uv.y)))
-    }
+    fun pxToHyperbolic(px: Vec2<Px>): HyperbolicPoint? = projection.intersect(pxToRay(px))
 
-    fun pxToHyperbolic(px: Vector2F): HyperbolicPoint? = rayToModelSpace(pxToRay(px))
+    //TODO correct safe types for Pixel space, NDC, world space, "chart"? space
+    fun hyperbolicToPx(point: HyperbolicPoint): Vec2<Px> = ndcToPx(worldSpaceToNDC(projection.toWorld(point)))
 
-    fun hyperbolicToPx(point: HyperbolicPoint): Vector2F = ndcToPx(projection.project(point))
+    fun worldSpaceToNDC(vec: Vec3<World>) = Vec2<NDC>((viewProjectionMatrix * vec.vec.toVector4(1f)).let { it / it.w }.xy)
 
     var dist = 1f
     var yaw = 0f
@@ -137,3 +133,6 @@ class Viewport {
         return viewMatrix
     }
 }
+
+val Vector4F.xy: Vector2F get() = Vector2F(x, y)
+val Vector3F.xy: Vector2F get() = Vector2F(x, y)
