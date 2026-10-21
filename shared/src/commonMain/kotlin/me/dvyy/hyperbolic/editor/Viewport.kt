@@ -25,7 +25,8 @@ class Viewport {
         private set
     var projectionMatrix: Matrix4 = Matrix4.IDENTITY
         private set
-    private var viewProjectionInverse: Matrix4 = Matrix4.IDENTITY
+    var viewProjectionInverse: Matrix4 = Matrix4.IDENTITY
+        private set
 
     var viewProjectionMatrix: Matrix4 = Matrix4.IDENTITY
         private set
@@ -61,8 +62,8 @@ class Viewport {
                     0f, 0f, far / (near - far), near * far / (near - far),
                     0f, 0f, -1f, 0f
                 )
-                val eye = vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
-                val target = vec(0f, 0f, 1f) // Center/Target position
+                val target = vec(0f, 0f, 1.5f) // Center/Target position
+                val eye = target + vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
                 val up = vec(0f, 0f, 1f)  // Up vector
                 val z = (eye - target).normalized()
                 val x = (up cross z).normalized()
@@ -108,7 +109,7 @@ class Viewport {
 
     fun worldSpaceToNDC(vec: Vec3<World>) = Vec2<NDC>((viewProjectionMatrix * vec.vec.toVector4(1f)).let { it / it.w }.xy)
 
-    var dist = 1f
+    var dist = 5f
     var yaw = 0f
     var pitch = PI.toFloat() / 4
 

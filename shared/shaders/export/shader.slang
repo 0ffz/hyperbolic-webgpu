@@ -112,6 +112,10 @@ Projection getProjection(ProjectionType projectionType) {
     switch (projectionType) {
     case ProjectionType.UpperHalfPlane:
         return UpperHalfPlaneProjection();
+    case ProjectionType.PoincareDisk:
+        return PoincareDiskProjection();
+    case ProjectionType.Hyperboloid:
+        return HyperboloidProjection();
     default:
         return PoincareDiskProjection();
     }
@@ -122,7 +126,10 @@ Projection getProjection(ProjectionType projectionType) {
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
     let projection = getProjection(material.projection);
-    HyperbolicPoint p = projection.invProject(input.fragPosition);
+    HyperbolicPoint p;
+    float2 ndc = (input.position.xy / camera.viewport) * float2(2, -2) + float2(-1, 1);
+    Ray ray = camera.raycast(ndc);
+    bool intersects = projection.intersect(ray, p);
     // TODO add to writeup and clean up comments to explain the AA logic better here, this was updated by an llm from my simple discards but I think it can be explained a lot better.
     //  Mostly the idea seems to be to convert NDC distance into pixel distances, (which we can find by taking derivatives of properties on our fragment as a trick)
     //  then use this to  lerp between colors (including in essence a transparent color where we were previously discarding, and instead only discard when alpha < 0
@@ -139,10 +146,17 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float hypPerPx = length(float2(ddx(dist), ddy(dist))); // max(length(float2(ddx_fine(dist), ddy_fine(dist))), 1e-6)
     float4 fillColor = input.fill;
     float4 borderColor = input.outline;
-    if (input.type == ElementType.Circle && material.projection == ProjectionType.PoincareDisk) {
-        float dist = ((1) - length(input.fragPosition));
-        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
-        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
+    if (!intersects)
+        discard;
+    if (input.type == ElementType.Circle) {
+        var pt = p.position;
+        float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
+        float aligned = pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2);
+        //        return float4(frac(ray.pos.xy), frac(ray.dir.z), 1);
+        return lerp(float4(0, 0, 0, 0.5), fillColor, aligned);
+        //        float dist = ((1) - length(input.fragPosition));
+        //        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
+        //        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
     } else if (input.type == ElementType.Triangle) {
         return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
     } else {
@@ -153,12 +167,12 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float borderMix = saturate(0.5 + (distancePx - (POINT_RADIUS_PX - POINT_BORDER_PX)));
         float4 color = lerp(fillColor, borderColor, borderMix);
         float alpha = color.a * discAlpha;
-        return float4(1,0,0, 1);
-//        if (alpha <= 0.0)
-//            discard;
-//        return float4(color.rgb, alpha);
-//        float dist = (0.5 - length(input.fragUV - 0.5));
-//        return shadeSDF(dist, uvPerPx, POINT_BORDER_PX * uvPerPx, fillColor, borderColor);
+        //        return float4(1, 0, 0, 1);
+        if (alpha <= 0.0)
+            discard;
+        return float4(color.rgb, alpha);
+        //        float dist = (0.5 - length(input.fragUV - 0.5));
+        //        return shadeSDF(dist, uvPerPx, POINT_BORDER_PX * uvPerPx, fillColor, borderColor);
     }
 }
 

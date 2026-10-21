@@ -11,9 +11,9 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Tailwind
 import me.dvyy.generated.shaders.*
-import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
@@ -74,8 +74,10 @@ class ConstructionRenderer(
                         Primitive.Background -> {
                             type = ElementType.Circle
                             rect(-1.1f, -1.1f, 2.2f, 2.2f)
-                            style.fill(Tailwind.zinc.s300)
-                            style.outline(Tailwind.zinc.s300)
+                            style {
+                                fill(Tailwind.zinc.s300)
+                                outline(Tailwind.zinc.s300)
+                            }
                         }
                     }
                 }

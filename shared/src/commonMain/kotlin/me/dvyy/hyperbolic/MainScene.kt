@@ -12,6 +12,7 @@ import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.generated.shaders.Camera
 import me.dvyy.generated.shaders.ProjectionType
+import me.dvyy.generated.shaders.invViewProjMat
 import me.dvyy.generated.shaders.modelViewProjectionMatrix
 import me.dvyy.generated.shaders.viewport
 import me.dvyy.hyperbolic.model.geometry.Px
@@ -170,6 +171,7 @@ fun Scene.hyperbolicGeometryScene() {
         viewport.update(windowSize)
         cameraUniforms.edit {
             modelViewProjectionMatrix.write(viewport.viewProjectionMatrix)
+            invViewProjMat.write(viewport.viewProjectionInverse)
             viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
         }
     }

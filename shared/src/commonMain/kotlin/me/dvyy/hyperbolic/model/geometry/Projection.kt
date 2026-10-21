@@ -134,8 +134,8 @@ sealed interface Projection {
 
 
         override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<NDC> {
-            val proj1 = project(p1)
-            val proj2 = project(p2)
+            val proj1 = project(p1) - Vec2(0f, 1f)
+            val proj2 = project(p2) - Vec2(0f, 1f)
             //TODO optimize to find max y via extremum bound similar to Poincare disk, this just covers the entire screen for now.
             return BoundingRect(min(proj1, proj2), max(Vec2(proj1.x, 2f), proj2))
 
