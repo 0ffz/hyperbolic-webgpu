@@ -37,7 +37,9 @@ class Viewport {
         private set
     val aspect get() = width / height
 
-    val unitsPerPx get() = 2f / min(width, height)
+
+    /** Size of [px] pixels along each screen axis, as a delta in [NDC]. Differs per axis unless the window is square. */
+    fun pxToNdcSize(px: Float) = Vec2<NDC>(2 * px / width, 2 * px / height)
 
     fun toggleProjection() {
         projection = when (projection) {

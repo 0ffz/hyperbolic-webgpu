@@ -61,10 +61,11 @@ class ConstructionRenderer(
                                 n1(e1)
                                 n2(e2)
                             }.offset
-                            val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c)
+                            val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c, viewport::worldSpaceToNDC)
                             val strokePx = 6f;
-                            val pad = strokePx * viewport.unitsPerPx   // room for the AA fringe outside the edge
-                            rect(bounds.min.x - pad, bounds.min.y - pad, bounds.width + 2 * pad, bounds.height + 2 * pad)
+                            // room for the AA fringe outside the edge
+                            val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
+                            rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
                                 fill(Colors.primary.copy(a = 0.1))
                                 outline(Colors.primary)

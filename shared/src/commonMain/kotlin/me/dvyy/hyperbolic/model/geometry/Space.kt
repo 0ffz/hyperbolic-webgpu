@@ -10,6 +10,12 @@ object NDC : Space {
 }
 
 /**
+ * Coordinates in a flat model's own chart, e.g. the unit disk for the Poincare disk. This is what [FlatProjection.project] returns.
+ * It is *not* screen space: the viewport's view-projection (aspect correction, panning) still has to be applied to reach [NDC].
+ */
+object Chart : Space
+
+/**
  * Position in pixels on screen. ex. for an HD screen this falls in [0,1920]x[0,1080].
  */
 object Px : Space

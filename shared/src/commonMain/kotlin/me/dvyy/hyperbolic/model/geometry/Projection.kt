@@ -3,6 +3,7 @@ package me.dvyy.hyperbolic.model.geometry
 import korlibs.math.geom.Vector2F
 import korlibs.math.geom.Vector3F
 import korlibs.math.geom.vec2
+import me.dvyy.hyperbolic.model.geometry.Projection.BoundingRect
 import me.dvyy.hyperbolic.model.geometry.Projection.PoincareDisk
 import me.dvyy.hyperbolic.model.geometry.Projection.UpperHalfPlane
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
@@ -15,7 +16,12 @@ import kotlin.math.sqrt
  * Represents a projection model that is rendered on a flat surface, includes things like [PoincareDisk] and [UpperHalfPlane].
  */
 sealed interface FlatProjection : Projection {
-    override fun toWorld(point: HyperbolicPoint) = Vec3<World>(project(point).let { Vector3F(it.vec.x, it.vec.y, 0f) })
+    override fun toWorld(point: HyperbolicPoint) = chartToWorld(project(point))
+
+    /** Flat models are embedded in the z = 0 plane of world space, with chart coordinates as the x/y. */
+    fun chartToWorld(chart: Vec2<Chart>) = Vec3<World>(chart.x, chart.y, 0f)
+
+    fun worldToChart(world: Vec3<World>) = Vec2<Chart>(world.x, world.y)
 
     /**
      * Intersection with z = 0 depends entirely on z component. Write ray as `p + td`, then we want `p.z + td.z = 0`, solving for t is just rearranging.
@@ -24,13 +30,40 @@ sealed interface FlatProjection : Projection {
         val t = -ray.pos.z / ray.dir.z
         if (!t.isFinite() || t < 0) return null
         val uv = (ray.pos + t * ray.dir)
-        return invProject(Vec2<NDC>(uv.x, uv.y))
+        return invProject(worldToChart(uv))
     }
 
-    //TODO this should be some kind of chart space not NDC directly?
-    fun project(point: HyperbolicPoint): Vec2<NDC>
+    fun project(point: HyperbolicPoint): Vec2<Chart>
 
-    fun invProject(ndcPos: Vec2<NDC>): HyperbolicPoint
+    fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint
+
+    /** Gets minimal bounds for a geodesic line segment in [Chart] space. */
+    fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<Chart>
+
+    /**
+     * Bounds of a hyperbolic triangle in [Chart] space, found by bounding each individual line and including all three.
+     */
+    fun boundTriangleInChart(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect<Chart> {
+        val b1 = boundLine(p1, p2)
+        val b2 = boundLine(p2, p3)
+        val b3 = boundLine(p3, p1)
+        return b1.include(b2).include(b3)
+    }
+
+    /** Takes the chart bounds through [worldToNdc] (which carries the viewport's aspect correction) and bounds all four corners. */
+    override fun boundTriangle(
+        p1: HyperbolicPoint,
+        p2: HyperbolicPoint,
+        p3: HyperbolicPoint,
+        worldToNdc: (Vec3<World>) -> Vec2<NDC>,
+    ): BoundingRect<NDC> {
+        val chart = boundTriangleInChart(p1, p2, p3)
+        val corners = listOf(
+            Vec2<Chart>(chart.min.x, chart.min.y), Vec2<Chart>(chart.max.x, chart.min.y),
+            Vec2<Chart>(chart.min.x, chart.max.y), Vec2<Chart>(chart.max.x, chart.max.y),
+        ).map { worldToNdc(chartToWorld(it)) }
+        return corners.drop(1).fold(BoundingRect(corners[0], corners[0])) { acc, c -> acc.include(c) }
+    }
 
 }
 
@@ -57,6 +90,9 @@ sealed interface Projection {
             return BoundingRect(min(min, bounds.min), max(max, bounds.max))
         }
 
+        /** Grows the rectangle by [amount] on every side, per axis. */
+        fun inflate(amount: Vec2<S>): BoundingRect<S> = BoundingRect(min - amount, max + amount)
+
         companion object {
             /** Returns a minimal rectangle that bounds [p1] and [p2]*/
             fun <S : Space> of(p1: Vec2<S>, p2: Vec2<S>): BoundingRect<S> {
@@ -66,36 +102,32 @@ sealed interface Projection {
     }
 
     /**
-     * Gets minimal quad bounds for a line in [NDC]. This is passed along directly to the shader, not multiplied by any transformation matrices.
+     * Gets minimal quad bounds for a hyperbolic triangle made of three points, in [NDC]. This is passed along directly to the shader,
+     * not multiplied by any transformation matrices, so [worldToNdc] must apply the viewport's full view-projection.
      */
-    fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<NDC>
-
-    /**
-     * Gets minimal quad bounds for a hyperbolic triangle made of three points. These are calculated by bounding each individual line and finding a binding quad around all three.
-     */
-    fun boundTriangle(p1: HyperbolicPoint, p2: HyperbolicPoint, p3: HyperbolicPoint): BoundingRect<NDC> {
-        val b1 = boundLine(p1, p2)
-        val b2 = boundLine(p2, p3)
-        val b3 = boundLine(p3, p1)
-        return b1.include(b2).include(b3)
-    }
+    fun boundTriangle(
+        p1: HyperbolicPoint,
+        p2: HyperbolicPoint,
+        p3: HyperbolicPoint,
+        worldToNdc: (Vec3<World>) -> Vec2<NDC>,
+    ): BoundingRect<NDC>
 
     object PoincareDisk : FlatProjection {
         override val name: String = "Poincare Disk"
-        override fun project(point: HyperbolicPoint): Vec2<NDC> {
+        override fun project(point: HyperbolicPoint): Vec2<Chart> {
             val (x, y, t) = point
-            return Vec2<NDC>(x / (t + 1.0), y / (t + 1.0))
+            return Vec2<Chart>(x / (t + 1.0), y / (t + 1.0))
         }
 
-        override fun invProject(ndcPos: Vec2<NDC>): HyperbolicPoint {
-            val screenPos = ndcPos.vec
+        override fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint {
+            val screenPos = chartPos.vec
             val mag = screenPos.magnitude.coerceAtMost(0.99f)
             val (x, y) = screenPos.normalized * mag
             val a = x * x + y * y
             return HyperbolicPoint(2 * x / (1 - a), 2 * y / (1 - a))
         }
 
-        override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<NDC> {
+        override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<Chart> {
             val normal = p1.cross(p2)
             val A = project(p1)
             val B = project(p2)
@@ -105,9 +137,9 @@ sealed interface Projection {
             val circleCenter = -Vector2F(normal.x, normal.y) / normal.z
             val radius = sqrt(circleCenter.lengthSquared - 1)
             for (offset in listOf(vec2(-1f, 0f), vec2(1f, 0f), vec2(0f, 1f), vec2(0f, -1f))) {
-                val extremum = Vec2<NDC>(circleCenter + offset * radius)
+                val extremum = Vec2<Chart>(circleCenter + offset * radius)
                 // Condition ensures extremum is valid
-                if (sign((B - A) cross (extremum - A)) != sign((B - A) cross (Vec2<NDC>(circleCenter) - A))) {
+                if (sign((B - A) cross (extremum - A)) != sign((B - A) cross (Vec2<Chart>(circleCenter) - A))) {
                     bounds = bounds.include(extremum)
                 }
             }
@@ -119,13 +151,13 @@ sealed interface Projection {
 
     object UpperHalfPlane : FlatProjection {
         override val name: String = "Upper half plane"
-        override fun project(point: HyperbolicPoint): Vec2<NDC> {
+        override fun project(point: HyperbolicPoint): Vec2<Chart> {
             val (x, y, t) = point
-            return Vec2<NDC>(Vector2F(x / (t - y), 1 / (t - y)))
+            return Vec2<Chart>(Vector2F(x / (t - y), 1 / (t - y)))
         }
 
-        override fun invProject(ndcPos: Vec2<NDC>): HyperbolicPoint {
-            val screenPos = ndcPos.vec
+        override fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint {
+            val screenPos = chartPos.vec
             val x = screenPos.x
             val y = screenPos.y.coerceAtLeast(0.001f)
             val a = x * x + y * y
@@ -133,9 +165,9 @@ sealed interface Projection {
         }
 
 
-        override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<NDC> {
-            val proj1 = project(p1) - Vec2(0f, 1f)
-            val proj2 = project(p2) - Vec2(0f, 1f)
+        override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<Chart> {
+            val proj1 = project(p1)
+            val proj2 = project(p2)
             //TODO optimize to find max y via extremum bound similar to Poincare disk, this just covers the entire screen for now.
             return BoundingRect(min(proj1, proj2), max(Vec2(proj1.x, 2f), proj2))
 
@@ -187,7 +219,12 @@ sealed interface Projection {
             return HyperbolicPoint(point.x, point.y) //TODO filter out lower half
         }
 
-        override fun boundLine(p1: HyperbolicPoint, p2: HyperbolicPoint): BoundingRect<NDC> {
+        override fun boundTriangle(
+            p1: HyperbolicPoint,
+            p2: HyperbolicPoint,
+            p3: HyperbolicPoint,
+            worldToNdc: (Vec3<World>) -> Vec2<NDC>,
+        ): BoundingRect<NDC> {
             return NDC.fullBounds //TODO implement
         }
     }
