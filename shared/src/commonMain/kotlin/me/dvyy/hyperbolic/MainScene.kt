@@ -42,8 +42,6 @@ fun Scene.hyperbolicGeometryScene() {
     val construction = Construction().apply {
         val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
         freePoint(HyperbolicPoint(-1f, -1f))
-        add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
-        add("cw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4).inverse() * LorentzMatrix.yAxisTranslation(1f)))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
@@ -146,6 +144,16 @@ fun Scene.hyperbolicGeometryScene() {
                         construction.triangle(a, b, c)
                         selectedPoints.clear()
                     }
+                }
+
+                Tool.Transform -> {
+                    // TODO Create copy when selecting triangle
+                    var triangle: PrimitiveHandle<Primitive.Triangle>? = null
+                    construction.forEach<Primitive.Triangle> { h, name, constructed ->
+                        triangle = h
+                    }
+                    triangle ?: return@let
+                    construction.add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
                 }
             }
             if (currentTool != Tool.Triangle) selectedPoints.clear()

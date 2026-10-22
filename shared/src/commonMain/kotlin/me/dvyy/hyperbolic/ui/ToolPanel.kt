@@ -5,9 +5,11 @@ import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.hyperbolic.editor.tools.Tool
 
 fun TinyGUI.toolPanel(currentTool: Tool, onChangeTool: (Tool) -> Unit) {
-    for (tool in Tool.entries) {
-        withButtonColors(if (tool == currentTool) ButtonColors.primary else ButtonColors.gray) {
-            button(tool.label) { onChangeTool(tool) }
+    withFont(fonts.default, 32f) {
+        for (tool in Tool.entries) {
+            withButtonColors(if (tool == currentTool) ButtonColors.primary else ButtonColors.gray) {
+                button(tool.icon.toString()) { onChangeTool(tool) }
+            }
         }
     }
 }

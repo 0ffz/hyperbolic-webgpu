@@ -15,38 +15,45 @@ fun TinyGUI.constructionPanel(construction: Construction) {
         button("${Lucide.Undo} Undo") { construction.undo() }
         button("${Lucide.Redo} Redo") { construction.redo() }
     }
-    construction.forEach<Primitive> { handle, name, constructed ->
-        withId(name) {
-            horizontal {
-                val icon = when (constructed) {
-                    is Primitive.Triangle -> Lucide.TriangleRight
-                    is HyperbolicPoint -> Lucide.CircleDot
-                    is Primitive.Geodesic -> TODO()
-                    Primitive.Background -> { return@horizontal }
-                }
-                text("$icon $name: ", alignToFrame = true)
-                when (constructed) {
-                    is HyperbolicPoint -> {
-                        val handle = handle as PrimitiveHandle<HyperbolicPoint>
-                        // Only points are drag sources, so slots only ever receive point handles
-                        dragSource(name, handle)
-                        val pt = constructed
-                        dragFloat("", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) })
-                        dragFloat("", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) })
-                    }
-
-                    is Primitive.Triangle -> {
-                        val handle = handle as PrimitiveHandle<Primitive.Triangle>
-                        (construction.expressionFor(handle) as? Expression.Triangle)?.let { expr ->
-                            pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
-                            pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
-                            pointSlot(construction, expr.c) { construction[handle] = expr.copy(c = it) }
+    withFont(fonts.math, 28f) {
+        construction.forEach<Primitive> { handle, name, constructed ->
+            withId(name) {
+                horizontal {
+                    val icon = when (constructed) {
+                        is Primitive.Triangle -> Lucide.TriangleRight
+                        is HyperbolicPoint -> Lucide.CircleDot
+                        is Primitive.Geodesic -> TODO()
+                        Primitive.Background -> {
+                            return@horizontal
                         }
                     }
-                }
-                withButtonColors(ButtonColors.gray) {
-                    button(Lucide.X.toString()) {
-                        construction.remove(handle)
+                    text("$icon $name: ", alignToFrame = true)
+                    when (constructed) {
+                        is HyperbolicPoint -> {
+                            val handle = handle as PrimitiveHandle<HyperbolicPoint>
+                            // Only points are drag sources, so slots only ever receive point handles
+                            dragSource(name, handle)
+                            val pt = constructed
+                            text("(", alignToFrame = true)
+                            dragFloat("", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) })
+                            text(",", alignToFrame = true)
+                            dragFloat("", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) })
+                            text(")", alignToFrame = true)
+                        }
+
+                        is Primitive.Triangle -> {
+                            val handle = handle as PrimitiveHandle<Primitive.Triangle>
+                            (construction.expressionFor(handle) as? Expression.Triangle)?.let { expr ->
+                                pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
+                                pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+                                pointSlot(construction, expr.c) { construction[handle] = expr.copy(c = it) }
+                            }
+                        }
+                    }
+                    withButtonColors(ButtonColors.gray) {
+                        button(Lucide.X.toString()) {
+                            construction.remove(handle)
+                        }
                     }
                 }
             }

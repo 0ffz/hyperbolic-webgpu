@@ -26,6 +26,7 @@ FIRA_DIR = ROOT / "msdf-atlas-gen/fonts/Fira_Sans_OTF_4301/Normal/Roman"
 # Font name -> font file. Each gets the ASCII charset.
 TEXT_FONTS = {
     "FiraSans-Regular": FIRA_DIR / "FiraSans-Regular.otf",
+    "LibertinusMath-Regular": "/var/home/offz/projects/test/hello-cube-master/icons/msdf-atlas-gen/fonts/LibertinusMath-Regular.ttf",
 }
 
 KOTLIN_PACKAGE = "me.dvyy.engine.ui.icons"
