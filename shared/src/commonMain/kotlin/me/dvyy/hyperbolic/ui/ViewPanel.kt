@@ -5,9 +5,9 @@ import me.dvyy.hyperbolic.editor.Viewport
 
 fun TinyGUI.viewPanel(viewport: Viewport) {
     panel("View") {
-        text("Projection: ${viewport.projection.name}")
-        button("Toggle projection") {
-            viewport.toggleProjection()
-        }
+        val projections = viewport.projections
+        combo(
+            "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
+        ) { viewport.setProjection(projections[it]) }
     }
 }

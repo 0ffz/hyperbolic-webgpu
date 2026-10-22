@@ -41,12 +41,10 @@ class Viewport {
     /** Size of [px] pixels along each screen axis, as a delta in [NDC]. Differs per axis unless the window is square. */
     fun pxToNdcSize(px: Float) = Vec2<NDC>(2 * px / width, 2 * px / height)
 
-    fun toggleProjection() {
-        projection = when (projection) {
-            Projection.PoincareDisk -> Projection.UpperHalfPlane
-            Projection.UpperHalfPlane -> Projection.Hyperboloid
-            Projection.Hyperboloid -> Projection.PoincareDisk
-        }
+    val projections = listOf(Projection.PoincareDisk, Projection.UpperHalfPlane, Projection.Hyperboloid)
+
+    fun setProjection(projection: Projection) {
+        this.projection = projection
     }
 
     fun update(windowSize: Vector2I) {

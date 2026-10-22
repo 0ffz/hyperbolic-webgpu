@@ -457,6 +457,63 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawText(pos + padding, "$label: ${round(newValue * 100) / 100}")
     }
 
+    /** Combo whose list is currently open, kept across frames. Only one can be open at a time. */
+    private var openCombo: Int? = null
+
+    private class ComboPopup(val pos: Vector2F, val itemSize: Vector2F, val items: List<String>, val selected: Int, val hovered: Int?)
+
+    /** The open combo's list, drawn in [finish] so it ends up on top of everything else. */
+    private var pendingPopup: ComboPopup? = null
+
+    /**
+     * Dropdown (ImGui's BeginCombo/Selectable), with [label] after the box: `combo("Projection", names, index) { index = it }`.
+     * Widgets are identified by [label], so two combos shouldn't share one.
+     *
+     * Clicks on the list are handled here, while it's drawn later in [finish], so it's on top of widgets
+     * below it and takes their clicks. A click anywhere else closes it, but only if no widget drawn before
+     * the combo already consumed it.
+     */
+    fun combo(label: String, items: List<String>, selected: Int, width: Float = 200f, onSelect: (Int) -> Unit) {
+        val id = idFor(label)
+        val size = Vector2F(width, calcTextSize("").y + padding.y * 2)
+        var pos = Vector2F()
+        horizontal {
+            pos = allocate(size)
+            if (label.isNotEmpty()) text(label, alignToFrame = true)
+        }
+
+        val popupPos = pos + Vector2F(0f, size.y)
+        val popupSize = Vector2F(size.x, size.y * items.size)
+        val click = clickPos
+        if (openCombo == id) {
+            if (click != null && activeId == null) {
+                if (isInBounds(click, popupPos, popupSize)) {
+                    onSelect(((click.y - popupPos.y) / size.y).toInt().coerceIn(0, items.lastIndex))
+                    clickPos = null
+                } else if (isInBounds(click, pos, size)) clickPos = null
+                openCombo = null
+            }
+        } else if (consumeClick(pos, size)) openCombo = id
+
+        val open = openCombo == id
+        val hovered = isHovered(pos, size)
+        drawRect(
+            pos, size, if (hovered || open) Colors.primaryDark else Colors.backgroundBorder,
+            borderColor = if (open) Colors.primaryHover else Colors.backgroundBorder, borderWidth = 2f,
+        )
+        drawText(pos + padding, items.getOrElse(selected) { "" })
+        val arrow = if (open) Lucide.ChevronUp else Lucide.ChevronDown
+        drawText(pos + Vector2F(size.x - calcTextSize("$arrow").x - padding.x, padding.y), "$arrow")
+
+        if (open) {
+            val cursor = inputState.cursorPos
+            val inPopup = isInBounds(cursor, popupPos, popupSize)
+            if (inPopup) hoveredThisFrame = true
+            val hoveredItem = if (inPopup) ((cursor.y - popupPos.y) / size.y).toInt().coerceIn(0, items.lastIndex) else null
+            pendingPopup = ComboPopup(popupPos, size, items, selected, hoveredItem)
+        }
+    }
+
     @PublishedApi
     internal var dragStartX = 0f
 
@@ -568,6 +625,17 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun finish() {
         // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
         unhandledClick = clickPos.takeIf { !hoveredThisFrame && activeId == null }?.let { Vec2(it) }
+        pendingPopup?.let { popup ->
+            val height = popup.itemSize.y * popup.items.size
+            drawRect(popup.pos, Vector2F(popup.itemSize.x, height), Colors.background, Colors.primaryHover, 1f)
+            popup.items.forEachIndexed { i, item ->
+                val pos = popup.pos + Vector2F(0f, popup.itemSize.y * i)
+                if (i == popup.hovered) drawRect(pos, popup.itemSize, Colors.primaryDark)
+                else if (i == popup.selected) drawRect(pos, popup.itemSize, Colors.backgroundBorder)
+                drawText(pos + padding, item)
+            }
+            pendingPopup = null
+        }
         // Drawn last so the dragged label is on top of everything
         dragLabel?.let { label ->
             val pos = inputState.cursorPos + Vector2F(12f, 12f)
