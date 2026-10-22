@@ -13,6 +13,7 @@ import me.dvyy.engine.ui.Tailwind
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.geometry.Px
 import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -90,10 +91,12 @@ class ConstructionRenderer(
                             type = ElementType.Point
                             dataOffset = 0
                             //TODO figure this out for hyperboloid model since it doesn't lay at z=0
-                            val center = viewport.worldSpaceToNDC(proj.toWorld(primitive))
-                            val size = 0.025f
-                            val topLeft = center.minus(Vec2(size, size))
-                            rect(topLeft.x, topLeft.y, 2 * size, 2 * size)
+                            val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
+                            val size = Vec2<Px>(10f, 10f)
+                            val topLeft = viewport.pxToNdc(center.minus(size))
+                            val bottomRight = viewport.pxToNdc(center.plus(size))
+                            val sizeNDC = bottomRight - topLeft
+                            rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
                                 fill(Tailwind.zinc.s300)
                                 outline(Tailwind.zinc.s900)

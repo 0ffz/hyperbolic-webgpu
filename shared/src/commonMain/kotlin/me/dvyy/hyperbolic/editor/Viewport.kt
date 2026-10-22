@@ -35,6 +35,7 @@ class Viewport {
         private set
     var height = 1f
         private set
+    val aspect get() = width / height
 
     val unitsPerPx get() = 2f / min(width, height)
 
@@ -53,7 +54,6 @@ class Viewport {
             Projection.Hyperboloid -> {
                 val fov = 70.degrees
                 val f = (1 / tan(fov / 2)).toFloat()
-                val aspect = width / height
                 val far = 100f
                 val near = 0.1f
                 projectionMatrix = Matrix4.fromRows(

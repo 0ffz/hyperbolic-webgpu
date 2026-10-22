@@ -15,6 +15,11 @@ enum ElementType : uint {
     Circle = 2
 };
 
+// enum CoordinateType : uint {
+//     Intrinsic = 0,
+//     World = 1
+// }
+
 [HostStruct("storage")]
 struct ShapeStyle {
     float4 fill;
@@ -85,7 +90,7 @@ VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_Instance
     // TODO generate position for each vertex id
     var uv = getQuadVertexUV(vertexId);
     float2 modelPos = input.rect.xy + (uv * input.rect.zw);
-    float4 position = float4(modelPos, camera.modelViewProjectionMatrix._11 * 0, 1);
+    float4 position = float4(modelPos, 0, 1);
     output.position = position;
     output.fragUV = uv;
     output.fragPosition = modelPos;
@@ -146,20 +151,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     float hypPerPx = length(float2(ddx(dist), ddy(dist))); // max(length(float2(ddx_fine(dist), ddy_fine(dist))), 1e-6)
     float4 fillColor = input.fill;
     float4 borderColor = input.outline;
-    if (!intersects)
-        discard;
-    if (input.type == ElementType.Circle) {
-        var pt = p.position;
-        float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
-        float aligned = pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2);
-        //        return float4(frac(ray.pos.xy), frac(ray.dir.z), 1);
-        return lerp(float4(0, 0, 0, 0.5), fillColor, aligned);
-        //        float dist = ((1) - length(input.fragPosition));
-        //        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
-        //        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
-    } else if (input.type == ElementType.Triangle) {
-        return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
-    } else {
+    if (input.type == ElementType.Point) {
         // Point rendering: disc of POINT_RADIUS_PX with a POINT_BORDER_PX border, both edges AA'd
         float distancePx = length(input.fragUV - 0.5) / uvPerPx;
         // Coverage of the whole disc, and how far we are into the border (0 = fill, 1 = border)
@@ -173,7 +165,21 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         return float4(color.rgb, alpha);
         //        float dist = (0.5 - length(input.fragUV - 0.5));
         //        return shadeSDF(dist, uvPerPx, POINT_BORDER_PX * uvPerPx, fillColor, borderColor);
+    } else if (!intersects) {
+        discard;
+    } else if (input.type == ElementType.Circle) {
+        var pt = p.position;
+        float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
+        float aligned = pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2);
+        //        return float4(frac(ray.pos.xy), frac(ray.dir.z), 1);
+        return lerp(float4(0, 0, 0, 0.5), fillColor, aligned);
+        //        float dist = ((1) - length(input.fragPosition));
+        //        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
+        //        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
+    } else if (input.type == ElementType.Triangle) {
+        return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
     }
+    return float4(0, 0, 0, 0);
 }
 
 // float4 shadeCircle(VertexOutput input) {
