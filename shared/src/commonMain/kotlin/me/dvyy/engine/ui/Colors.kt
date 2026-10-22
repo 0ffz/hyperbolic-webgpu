@@ -12,11 +12,3 @@ object Colors {
     val backgroundBorder = Tailwind.zinc.s700
     val transparent = hexColor("#00000000")
 }
-
-/** Colors used by [TinyGUI.button], swapped with [TinyGUI.withButtonColors] (ImGui's ImGuiCol_Button*). */
-class ButtonColors(val normal: Color, val hovered: Color, val border: Color) {
-    companion object {
-        val primary = ButtonColors(Colors.primary, Colors.primaryHover, Colors.primaryDark)
-        val gray = ButtonColors(Colors.backgroundBorder, Tailwind.zinc.s600, Colors.background)
-    }
-}

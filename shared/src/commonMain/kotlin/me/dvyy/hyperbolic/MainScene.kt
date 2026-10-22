@@ -99,9 +99,7 @@ fun Scene.hyperbolicGeometryScene() {
 
         gui.use {
             viewPanel(viewport)
-            panel("Construction") {
                 constructionPanel(construction)
-            }
             panel("Tools") {
                 toolPanel(currentTool, onChangeTool = { currentTool = it })
             }

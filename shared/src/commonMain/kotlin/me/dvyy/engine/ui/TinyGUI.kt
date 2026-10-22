@@ -54,6 +54,41 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     var padding = Vector2F(4f, 4f)
     var itemSpacing = 4f
 
+    /** Base colors, which every frame starts from. */
+    var theme = Theme.dark
+        set(value) {
+            field = value
+            value.colors.copyInto(colors)
+        }
+
+    /** This frame's colors, changed in a scope with [withColor] and [withStyle]. */
+    @PublishedApi
+    internal val colors = Theme.dark.colors.copyOf()
+
+    fun color(slot: Col): Color = colors[slot.ordinal]
+
+    /** Draws widgets in [block] with [slot] set to [color], like ImGui's PushStyleColor/PopStyleColor. */
+    inline fun withColor(slot: Col, color: Color, block: () -> Unit) {
+        val prev = colors[slot.ordinal]
+        colors[slot.ordinal] = color
+        try {
+            block()
+        } finally {
+            colors[slot.ordinal] = prev
+        }
+    }
+
+    /** Like [withColor] for several slots at once. Define [style] once and reuse it, so nothing is allocated per frame. */
+    inline fun withStyle(style: Style, block: () -> Unit) {
+        val prev = colors.copyOf()
+        style.applyTo(colors)
+        try {
+            block()
+        } finally {
+            prev.copyInto(colors)
+        }
+    }
+
     var quadIndex = 0
     var clickPos: Vector2F? = null
 
@@ -79,6 +114,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         groupStart = Vector2F()
         groupMax = Vector2F()
         hoveredThisFrame = false
+        theme.colors.copyInto(colors)
         idStack.clear()
         idStack.add(0)
         idCounts.clear()
@@ -220,15 +256,18 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
     }
 
-    fun drawRect(pos: Vector2F, size: Vector2F, color: Color, borderColor: Color = color, borderWidth: Float = 0f) =
+    fun drawRect(pos: Vector2F, size: Vector2F, color: Color, borderColor: Color = color, borderWidth: Float = 0f) {
+        // Nothing visible, so don't spend a quad on it
+        if (color.a.toFloat() == 0f && (borderWidth == 0f || borderColor.a.toFloat() == 0f)) return
         writeRect(reserveQuad(), pos, size, color, borderColor, borderWidth)
+    }
 
     fun calcTextSize(text: String): Vector2F {
         val width = text.sumOf { font.glyph(it)?.advance ?: 0.0 }.toFloat() * fontSize
         return Vector2F(width, font.metrics.lineHeight.toFloat() * fontSize)
     }
 
-    fun drawText(pos: Vector2F, text: String) {
+    fun drawText(pos: Vector2F, text: String, textColor: Color = color(Col.Text)) {
         val font = font
         var xOffset = pos.x
         val baseline = round(pos.y + (font.metrics.ascender * fontSize).toFloat())
@@ -246,7 +285,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                         x = xOffset - advance + bounds.left.toFloat() * fontSize
                         y = baseline - bounds.top.toFloat() * fontSize; z = width; w = height
                     }
-                    color { x = 1f; y = 1f; z = 1f; w = 1f }
+                    color(textColor)
                     atlasBounds {
                         val atlasBounds = glyph.atlasBounds ?: return@atlasBounds
                         val width = font.atlas.width.toFloat()
@@ -328,8 +367,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             groupMax = layoutMax
         }
         val dragging = activeId == id
-        writeRect(background, pos, size, Colors.background, Colors.backgroundBorder, 1f)
-        writeRect(header, pos, headerSize, if (dragging) Colors.primaryDark else Colors.backgroundBorder)
+        writeRect(background, pos, size, color(Col.Surface), color(Col.Border), 1f)
+        writeRect(header, pos, headerSize, color(if (dragging) Col.FieldActive else Col.Field))
     }
 
     fun isInBounds(position: Vector2F?, cursor: Vector2F, size: Vector2F): Boolean {
@@ -346,27 +385,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return true
     }
 
-    @PublishedApi
-    internal var buttonColors = ButtonColors.primary
-
-    /** Draws buttons in [block] with [colors], like ImGui's PushStyleColor/PopStyleColor. */
-    inline fun withButtonColors(colors: ButtonColors, block: () -> Unit) {
-        val prev = buttonColors
-        buttonColors = colors
-        try {
-            block()
-        } finally {
-            buttonColors = prev
-        }
-    }
-
     inline fun button(text: String, onClick: () -> Unit) {
         val size = calcTextSize(text) + padding + padding
         val pos = allocate(size)
         if (consumeClick(pos, size)) onClick()
         val hovered = isHovered(pos, size)
-        val color = if (hovered) buttonColors.hovered else buttonColors.normal
-        drawRect(pos, size, color, borderColor = buttonColors.border, borderWidth = if (hovered) 0f else 2f)
+        val fill = color(if (hovered) Col.FieldHover else Col.Field)
+        drawRect(pos, size, fill, borderColor = color(Col.Border), borderWidth = if (hovered) 0f else 2f)
         drawText(pos + padding, text)
     }
 
@@ -379,12 +404,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val newChecked = if (consumeClick(pos, size)) !checked else checked
         if (newChecked != checked) onCheckedChange(newChecked)
         val hovered = isHovered(pos, size)
-        drawRect(pos, boxSize, Colors.background, Colors.backgroundBorder, 2f)
+        drawRect(pos, boxSize, color(Col.Surface), color(Col.Border), 2f)
         if (newChecked) drawRect(
             pos + padding, boxSize - padding - padding,
-            if (hovered) Colors.primaryHover else Colors.primary
+            color(if (hovered) Col.AccentHover else Col.Accent)
         )
-        else if (hovered) drawRect(pos + padding, boxSize - padding - padding, Colors.backgroundBorder)
+        else if (hovered) drawRect(pos + padding, boxSize - padding - padding, color(Col.Field))
         drawText(pos + Vector2F(boxSize.x + padding.x, 0f), label)
     }
 
@@ -406,7 +431,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             open = !open
             sectionsOpen[id] = open
         }
-        drawRect(pos, size, if (isHovered(pos, size)) Colors.primaryDark else Colors.backgroundBorder)
+        drawRect(pos, size, color(if (isHovered(pos, size)) Col.FieldHover else Col.Field))
         drawText(pos + padding, (if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label)
         if (open) group {
             cursor += Vector2F(padding.x * 2, 0f)
@@ -449,10 +474,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
         val highlighted = activeId == id || isHovered(pos, size)
-        drawRect(pos, size, Colors.backgroundBorder)
+        drawRect(pos, size, color(Col.Field))
         drawRect(
             Vector2F(pos.x + t * (size.x - knobWidth), pos.y), Vector2F(knobWidth, size.y),
-            if (highlighted) Colors.primaryHover else Colors.primary
+            color(if (highlighted) Col.AccentHover else Col.Accent)
         )
         drawText(pos + padding, "$label: ${round(newValue * 100) / 100}")
     }
@@ -498,8 +523,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val open = openCombo == id
         val hovered = isHovered(pos, size)
         drawRect(
-            pos, size, if (hovered || open) Colors.primaryDark else Colors.backgroundBorder,
-            borderColor = if (open) Colors.primaryHover else Colors.backgroundBorder, borderWidth = 2f,
+            pos, size, color(if (hovered || open) Col.FieldHover else Col.Field),
+            borderColor = color(if (open) Col.BorderActive else Col.Border), borderWidth = 2f,
         )
         drawText(pos + padding, items.getOrElse(selected) { "" })
         val arrow = if (open) Lucide.ChevronUp else Lucide.ChevronDown
@@ -522,7 +547,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     /**
      * Drag-able number box (ImGui's DragFloat), returns the updated value: `x = dragFloat("X", x)`.
-     * Drag left/right to change the value by [speed] per pixel. The box has a constant [width], with [label] after it.
+     * Drag left/right to change the value by [speed] per pixel. The box fits its text unless [width] is set, with [label] after it
+     * (if any). Fitting means the box resizes as the number gains digits.
      * Widgets are identified by [label], so two drag fields shouldn't share one.
      */
     inline fun dragFloat(
@@ -531,12 +557,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         onValueChanged: (Float) -> Unit,
     ) {
         val id = idFor(label)
-        val textHeight = calcTextSize(label).y
-        val size = Vector2F(width, textHeight + padding.y * 2)
+        val valueText = (round(value * 100) / 100).toString()
+        val valueSize = calcTextSize(valueText)
+        val size = Vector2F(if (width > 0f) width else valueSize.x + padding.x * 2, valueSize.y + padding.y * 2)
         var pos = Vector2F()
         horizontal {
             pos = allocate(size)
-            text(label, alignToFrame = true)
+            if (label.isNotEmpty()) text(label, alignToFrame = true)
         }
 
         val click = clickPos
@@ -558,11 +585,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         val highlighted = activeId == id || isHovered(pos, size)
         drawRect(
-            pos, size, if (highlighted) Colors.primaryDark else Colors.backgroundBorder,
-            borderColor = if (activeId == id) Colors.primaryHover else Colors.backgroundBorder, borderWidth = 2f,
+            pos, size, color(if (highlighted) Col.FieldHover else Col.Field),
+            borderColor = color(if (activeId == id) Col.BorderActive else Col.Border), borderWidth = 2f,
         )
-        val valueText = (round(value * 100) / 100).toString()
-        val valueSize = calcTextSize(valueText)
         drawText(pos + Vector2F((size.x - valueSize.x) / 2, padding.y), valueText)
     }
 
@@ -601,7 +626,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val payload = dragPayload as? T ?: return
         // Not isHovered(), which is false while anything is active
         if (!isInBounds(inputState.cursorPos, lastItemPos, lastItemSize)) return
-        drawRect(lastItemPos, lastItemSize, Colors.transparent, Colors.primaryHover, 2f)
+        drawRect(lastItemPos, lastItemSize, Colors.transparent, color(Col.BorderActive), 2f)
         if (!inputState.isLeftClick) onDrop(payload)
     }
 
@@ -627,11 +652,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         unhandledClick = clickPos.takeIf { !hoveredThisFrame && activeId == null }?.let { Vec2(it) }
         pendingPopup?.let { popup ->
             val height = popup.itemSize.y * popup.items.size
-            drawRect(popup.pos, Vector2F(popup.itemSize.x, height), Colors.background, Colors.primaryHover, 1f)
+            drawRect(popup.pos, Vector2F(popup.itemSize.x, height), color(Col.Surface), color(Col.BorderActive), 1f)
             popup.items.forEachIndexed { i, item ->
                 val pos = popup.pos + Vector2F(0f, popup.itemSize.y * i)
-                if (i == popup.hovered) drawRect(pos, popup.itemSize, Colors.primaryDark)
-                else if (i == popup.selected) drawRect(pos, popup.itemSize, Colors.backgroundBorder)
+                if (i == popup.hovered) drawRect(pos, popup.itemSize, color(Col.FieldHover))
+                else if (i == popup.selected) drawRect(pos, popup.itemSize, color(Col.Field))
                 drawText(pos + padding, item)
             }
             pendingPopup = null
@@ -639,7 +664,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         // Drawn last so the dragged label is on top of everything
         dragLabel?.let { label ->
             val pos = inputState.cursorPos + Vector2F(12f, 12f)
-            drawRect(pos, calcTextSize(label) + padding + padding, Colors.primaryDark)
+            drawRect(pos, calcTextSize(label) + padding + padding, color(Col.FieldActive))
             drawText(pos + padding, label)
         }
         // Released here rather than in dragSource so drop targets see the payload on the release frame
