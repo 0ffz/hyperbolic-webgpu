@@ -4,3 +4,6 @@ max_line_length = off
 
 [*.kt]
 max_line_length = off
+
+[*.css]
+max_line_length = off

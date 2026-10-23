@@ -1,5 +1,3 @@
-/* Website styles (site.typ, lib/web.typ). A full-height contents sidebar on the left, and
-   each chapter centred in the remaining space with PDF-like typography. */
 :root {
     --desk: #e4e4e7;
     --paper: #f4f4f5;
@@ -12,6 +10,12 @@
     --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
     --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
     --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+    /* @link https://utopia.fyi/grid/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+    --grid-max-width: 77.5rem;
+    --grid-gutter: var(--space-xs-s, clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem));
+    --grid-columns: 12;
+
     color-scheme: light;
 }
 
@@ -27,246 +31,210 @@
         --hyp-red: #ff7b7b;
         color-scheme: dark;
     }
+
+    /* Invert figure colors in dark theme, trick from https://thomas-leister.de/en/dark-mode-for-drawio-diagrams/
+    and further exploration at https://unsung.aresluna.org/day-for-night/ */
+    figure svg,
+    figure img {
+        filter: invert(0.95) hue-rotate(180deg);
+    }
+    /*And some opt-outs*/
+    .keep-colors figure svg,
+    .keep-colors figure img {
+        filter: none;
+    }
 }
 
-*, *::before, *::after {
-    box-sizing: border-box;
+/* @link https://utopia.fyi/space/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+:root {
+    --space-3xs: clamp(0.3125rem, 0.3125rem + 0vw, 0.3125rem);
+    --space-2xs: clamp(0.5625rem, 0.5369rem + 0.1136vw, 0.625rem);
+    --space-xs: clamp(0.875rem, 0.8494rem + 0.1136vw, 0.9375rem);
+    --space-s: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+    --space-m: clamp(1.6875rem, 1.6108rem + 0.3409vw, 1.875rem);
+    --space-l: clamp(2.25rem, 2.1477rem + 0.4545vw, 2.5rem);
+    --space-xl: clamp(3.375rem, 3.2216rem + 0.6818vw, 3.75rem);
+    --space-2xl: clamp(4.5rem, 4.2955rem + 0.9091vw, 5rem);
+    --space-3xl: clamp(6.75rem, 6.4432rem + 1.3636vw, 7.5rem);
+
+    /* One-up pairs */
+    --space-3xs-2xs: clamp(0.3125rem, 0.1847rem + 0.5682vw, 0.625rem);
+    --space-2xs-xs: clamp(0.5625rem, 0.4091rem + 0.6818vw, 0.9375rem);
+    --space-xs-s: clamp(0.875rem, 0.7216rem + 0.6818vw, 1.25rem);
+    --space-s-m: clamp(1.125rem, 0.8182rem + 1.3636vw, 1.875rem);
+    --space-m-l: clamp(1.6875rem, 1.3551rem + 1.4773vw, 2.5rem);
+    --space-l-xl: clamp(2.25rem, 1.6364rem + 2.7273vw, 3.75rem);
+    --space-xl-2xl: clamp(3.375rem, 2.7102rem + 2.9545vw, 5rem);
+    --space-2xl-3xl: clamp(4.5rem, 3.2727rem + 5.4545vw, 7.5rem);
+
+    /* Custom pairs */
+    --space-s-l: clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem);
 }
 
-html {
-    font-family: var(--serif);
-    font-size: 18px;
-    line-height: 1.5;
+/* @link https://utopia.fyi/type/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+:root {
+    --step--2: clamp(0.7813rem, 0.7736rem + 0.0341vw, 0.8rem);
+    --step--1: clamp(0.9375rem, 0.9119rem + 0.1136vw, 1rem);
+    --step-0: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+    --step-1: clamp(1.35rem, 1.2631rem + 0.3864vw, 1.5625rem);
+    --step-2: clamp(1.62rem, 1.4837rem + 0.6057vw, 1.9531rem);
+    --step-3: clamp(1.944rem, 1.7405rem + 0.9044vw, 2.4414rem);
+    --step-4: clamp(2.3328rem, 2.0387rem + 1.3072vw, 3.0518rem);
+    --step-5: clamp(2.7994rem, 2.384rem + 1.8461vw, 3.8147rem);
 }
 
+/* Article type */
 body {
+    min-height: 100vh;
+    font-family: var(--serif);
+    color: var(--text);
+    background-color: var(--paper);
     margin: 0;
-    background: var(--paper);
-    color: var(--text);
     display: grid;
-    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-columns:
+        [nav-start] minmax(12rem, 24em)
+        [nav-end main-start] minmax(0, 1fr)
+        [main-end];
 }
-
-/* Contents: the same entries in the sidebar and on the title page. */
-.sidebar {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
-    padding: 2rem 1.5rem;
-    background: var(--desk);
-    border-right: 0.6px solid var(--rule);
-    font-size: 0.85rem;
-}
-
-.site-title {
-    display: block;
-    margin-bottom: 0.75rem;
-    font-variant: small-caps;
-    letter-spacing: 0.04em;
-    font-size: 1.05rem;
-    color: var(--text);
-}
-
-.toc, .toc ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.toc ol {
-    padding-left: 1.6em;
-}
-
-.toc a {
-    padding: 0.1em 0;
-    color: var(--text);
-    text-decoration: none;
-}
-
-.toc a:hover .title {
-    text-decoration: underline;
-}
-
-.toc .num {
-    min-width: 0.8em;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Dot leaders between title and number, drawn with text so they stay crisp at any zoom.
-   --leader-spacing is added to the gap between dots (A's dots already have a space
-   between them, B's don't). Two approaches; the inactive one is below in a comment,
-   swap them to compare. */
-.toc {
-    --leader-spacing: 0.05em;
-}
-
-/* A: grid + clipping (markentier.tech, css-tricks.com "A Perfect Table of Contents").
-   The dots follow the title's last word and are clipped at the title's right edge. The
-   dot string wraps (it has spaces) and is right-aligned, so its first line ends flush
-   with a whole dot by the number; the wrapped lines below are clipped. No background
-   needs to match, but dots don't line up between rows. The `/ ""` gives the dots empty
-   alt text so screen readers skip them. */
-.toc a {
-    display: grid;
-    grid-template-columns: 1fr max-content;
-    align-items: end;
-    column-gap: 0.4em;
-}
-
-.toc .title {
-    position: relative;
-    overflow: hidden;
-}
-
-.toc .title:not(:only-child)::after {
-    position: absolute;
-    padding-left: 0.4em;
-    text-align: right;
-    letter-spacing: var(--leader-spacing);
-    font-weight: normal;
-    color: var(--rule);
-    content: "............................................................................................................................................................................................................................................................................................................" / "";;
-}
-
-.toc > li > a {
-    font-weight: 600;
-    margin-top: 0.4em;
-}
-
-.toc ol a {
-    font-weight: normal;
-}
-
-.toc .current > a {
+a {
     color: var(--link);
 }
 
-.toc > li.level-2 {
-    padding-left: 1.2em;
+main {
+    grid-column: main;
+    display: grid;
+    margin-top: var(--grid-gutter);
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns:
+        [full-start] minmax(0, 1fr)
+        [content-start] min(80ch, 100% - 2 * var(--grid-gutter))
+        [content-end] minmax(0, 1fr)
+        [full-end];
+
+    > header {
+        color: var(--muted);
+        grid-column: content;
+        display: flex;
+        font-size: var(--step--1);
+        justify-content: space-between;
+    }
+
+    > article {
+        align-content: start;
+        grid-column: full;
+        display: grid;
+        grid-template-columns: subgrid;
+        > * {
+            grid-column: content;
+        }
+        /*grid-column: span 9;*/
+    }
+    > footer {
+        padding: var(--space-s) 0;
+        grid-column: content;
+        .pager {
+            font-size: var(--step--1);
+            display: flex;
+            justify-content: space-between;
+            a {
+                color: var(--muted);
+                display: flex;
+                flex-direction: column;
+                text-decoration: none;
+            }
+            .next {
+                margin-left: auto;
+                text-align: right;
+            }
+        }
+    }
 }
 
-.toc > li.level-2 > a {
-    font-weight: normal;
-    margin-top: 0.1em;
+nav {
+    box-sizing: border-box;
+    grid-column: nav;
+    background-color: var(--desk);
+    padding: var(--grid-gutter);
+    @media (width >= 60rem) {
+        height: 100vh;
+        position: sticky;
+        position: sticky;
+        overflow-y: auto;
+        top: 0;
+    }
 }
 
-/* Parts (Usage / Guide / Notes): collapsible <details>, the current part open. */
-/*.part { margin: 0.2rem 0; }*/
-.part > summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 0.35rem 0;
-    font-variant: small-caps;
-    text-align: center;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    border-top: 0.6px solid var(--rule);
+/* Fonts */
+nav {
+    summary {
+        padding: var(--space-3xs) 0;
+        color: var(--muted);
+        text-align: center;
+        font-variant: small-caps;
+        letter-spacing: 0.04em;
+        font-size: var(--step--1);
+        border-top: 0.6px solid var(--rule);
+    }
+    .part[open] > summary {
+        border-bottom: 0.6px dashed var(--rule);
+    }
+    .site-title {
+        display: block;
+        margin-bottom: var(--space-xs);
+        font-size: var(--step-1);
+        color: var(--text);
+        font-weight: bold;
+        text-decoration: none;
+    }
+    .site-title:hover {
+        text-decoration: underline;
+    }
 }
+.toc {
+    a {
+        margin: var(--space-2xs) 0;
+        font-size: var(--step--1);
+        color: var(--text);
+        font-weight: bold;
+        text-decoration: none;
+        :hover {
+            text-decoration: underline;
+        }
+        display: grid;
+        grid-template-columns: 1fr max-content;
+        align-items: end;
+        column-gap: 1ch;
 
-.part[open] > summary {
-    border-bottom: 0.6px dashed var(--rule);
+        .num {
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
+        .title {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .title:not(:only-child)::after {
+            position: absolute;
+            padding-left: 0.25ch;
+            text-align: right;
+            /*--leader-spacing: 0.05em;*/
+            /*letter-spacing: var(--leader-spacing);*/
+            font-weight: normal;
+            color: var(--rule);
+            content: "............................................................................................................................................................................................................................................................................................................" / "";
+        }
+    }
+    padding-inline-start: 0ch;
+    .level-2 {
+        padding-inline-start: 2ch;
+    }
+    ol {
+        padding-inline-start: 2ch;
+    }
 }
-
-.part > summary::-webkit-details-marker {
-    display: none;
-}
-
-.part > summary::before {
-    content: "";
-    display: inline-block;
-    width: 0.35em;
-    height: 0.35em;
-    margin: 0 0.6em 0 0.1em;
-    vertical-align: middle;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    /* Only two borders are drawn, so the visible chevron sits in one half of the rotated
-       square. The translate (in screen space, applied after the rotate) re-centres it. */
-    transform: translate(-35%, 0) rotate(-45deg);
-    transition: transform 0.15s;
-}
-
-.part[open] > summary::before {
-    transform: translate(0, -35%) rotate(45deg);
-}
-
-.part[open] > summary, .part > summary:hover {
-    color: var(--text);
-}
-
-.part > .toc {
-    padding: 0 0 0.6rem 1em;
-}
-
-/* The page: header, chapter and footer share one centred column. */
-.sheet {
-    padding: 2rem 3rem 1.5rem;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-.sheet > * {
-    width: 100%;
-    max-width: 46rem;
-    margin-inline: auto;
-}
-
-.sheet article {
-    flex: 1;
-}
-
-.running-head {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.75rem;
-    color: var(--muted);
-    margin-bottom: 2rem;
-}
-
-.running-foot {
-    margin-top: 3rem;
-    font-size: 0.85rem;
-}
-
-.pager {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-top: 0.75rem;
-    border-top: 0.6px solid var(--rule);
-}
-
-.pager a {
-    display: flex;
-    flex-direction: column;
-    color: var(--text);
-    text-decoration: none;
-}
-
-.pager a:hover span:last-child {
-    text-decoration: underline;
-}
-
-.pager .next {
-    margin-left: auto;
-    text-align: right;
-}
-
-.pager .dir {
-    font-size: 0.75rem;
-    color: var(--muted);
-}
-
-/* Text */
-article p {
-    margin: 0.6em 0;
-    text-align: justify;
-    hyphens: auto;
-}
-
 a {
     color: var(--link);
     text-decoration: none;
@@ -276,179 +244,36 @@ a:hover {
     text-decoration: underline;
 }
 
-h2, h3, h4, h5 {
-    font-weight: 600;
-    line-height: 1.25;
+:is(.toc, .toc ol) {
+    list-style: none;
+    margin: 0;
 }
-
-/* `=` chapter headings are h2 (the page's h1 is reserved for the title page). */
-h2 {
-    font-size: 1.5rem;
-    margin: 0 0 1rem;
-    padding-bottom: 0.3rem;
-    border-bottom: 0.6px solid var(--rule);
-}
-
-h3 {
-    font-size: 1.2rem;
-    margin: 1.8rem 0 0.5rem;
-}
-
-h4, h5 {
-    font-size: 1rem;
-    margin: 1.4rem 0 0.4rem;
-}
-
-ul, ol {
-    padding-left: 1.5em;
-}
-
-code, pre {
-    font-family: var(--mono);
-    font-size: 0.85em;
-}
-
-pre {
-    padding: 0.6rem 0.9rem;
-    overflow-x: auto;
-    border: 0.6px solid var(--rule);
-}
-
-/* Title page */
-.title-page h1 {
-    text-align: center;
-    font-size: 2.2rem;
-    font-weight: 600;
-    margin: 3rem 0 0.3rem;
-}
-
-.title-page .byline {
-    text-align: center;
-    color: var(--muted);
-    margin-bottom: 3rem;
-}
-
-.title-page .abstract {
-    max-width: 36rem;
-    margin: 0 auto 3rem;
-}
-
-.title-page .abstract h2, .title-page .contents h2 {
-    border: 0;
-    text-align: center;
-    font-size: 1rem;
-    font-variant: small-caps;
-    letter-spacing: 0.06em;
-    font-weight: 600;
-    margin-bottom: 0.4rem;
-}
-
-.title-page .part-title {
-    font-size: 1.1rem;
-    margin: 1.6rem 0 0.2rem;
-}
-
-.title-page .toc {
-    font-size: 1rem;
-}
-
-/* Environments (`env` in lib/template.typ) */
-.env {
-    margin: 0.9em 0;
-    padding-left: 0.9em;
-    border-left: 2px solid var(--rule);
-}
-
-.env > .env-label {
-    font-weight: 600;
-}
-
-.env.definition {
-    border-left-color: var(--link);
-}
-
-.env.example {
-    border-left-color: var(--hyp-green);
-}
-
-.env.remark > .env-label {
-    font-weight: normal;
-    font-style: italic;
-}
-
-.env.proof {
-    border-left: 0;
-    padding-left: 0;
-}
-
-.env.proof > .env-label {
-    font-weight: normal;
-    font-style: italic;
-}
-
-.point {
-    margin: 0.6em 0;
-    padding-left: 0.9em;
-    border-left: 1px solid var(--rule);
-}
-
-.todo {
-    padding: 0 0.3em;
-    font-size: 0.9em;
-    color: var(--link);
-    background: color-mix(in srgb, var(--link) 12%, transparent);
-    border-radius: 2px;
-}
-
-/* Figures */
-.grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.2em;
-    align-items: center;
-    justify-content: center;
-}
-
-figure {
-    margin: 1.2rem auto;
-    text-align: center;
-}
-
-figure svg {
-    display: block;
-    margin: 0 auto;
-    max-width: 100%;
-    height: auto;
-}
-
-figcaption {
-    margin-top: 0.4rem;
-    font-size: 0.85rem;
-}
-
-img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    margin: 0 auto;
-}
-
-/* Diagrams are drawn for white paper. In dark mode flip their lightness but keep hues:
-   black ink becomes (roughly) --text, pastel fills become dark tints of the same colour,
-   and the accent/red/green labels become their lighter versions. invert(0.95) rather
-   than 1 so ink lands near --text instead of pure white. */
-@media (prefers-color-scheme: dark) {
-    figure svg, figure img {
-        filter: invert(0.95) hue-rotate(180deg);
+article {
+    font-size: var(--step-0);
+    h1,
+    h2,
+    h3,
+    h4 {
+        border-bottom: 0.6px solid var(--desk);
+        margin-bottom: 0;
+        text-wrap: balanced;
     }
-
-    .keep-colors figure svg, .keep-colors figure img {
-        filter: none;
+    h2 {
+        font-size: var(--step-3);
+    }
+    h3 {
+        font-size: var(--step-2);
+    }
+    h4,
+    h5 {
+        font-size: var(--step-1);
+    }
+    > * + * {
+        margin-top: var(--space-s);
     }
 }
-
 /* Math (MathML) */
-math {
+/*math {
     font-family: var(--math);
 }
 
@@ -456,68 +281,60 @@ math[display="block"] {
     margin: 0.8em 0;
     overflow-x: auto;
     overflow-y: hidden;
+}*/
+
+/* Figures */
+figure {
+    margin: var(--space-s) auto;
+    text-align: center;
+    svg {
+        margin: 0 auto;
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+.grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--grid-gutter);
+    align-items: center;
+    justify-content: center;
 }
 
 /* Tables, booktabs-like */
 table {
     border-collapse: collapse;
     margin: 1rem auto;
-}
+    th,
+    td {
+        padding: 0.3rem 0.7rem;
+        text-align: left;
+        vertical-align: top;
+    }
 
-th, td {
-    padding: 0.3rem 0.7rem;
-    text-align: left;
-    vertical-align: top;
-}
+    thead tr:first-child,
+    table > tr:first-child {
+        border-top: 1px solid var(--text);
+    }
 
-thead tr:first-child, table > tr:first-child {
-    border-top: 1px solid var(--text);
-}
+    thead {
+        border-bottom: 0.6px solid var(--text);
+    }
 
-thead {
-    border-bottom: 0.6px solid var(--text);
-}
-
-table {
     border-bottom: 1px solid var(--text);
 }
 
-/* Bibliography */
-section[role="doc-bibliography"] ul {
-    list-style: none;
-    padding: 0;
-}
-
-section[role="doc-bibliography"] li {
-    margin: 0.5em 0;
-    padding-left: 2.2em;
-    text-indent: -2.2em;
-}
-
-/* Narrow screens: contents above the sheet, sheet edge to edge. */
-@media (max-width: 900px) {
-    html {
-        font-size: 17px;
-    }
-
+@media (width < 60rem) {
     body {
         grid-template-columns: minmax(0, 1fr);
     }
-
-    .sidebar {
+    nav,
+    main {
+        grid-column: 1 / -1;
+    }
+    nav {
         position: static;
-        height: auto;
-        padding: 1rem 16px;
-        border-right: 0;
-        border-bottom: 0.6px solid var(--rule);
-    }
-
-    .sheet {
-        padding: 1.5rem 16px;
-        min-height: 0;
-    }
-
-    article p {
-        text-align: left;
+        justify-self: stretch;
     }
 }
