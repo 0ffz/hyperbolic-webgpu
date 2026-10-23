@@ -1,13 +1,10 @@
 package me.dvyy.hyperbolic.model.construction
 
-import korlibs.math.geom.Matrix3
-import me.dvyy.engine.helpers.times
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import me.dvyy.hyperbolic.model.primitive.toHyperbolic
 
-sealed interface Expression<out T: Primitive> {
+sealed interface Expression<out T : Primitive> {
     /** Shapes this one is constructed from. */
     fun dependencies(): List<PrimitiveHandle<*>>
 
@@ -54,8 +51,14 @@ sealed interface Expression<out T: Primitive> {
         }
     }
 
-    data class TriangleTransform(val triangle: PrimitiveHandle<Primitive.Triangle>, val transformation: LorentzMatrix) : Expression<Primitive.Triangle> {
+    data class TriangleTransform(
+        val triangle: PrimitiveHandle<Primitive.Triangle>,
+        val rotation: Float,
+        val boost: Float,
+        val invRotation: Float,
+    ) : Expression<Primitive.Triangle> {
         override fun dependencies() = listOf(triangle)
+        val transformation: LorentzMatrix = LorentzMatrix.originRotation(invRotation) * LorentzMatrix.xAxisTranslation(boost) * LorentzMatrix.originRotation(rotation)
 
         context(construction: Construction)
         override fun evaluate(): Primitive.Triangle {

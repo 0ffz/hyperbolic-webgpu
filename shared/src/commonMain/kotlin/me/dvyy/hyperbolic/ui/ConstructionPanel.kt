@@ -21,6 +21,24 @@ fun TinyGUI.constructionPanel(construction: Construction) {
             button("${Lucide.Redo} Redo") { construction.redo() }
         }
         withFont(fonts.math, 32f) {
+            construction.state.shapes.forEach { (handle, shape) ->
+                val expr = shape.expression
+                when (expr) {
+                    is Expression.TriangleTransform -> {
+                        dragFloat("rotate", expr.rotation, onValueChanged = {
+                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(rotation = it)
+                        })
+                        dragFloat("translate", expr.boost, onValueChanged = {
+                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(boost = it)
+                        })
+                        dragFloat("invRotate", expr.invRotation, onValueChanged = {
+                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(invRotation = it)
+                        })
+                    }
+
+                    else -> {}
+                }
+            }
             construction.forEach<Primitive> { handle, name, constructed ->
                 withId(name) {
                     horizontal {
@@ -34,7 +52,8 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         }
                         text("$icon", alignToFrame = true)
                         val nameWidth = calcTextSize(name).x
-                        appendCursor(Vector2F(nameTextWidth - nameWidth, 0))
+                        val shift = nameTextWidth - nameWidth
+                        if (shift > 0) appendCursor(Vector2F(nameTextWidth - nameWidth, 0))
                         text("$name: ", alignToFrame = true)
                         when (constructed) {
                             is HyperbolicPoint -> {

@@ -170,7 +170,8 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     } else if (input.type == ElementType.Circle) {
         var pt = p.position;
         float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
-        float aligned = pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2);
+        bool shaded = material.projection == ProjectionType.Hyperboloid;
+        float aligned = shaded ? pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2) : 1;
         //        return float4(frac(ray.pos.xy), frac(ray.dir.z), 1);
         return lerp(float4(0, 0, 0, 0.5), fillColor, aligned);
         //        float dist = ((1) - length(input.fragPosition));

@@ -137,3 +137,13 @@ class Viewport {
 
 val Vector4F.xy: Vector2F get() = Vector2F(x, y)
 val Vector3F.xy: Vector2F get() = Vector2F(x, y)
+
+//TODO does it make sense to use functions instead? toPx(), etc...
+context(viewport: Viewport)
+val Vec2<NDC>.px get() = viewport.ndcToPx(this)
+
+context(viewport: Viewport)
+val Vec2<Px>.ndc get() = viewport.pxToNdc(this)
+
+context(viewport: Viewport)
+val Vec3<World>.ndc get() = viewport.worldSpaceToNDC(this)

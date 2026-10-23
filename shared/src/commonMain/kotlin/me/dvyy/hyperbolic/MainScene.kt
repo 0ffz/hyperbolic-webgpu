@@ -1,12 +1,14 @@
 package me.dvyy.hyperbolic
 
 import io.ygdrasil.webgpu.Color
+import korlibs.math.geom.Vector2F
 import me.dvyy.engine.core.Geometry
 import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.core.draw
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
+import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
@@ -18,6 +20,8 @@ import me.dvyy.generated.shaders.viewport
 import me.dvyy.hyperbolic.model.geometry.Px
 import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.editor.Viewport
+import me.dvyy.hyperbolic.editor.ndc
+import me.dvyy.hyperbolic.editor.px
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expression
@@ -97,88 +101,103 @@ fun Scene.hyperbolicGeometryScene() {
         construction.build()
         constructionRenderer.updateConstructionBuffers()
 
-        gui.use {
-            viewPanel(viewport)
+        context(viewport) {
+            gui.use {
+                withFont(fonts.math, 24f) {
+                    construction.forEach<Primitive> { handle, name, constructed ->
+                        when (constructed) {
+                            is HyperbolicPoint -> {
+                                val pos = viewport.projection.toWorld(constructed).ndc.px.vec + Vector2F(5f, 5f)
+                                drawText(pos, name)
+                            }
+
+                            else -> {}
+                        }
+                    }
+                }
+                cursor = Vector2F(0, 0)
+                viewPanel(viewport)
                 constructionPanel(construction)
-            panel("Tools") {
-                toolPanel(currentTool, onChangeTool = { currentTool = it })
-            }
-        }
-        // Canvas interaction runs after the GUI so it only sees clicks the GUI didn't take
-        // Note: This is only ever not null at the start of a click, not while dragging
-        gui.unhandledClick?.let { click ->
-            when (currentTool) {
-                // Dragging the new point right away lets press-and-drag place it where the mouse is released
-                Tool.Move -> {
-                    val point = pointNear(click) ?: return@let
-                    dragCallback = { pos -> construction.set(point, pos) }
-                }
-
-                Tool.MoveTriangle -> {
-                    val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
-                    var handle: PrimitiveHandle<*>? = null
-                    construction.forEach<Primitive.Triangle> { h, name, constructed ->
-                        handle = h
-                    }
-                    if (handle == null) return@let
-                    val originalState = construction.state
-                    dragCallback = callback@{ pos ->
-                        val transformation = LorentzMatrix.translation(dragStartLocation, pos)
-                        construction.applyTransform(handle, originalState, transformation)
-                    }
-                }
-
-                Tool.Point -> {
-                    val pt = viewport.pxToHyperbolic(click) ?: return@let
-                    construction.freePoint(pt)
-                }
-
-                Tool.Triangle -> {
-                    val nearby = pointNear(click) ?: return@let
-                    selectedPoints += nearby
-                    println(selectedPoints)
-                    if (selectedPoints.size == 3) {
-                        val (a, b, c) = selectedPoints
-                        construction.triangle(a, b, c)
-                        selectedPoints.clear()
-                    }
-                }
-
-                Tool.Transform -> {
-                    // TODO Create copy when selecting triangle
-                    var triangle: PrimitiveHandle<Primitive.Triangle>? = null
-                    construction.forEach<Primitive.Triangle> { h, name, constructed ->
-                        triangle = h
-                    }
-                    triangle ?: return@let
-                    construction.add("ccw", Expression.TriangleTransform(triangle, LorentzMatrix.originRotation(PI.toFloat() / 4) * LorentzMatrix.yAxisTranslation(1f)))
+                panel("Tools") {
+                    toolPanel(currentTool, onChangeTool = { currentTool = it })
                 }
             }
-            if (currentTool != Tool.Triangle) selectedPoints.clear()
-        }
-        val input = engine.inputState
-        dragCallback?.let {
-            val currPos = viewport.pxToHyperbolic(Vec2<Px>(input.cursorPos)) ?: return@let
-            it(currPos)
-            if (!input.isLeftClick) dragCallback = null
-        }
-        // Everything done during one press (placing a point and dragging it, scrubbing a dragFloat, ...)
-        // becomes a single undo step once the mouse is released
-        if (!engine.inputState.isLeftClick) construction.commit()
+            // Canvas interaction runs after the GUI so it only sees clicks the GUI didn't take
+            // Note: This is only ever not null at the start of a click, not while dragging
+            gui.unhandledClick?.let { click ->
+                when (currentTool) {
+                    // Dragging the new point right away lets press-and-drag place it where the mouse is released
+                    Tool.Move -> {
+                        val point = pointNear(click) ?: return@let
+                        dragCallback = { pos -> construction.set(point, pos) }
+                    }
 
-        constructionRenderer.hypUniforms.edit {
-            projection = when (viewport.projection) {
-                Projection.PoincareDisk -> ProjectionType.PoincareDisk
-                Projection.UpperHalfPlane -> ProjectionType.UpperHalfPlane
-                Projection.Hyperboloid -> ProjectionType.Hyperboloid
-            }.id
-        }
-        // Projection may have been toggled by the GUI this frame
-        viewport.update(windowSize)
-        cameraUniforms.edit {
-            modelViewProjectionMatrix.write(viewport.viewProjectionMatrix)
-            invViewProjMat.write(viewport.viewProjectionInverse)
-            viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
+                    Tool.MoveTriangle -> {
+                        val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
+                        var handle: PrimitiveHandle<*>? = null
+                        construction.forEach<Primitive.Triangle> { h, name, constructed ->
+                            handle = h
+                        }
+                        if (handle == null) return@let
+                        val originalState = construction.state
+                        dragCallback = callback@{ pos ->
+                            val transformation = LorentzMatrix.translation(dragStartLocation, pos)
+                            construction.applyTransform(handle, originalState, transformation)
+                        }
+                    }
+
+                    Tool.Point -> {
+                        val pt = viewport.pxToHyperbolic(click) ?: return@let
+                        construction.freePoint(pt)
+                    }
+
+                    Tool.Triangle -> {
+                        val nearby = pointNear(click) ?: return@let
+                        selectedPoints += nearby
+                        println(selectedPoints)
+                        if (selectedPoints.size == 3) {
+                            val (a, b, c) = selectedPoints
+                            construction.triangle(a, b, c)
+                            selectedPoints.clear()
+                        }
+                    }
+
+                    Tool.Transform -> {
+                        // TODO Create copy when selecting triangle
+                        var triangle: PrimitiveHandle<Primitive.Triangle>? = null
+                        construction.forEach<Primitive.Triangle> { h, name, constructed ->
+                            triangle = h
+                        }
+                        triangle ?: return@let
+                        construction.add("ccw", Expression.TriangleTransform(triangle, 0f, 0f, 0f))
+                    }
+                }
+                if (currentTool != Tool.Triangle) selectedPoints.clear()
+            }
+            val input = engine.inputState
+            dragCallback?.let {
+                val currPos = viewport.pxToHyperbolic(Vec2<Px>(input.cursorPos)) ?: return@let
+                it(currPos)
+                if (!input.isLeftClick) dragCallback = null
+            }
+            // Everything done during one press (placing a point and dragging it, scrubbing a dragFloat, ...)
+            // becomes a single undo step once the mouse is released
+            if (!engine.inputState.isLeftClick) construction.commit()
+
+            constructionRenderer.hypUniforms.edit {
+                projection = when (viewport.projection) {
+                    Projection.PoincareDisk -> ProjectionType.PoincareDisk
+                    Projection.UpperHalfPlane -> ProjectionType.UpperHalfPlane
+                    Projection.Hyperboloid -> ProjectionType.Hyperboloid
+                }.id
+            }
+            // Projection may have been toggled by the GUI this frame
+            viewport.update(windowSize)
+            cameraUniforms.edit {
+                modelViewProjectionMatrix.write(viewport.viewProjectionMatrix)
+                invViewProjMat.write(viewport.viewProjectionInverse)
+                viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
+            }
         }
     }
     input {

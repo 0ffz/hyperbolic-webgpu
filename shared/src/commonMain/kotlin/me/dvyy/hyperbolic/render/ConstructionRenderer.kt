@@ -62,7 +62,7 @@ class ConstructionRenderer(
                                 n2(e2)
                             }.offset
                             val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c, viewport::worldSpaceToNDC)
-                            val strokePx = 6f;
+                            val strokePx = 6f
                             // room for the AA fringe outside the edge
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
@@ -75,7 +75,7 @@ class ConstructionRenderer(
                         is Primitive.Geodesic -> TODO()
                         Primitive.Background -> {
                             type = ElementType.Circle
-                            rect(-1.1f, -1.1f, 2.2f, 2.2f)
+                            rect(-1f, -1f, 2f, 2f)
                             style {
                                 fill(Tailwind.zinc.s300)
                                 outline(Tailwind.zinc.s300)

@@ -9,6 +9,7 @@
 
 #import "@preview/beautiframe:0.4.6": beautiframe-setup
 #import "@preview/beautiframe:0.4.6" as bf
+#import "math.typ": *
 
 // In HTML export, wrap each environment in a div with a class so style.css can style it.
 // In PDF export these are exactly beautiframe's environments.

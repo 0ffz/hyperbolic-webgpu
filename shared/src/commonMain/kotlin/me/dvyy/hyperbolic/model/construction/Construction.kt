@@ -61,7 +61,7 @@ class Construction {
         state = state.copy(shapes = state.shapes.put(handle, entry.copy(expression = Expression.FreePoint(point))))
     }
 
-    operator fun set(handle: PrimitiveHandle<Triangle>, triangle: Expression.Triangle) {
+    operator fun <T: Primitive> set(handle: PrimitiveHandle<T>, triangle: Expression<T>) {
         val entry = state.shapes[handle] ?: return
 //        set(ref.a, triangle.a)
 //        set(ref.b, triangle.b)

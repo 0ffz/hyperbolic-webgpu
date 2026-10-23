@@ -25,6 +25,8 @@
 #include "chapters/05-bounding-quads.typ"
 #include "chapters/06-signed-distance.typ"
 #include "chapters/07-lorentz-transformations.typ"
+#include "chapters/08-rendering-hyperboloid.typ"
+#include "chapters/09-antialiasing.typ"
 
 = Open questions
 #open-questions()
