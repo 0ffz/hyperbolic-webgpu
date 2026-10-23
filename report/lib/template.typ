@@ -10,6 +10,7 @@
 #import "@preview/beautiframe:0.4.6": beautiframe-setup
 #import "@preview/beautiframe:0.4.6" as bf
 #import "math.typ": *
+#import "../parts.typ": parts
 
 // In PDF export these are exactly beautiframe's environments. Beautiframe's layout is
 // made of paged-only elements, so HTML export renders a labelled div instead (styled by
@@ -73,12 +74,18 @@
     remark-above: 0.3em, remark-below: 0.25em,
   )
   set math.equation(numbering: none)
-  // Figures are numbered per chapter ("Figure 4.2") and always show their number, even
-  // without a caption. See #figure-index above for how numbers map back to sources.
+  // Figures are numbered per chapter ("Figure 4.2", "Figure C.1" in Usage) and always show
+  // their number, even without a caption. The chapter part is formatted like the chapter's
+  // own heading. See #figure-index above for how numbers map back to sources.
   show figure.where(kind: image): set figure(
     gap: 0.8em,
     caption: [],
-    numbering: n => numbering("1.1", ..counter(heading).get().slice(0, 1), n),
+    numbering: n => {
+      let chapter = counter(heading).get().first()
+      let h = query(selector(heading.where(level: 1)).before(here()))
+      let pattern = if h.len() > 0 and h.last().numbering != none { h.last().numbering } else { "1" }
+      numbering(pattern, chapter) + "." + str(n)
+    },
   )
   show heading.where(level: 1): it => {
     counter(figure.where(kind: image)).update(0)
@@ -108,7 +115,7 @@
 }
 
 // PDF layout, used by main.typ.
-#let project(title: none, author: none, date: none, body) = {
+#let project(title: none, author: none, date: none, abstract: none, body) = {
   set document(title: title, author: if author == none { () } else { author })
   set page(
     paper: "a4",
@@ -146,8 +153,40 @@
       text(size: 10pt, fill: luma(90), (author, date).filter(x => x != none).join(" · "))
     }
   })
+  if abstract != none {
+    v(1em)
+    align(center, smallcaps[*Abstract*])
+    pad(x: 2.5cm, abstract)
+  }
   v(1em)
-  outline(depth: 2)
+  // Contents grouped by part: each part's outline only covers the headings between its
+  // <book-part> marker and the next one.
+  text(size: 13pt, weight: "bold")[Contents]
+  context {
+    let markers = query(<book-part>)
+    for (i, m) in markers.enumerate() {
+      let target = heading.where(outlined: true).after(m.location())
+      if i + 1 < markers.len() { target = target.before(markers.at(i + 1).location()) }
+      block(above: 1.2em, below: 0.5em, text(weight: "bold", parts.at(m.value).title))
+      outline(title: none, depth: 2, target: target)
+    }
+  }
+  body
+}
+
+// One part of the PDF (see parts.typ): starts a new page with the part's title, restarts
+// heading numbers, and numbers/references its headings the part's way.
+#let book-part(id, body) = {
+  let part = parts.at(id)
+  pagebreak(weak: true)
+  [#metadata(id)<book-part>]
+  block(below: 1.5em, {
+    text(size: 22pt, weight: "bold", part.title)
+    v(-0.5em)
+    line(length: 100%, stroke: 1pt)
+  })
+  counter(heading).update(0)
+  set heading(numbering: part.heading-numbering, supplement: part.supplement)
   body
 }
 

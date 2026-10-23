@@ -6,24 +6,9 @@
 Notice that a vertex in a GPU is general enough that we are not restricted to any coordinate system (i.e. model), the only requirement is that our vertex shader map our input vertex to an output with a position in screen space for our fragment shader to process.
 
 Thus, we can store vertices in some preferred model, and map to other models via projection in a vertex shader.
-Now is a good time to go over common hyperbolic plane models and discuss which might be best for our application.
+Now is a good time to refresh your memory on common hyperbolic plane models in @guide-models.
 
 == Hyperbolic plane models
-
-#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 1.2em,
-  align: horizon,
-  keep-colors[#figure(
-    diagrams.rectified-klein,
-    caption: [Klein model. Geodesics are straight lines.],
-  )<fig:rectified-klein>],
-  keep-colors[#figure(
-    diagrams.rectified-poincare,
-    caption: [Poincaré disk. Geodesics are circular arcs.],
-  )<fig:rectified-poincare>],
-)
-
 
 The *hyperboloid model* seems to be used most often in literature.
 For one, it avoids singularities in a finite area.
