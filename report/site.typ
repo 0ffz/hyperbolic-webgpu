@@ -28,7 +28,7 @@
 ]
 
 #web-page("notes/references.html", "notes")[
-  #bibliography(("references.bib", "references-extra.bib"), title: "References")
+  #bibliography(("references.bib", "references-extra.bib"), title: "References", style: "ieee")
 ]
 
 #asset("style.css", read("lib/web.css"))
