@@ -194,6 +194,13 @@
   }
 }
 
+// Web dark mode inverts figures' lightness (see lib/web.css) so ink-on-paper diagrams
+// stay readable. Wrap figures whose colours carry meaning to keep them as drawn:
+//   #keep-colors[#figure(diagrams.rectified-klein)<fig:rectified-klein>]
+#let keep-colors(body) = context if target() == "html" {
+  html.div(class: "keep-colors", body)
+} else { body }
+
 // Embed a crop of the handwritten notebook as a figure. Label it after the file:
 //   #scan("bulge-large.png", width: 30%)<fig:bulge-large>
 #let scan(path, width: 50%, caption: []) = figure(

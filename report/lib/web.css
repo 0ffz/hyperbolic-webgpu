@@ -121,9 +121,13 @@ figure { margin: 1.2rem auto; text-align: center; }
 figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 figcaption { margin-top: 0.4rem; font-size: 0.85rem; }
 img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
-/* Diagrams are drawn for white paper: keep them readable in dark mode. */
+/* Diagrams are drawn for white paper. In dark mode flip their lightness but keep hues:
+   black ink becomes (roughly) --text, pastel fills become dark tints of the same colour,
+   and the accent/red/green labels become their lighter versions. invert(0.95) rather
+   than 1 so ink lands near --text instead of pure white. */
 @media (prefers-color-scheme: dark) {
-  figure svg, figure img { background: #fffefb; padding: 0.5rem; box-sizing: content-box; max-width: calc(100% - 1rem); }
+  figure svg, figure img { filter: invert(0.95) hue-rotate(180deg); }
+  .keep-colors figure svg, .keep-colors figure img { filter: none; }
 }
 
 /* Math (MathML) */

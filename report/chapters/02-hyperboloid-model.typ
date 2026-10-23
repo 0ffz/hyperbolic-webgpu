@@ -14,11 +14,11 @@ Now is a good time to go over common hyperbolic plane models and discuss which m
   columns: (1fr, 1fr),
   column-gutter: 1.2em,
   align: horizon,
-  [#figure(
+  keep-colors[#figure(
     diagrams.rectified-klein,
     caption: [Klein model. Geodesics are straight lines.],
   )<fig:rectified-klein>],
-  [#figure(
+  keep-colors[#figure(
     diagrams.rectified-poincare,
     caption: [Poincaré disk. Geodesics are circular arcs.],
   )<fig:rectified-poincare>],
