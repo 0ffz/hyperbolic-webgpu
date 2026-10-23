@@ -41,7 +41,9 @@ replay_pid*
 report/.*
 report/tools
 report/drafts
+report/research
+report/manuals
+report/site
 report/*.html
 report/*.pdf
 # For now, explicitly require opting files in since this is so WIP. Eventually remove as we finalize the report
-report

@@ -1,7 +1,7 @@
 // Shared styling and note environments for the hyperbolic rendering notes.
 //
 // Environments mirror the margin labels of the original handwritten notes:
-//   #definition[...]   "def"    (from beautiframe; numbered per chapter, see beautiframe-setup in project())
+//   #definition[...]   "def"    (from beautiframe; numbered per chapter, see beautiframe-setup in base())
 //   #example[...]      "ex"
 //   #remark[...]       "idea" (beautiframe has no #idea; map to the nearest environment it provides)
 //   #point[...]        "—"  followed by a sentence (title-like dashes become headings instead)
@@ -11,10 +11,20 @@
 #import "@preview/beautiframe:0.4.6" as bf
 #import "math.typ": *
 
-// In HTML export, wrap each environment in a div with a class so style.css can style it.
-// In PDF export these are exactly beautiframe's environments.
+// In PDF export these are exactly beautiframe's environments. Beautiframe's layout is
+// made of paged-only elements, so HTML export renders a labelled div instead (styled by
+// lib/web.css). Only the body and an optional `name:` carry over; numbering is PDF-only.
 #let env(name, fn) = (..args) => context if target() == "html" {
-  html.elem("div", attrs: (class: "env " + name), fn(..args))
+  let title = args.named().at("name", default: none)
+  html.div(class: "env " + name, {
+    html.span(class: "env-label", {
+      upper(name.first()) + name.slice(1)
+      if title != none [ (#title)]
+      [.]
+    })
+    [ ]
+    args.pos().last()
+  })
 } else { fn(..args) }
 #let definition = env("definition", bf.definition)
 #let example = env("example", bf.example)
@@ -44,21 +54,9 @@
   }
 }
 
-#let project(title: none, author: none, date: none, body) = {
-  set document(title: title, author: if author == none { () } else { author })
-  set page(
-    paper: "a4",
-    margin: (x: 2.2cm, y: 2.4cm),
-    numbering: "1",
-    header: context {
-      if here().page() > 1 [
-        #set text(size: 8.5pt, fill: luma(110))
-        #title #h(1fr) #author
-      ]
-    },
-  )
-  set text(font: "New Computer Modern", size: 10.5pt)
-  set par(justify: true, leading: 0.65em)
+// Rules shared by the PDF (main.typ) and the website (site.typ): numbering, environments
+// and figures. Anything about pages, fonts or the title block lives in `project` below.
+#let base(body) = {
   set heading(numbering: "1.1")
   // Environments are numbered per chapter ("Definition 1.2") and restart at each level-1
   // heading. Vertical gaps are tight so consecutive definitions/examples sit close together.
@@ -82,23 +80,23 @@
     caption: [],
     numbering: n => numbering("1.1", ..counter(heading).get().slice(0, 1), n),
   )
-  show figure.caption.where(kind: image): it => {
-    set text(size: 9pt)
-    [#it.supplement #context it.counter.display(it.numbering)]
-    if it.body != [] [: #it.body]
+  show heading.where(level: 1): it => {
+    counter(figure.where(kind: image)).update(0)
+    it
   }
   // HTML export has no grid: render cells as a wrapping flex row.
   show grid: it => if target() == "html" {
-    html.elem("div", attrs: (style: "display:flex;flex-wrap:wrap;gap:1.2em;align-items:center;justify-content:center"),
+    html.elem("div", attrs: (class: "grid"),
       it.children.map(c => html.elem("div", if c.func() == grid.cell { c.body } else { c })).join())
   } else { it }
   show figure.where(kind: image): it => if target() == "html" {
     // HTML export: lay the canvas out as a frame and emit it as inline SVG.
-    html.elem("figure", {
+    html.elem("figure", attrs: (id: if it.has("label") { str(it.label) } else { none }), {
       html.frame(it.body)
-      if it.caption != none and it.caption.body != [] {
-        html.elem("figcaption", it.caption.body)
-      }
+      html.elem("figcaption", {
+        [#it.supplement #context it.counter.display(it.numbering)]
+        if it.caption != none and it.caption.body != [] [: #it.caption.body]
+      })
     })
   } else {
     block(breakable: false, {
@@ -106,9 +104,32 @@
       figure-index(it)
     })
   }
+  body
+}
 
+// PDF layout, used by main.typ.
+#let project(title: none, author: none, date: none, body) = {
+  set document(title: title, author: if author == none { () } else { author })
+  set page(
+    paper: "a4",
+    margin: (x: 2.2cm, y: 2.4cm),
+    numbering: "1",
+    header: context {
+      if here().page() > 1 [
+        #set text(size: 8.5pt, fill: luma(110))
+        #title #h(1fr) #author
+      ]
+    },
+  )
+  set text(font: "New Computer Modern", size: 10.5pt)
+  set par(justify: true, leading: 0.65em)
+  show: base
+  show figure.caption.where(kind: image): it => {
+    set text(size: 9pt)
+    [#it.supplement #context it.counter.display(it.numbering)]
+    if it.body != [] [: #it.body]
+  }
   show heading.where(level: 1): it => {
-    counter(figure.where(kind: image)).update(0)
     v(1.2em)
     block(below: 0.9em, {
       set text(size: 15pt)
@@ -116,12 +137,6 @@
       v(-0.4em)
       line(length: 100%, stroke: 0.6pt + luma(160))
     })
-  }
-
-  context if target() == "html" {
-    // Inline style.css: `typst watch`'s dev server only serves the HTML itself, so a
-    // <link> to a sibling file would 404. read() also makes watch rebuild on CSS edits.
-    html.elem("style", read("../style.css"))
   }
 
   align(center, {
@@ -168,8 +183,13 @@
 #let open-questions() = context {
   let items = query(<todo>)
   if items.len() == 0 [_Nothing open._] else {
+    // PDF: point at the page. Web: point at the chapter (every HTML document is "page 1").
+    let where(loc) = if target() == "html" {
+      let chapter = query(selector(heading.where(level: 1)).before(loc))
+      if chapter.len() == 0 [here] else [§ #chapter.last().body]
+    } else [p. #loc.page()]
     list(..items.map(m => [
-      #m.value #h(1fr) #link(m.location(), text(fill: accent)[p. #m.location().page()])
+      #m.value #if target() == "html" [ — ] else { h(1fr) } #link(m.location(), text(fill: accent, where(m.location())))
     ]))
   }
 }

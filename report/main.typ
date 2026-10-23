@@ -1,6 +1,7 @@
 // Hyperbolic rendering — project notes.
 //
 // Build:   typst compile main.typ      (or `typst watch main.typ` while writing)
+// The website is built from site.typ instead, see there.
 //
 // Layout:
 //   lib/template.typ     page style + environments (definition, example, point, todo, scan)
