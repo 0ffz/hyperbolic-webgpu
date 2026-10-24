@@ -43,7 +43,12 @@ report/tools
 report/drafts
 report/research
 report/manuals
+report/figures/scans
 report/site
 report/*.html
 report/*.pdf
-# For now, explicitly require opting files in since this is so WIP. Eventually remove as we finalize the report
+references-extra.bib
+*.svgz
+
+# Only use these locally, anything committed to the repo should be actual human-written docs
+AGENTS.md
