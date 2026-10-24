@@ -32,3 +32,6 @@
 ]
 
 #asset("style.css", read("lib/web.css"))
+#for font in ("STIXTwoText-VariableFont_wght.woff2", "STIXTwoText-Italic-VariableFont_wght.woff2", "STIXTwoMath-Regular.woff2") {
+  asset("fonts/" + font, read("assets/fonts/" + font, encoding: none))
+}

@@ -1,340 +1,439 @@
-:root {
-    --desk: #e4e4e7;
-    --paper: #f4f4f5;
-    --text: #18181b;
-    --muted: #52525c;
-    --rule: #c9c6bf;
-    --link: #1f4fd1; /* `accent` in lib/template.typ */
-    --hyp-green: #1b8a2f;
-    --hyp-red: #c62828;
-    --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
-    --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
-    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+@layer tokens, base, layout, components, utilities;
 
-    /* @link https://utopia.fyi/grid/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
-    --grid-max-width: 77.5rem;
-    --grid-gutter: var(--space-xs-s, clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem));
-    --grid-columns: 12;
-
-    color-scheme: light;
+/* Self-hosted from assets/fonts/ (emitted next to style.css by site.typ). Variable fonts, so one file covers every weight. */
+@font-face {
+    font-family: "STIX Two Text";
+    src: url("fonts/STIXTwoText-VariableFont_wght.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "STIX Two Text";
+    src: url("fonts/STIXTwoText-Italic-VariableFont_wght.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: italic;
+    font-display: swap;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Math has a single face (italic letters are separate Unicode characters, not a font style).
+   Prefer an installed copy (bundled on macOS, common on Linux) so most visitors skip the download.
+   local() matches the full or PostScript name, not the family name. */
+@font-face {
+    font-family: "STIX Two Math";
+    src: local("STIX Two Math Regular"), local("STIXTwoMath-Regular"), local("STIX Two Math"),
+         url("fonts/STIXTwoMath-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@layer tokens {
     :root {
-        --desk: #27272a;
-        --paper: #18181b;
-        --text: #f4f4f5;
-        --muted: #9c9a94;
-        --rule: #404040;
-        --link: #8fb0ff;
-        --hyp-green: #5fd37a;
-        --hyp-red: #ff7b7b;
-        color-scheme: dark;
+        --desk: #f4f4f5;
+        --paper: #fafafa;
+        --text: #18181b;
+        --text-variant: #3f3f46;
+        --muted: #52525c;
+        --rule: #c9c6bf;
+        --link: #1f4fd1; /* `accent` in lib/template.typ */
+        --hyp-green: #1b8a2f;
+        --hyp-red: #c62828;
+        --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
+        --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
+        --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+        /* @link https://utopia.fyi/grid/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+        --grid-max-width: 77.5rem;
+        --grid-gutter: var(--space-xs-s, clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem));
+        --grid-columns: 12;
+
+        /* @link https://utopia.fyi/space/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+        --space-3xs: clamp(0.3125rem, 0.3125rem + 0vw, 0.3125rem);
+        --space-2xs: clamp(0.5625rem, 0.5369rem + 0.1136vw, 0.625rem);
+        --space-xs: clamp(0.875rem, 0.8494rem + 0.1136vw, 0.9375rem);
+        --space-s: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+        --space-m: clamp(1.6875rem, 1.6108rem + 0.3409vw, 1.875rem);
+        --space-l: clamp(2.25rem, 2.1477rem + 0.4545vw, 2.5rem);
+        --space-xl: clamp(3.375rem, 3.2216rem + 0.6818vw, 3.75rem);
+        --space-2xl: clamp(4.5rem, 4.2955rem + 0.9091vw, 5rem);
+        --space-3xl: clamp(6.75rem, 6.4432rem + 1.3636vw, 7.5rem);
+
+        /* One-up pairs */
+        --space-3xs-2xs: clamp(0.3125rem, 0.1847rem + 0.5682vw, 0.625rem);
+        --space-2xs-xs: clamp(0.5625rem, 0.4091rem + 0.6818vw, 0.9375rem);
+        --space-xs-s: clamp(0.875rem, 0.7216rem + 0.6818vw, 1.25rem);
+        --space-s-m: clamp(1.125rem, 0.8182rem + 1.3636vw, 1.875rem);
+        --space-m-l: clamp(1.6875rem, 1.3551rem + 1.4773vw, 2.5rem);
+        --space-l-xl: clamp(2.25rem, 1.6364rem + 2.7273vw, 3.75rem);
+        --space-xl-2xl: clamp(3.375rem, 2.7102rem + 2.9545vw, 5rem);
+        --space-2xl-3xl: clamp(4.5rem, 3.2727rem + 5.4545vw, 7.5rem);
+
+        /* Custom pairs */
+        --space-s-l: clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem);
+
+        /* @link https://utopia.fyi/type/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+        --step--2: clamp(0.7813rem, 0.7736rem + 0.0341vw, 0.8rem);
+        --step--1: clamp(0.9375rem, 0.9119rem + 0.1136vw, 1rem);
+        --step-0: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+        --step-1: clamp(1.35rem, 1.2631rem + 0.3864vw, 1.5625rem);
+        --step-2: clamp(1.62rem, 1.4837rem + 0.6057vw, 1.9531rem);
+        --step-3: clamp(1.944rem, 1.7405rem + 0.9044vw, 2.4414rem);
+        --step-4: clamp(2.3328rem, 2.0387rem + 1.3072vw, 3.0518rem);
+        --step-5: clamp(2.7994rem, 2.384rem + 1.8461vw, 3.8147rem);
+
+        color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --desk: #27272a;
+            --paper: #18181b;
+            --text: #f4f4f5;
+            --text-variant: #d4d4d8;
+            --muted: #9c9a94;
+            --rule: #404040;
+            --link: #8fb0ff;
+            --hyp-green: #5fd37a;
+            --hyp-red: #ff7b7b;
+            color-scheme: dark;
+        }
+    }
+}
+@layer base {
+    body {
+        min-height: 100vh;
+        font-family: var(--serif);
+        color: var(--text);
+        background-color: var(--paper);
+        margin: 0;
+    }
+    /* Space between items in lists */
+    ul > * + * {
+        margin-top: var(--space-xs);
+    }
+    figure > figcaption {
+        font-style: italic;
+        margin-top: var(--space-xs);
+    }
+    a {
+        color: var(--link);
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+    /* Tables, booktabs-like */
+    table {
+        border-collapse: collapse;
+        margin: 1rem auto;
+        th,
+        td {
+            padding: 0.3rem 0.7rem;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        tr:first-child {
+            border-top: 1px solid var(--text);
+        }
+
+        thead {
+            border-bottom: 0.6px solid var(--text);
+        }
+
+        border-bottom: 1px solid var(--text);
     }
 
     /* Invert figure colors in dark theme, trick from https://thomas-leister.de/en/dark-mode-for-drawio-diagrams/
     and further exploration at https://unsung.aresluna.org/day-for-night/ */
-    figure svg,
-    figure img {
-        filter: invert(0.95) hue-rotate(180deg);
-    }
-    /*And some opt-outs*/
-    .keep-colors figure svg,
-    .keep-colors figure img {
-        filter: none;
-    }
-}
-
-/* @link https://utopia.fyi/space/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
-
-:root {
-    --space-3xs: clamp(0.3125rem, 0.3125rem + 0vw, 0.3125rem);
-    --space-2xs: clamp(0.5625rem, 0.5369rem + 0.1136vw, 0.625rem);
-    --space-xs: clamp(0.875rem, 0.8494rem + 0.1136vw, 0.9375rem);
-    --space-s: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
-    --space-m: clamp(1.6875rem, 1.6108rem + 0.3409vw, 1.875rem);
-    --space-l: clamp(2.25rem, 2.1477rem + 0.4545vw, 2.5rem);
-    --space-xl: clamp(3.375rem, 3.2216rem + 0.6818vw, 3.75rem);
-    --space-2xl: clamp(4.5rem, 4.2955rem + 0.9091vw, 5rem);
-    --space-3xl: clamp(6.75rem, 6.4432rem + 1.3636vw, 7.5rem);
-
-    /* One-up pairs */
-    --space-3xs-2xs: clamp(0.3125rem, 0.1847rem + 0.5682vw, 0.625rem);
-    --space-2xs-xs: clamp(0.5625rem, 0.4091rem + 0.6818vw, 0.9375rem);
-    --space-xs-s: clamp(0.875rem, 0.7216rem + 0.6818vw, 1.25rem);
-    --space-s-m: clamp(1.125rem, 0.8182rem + 1.3636vw, 1.875rem);
-    --space-m-l: clamp(1.6875rem, 1.3551rem + 1.4773vw, 2.5rem);
-    --space-l-xl: clamp(2.25rem, 1.6364rem + 2.7273vw, 3.75rem);
-    --space-xl-2xl: clamp(3.375rem, 2.7102rem + 2.9545vw, 5rem);
-    --space-2xl-3xl: clamp(4.5rem, 3.2727rem + 5.4545vw, 7.5rem);
-
-    /* Custom pairs */
-    --space-s-l: clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem);
-}
-
-/* @link https://utopia.fyi/type/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
-
-:root {
-    --step--2: clamp(0.7813rem, 0.7736rem + 0.0341vw, 0.8rem);
-    --step--1: clamp(0.9375rem, 0.9119rem + 0.1136vw, 1rem);
-    --step-0: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
-    --step-1: clamp(1.35rem, 1.2631rem + 0.3864vw, 1.5625rem);
-    --step-2: clamp(1.62rem, 1.4837rem + 0.6057vw, 1.9531rem);
-    --step-3: clamp(1.944rem, 1.7405rem + 0.9044vw, 2.4414rem);
-    --step-4: clamp(2.3328rem, 2.0387rem + 1.3072vw, 3.0518rem);
-    --step-5: clamp(2.7994rem, 2.384rem + 1.8461vw, 3.8147rem);
-}
-
-/* Article type */
-body {
-    min-height: 100vh;
-    font-family: var(--serif);
-    color: var(--text);
-    background-color: var(--paper);
-    margin: 0;
-    display: grid;
-    grid-template-columns:
-        [nav-start] minmax(12rem, 24em)
-        [nav-end main-start] minmax(0, 1fr)
-        [main-end];
-}
-a {
-    color: var(--link);
-}
-
-main {
-    grid-column: main;
-    display: grid;
-    margin-top: var(--grid-gutter);
-    grid-template-rows: auto 1fr auto;
-    grid-template-columns:
-        [full-start] minmax(0, 1fr)
-        [content-start] min(80ch, 100% - 2 * var(--grid-gutter))
-        [content-end] minmax(0, 1fr)
-        [full-end];
-
-    > header {
-        color: var(--muted);
-        grid-column: content;
-        display: flex;
-        font-size: var(--step--1);
-        justify-content: space-between;
-    }
-
-    > article {
-        align-content: start;
-        grid-column: full;
-        display: grid;
-        grid-template-columns: subgrid;
-        > * {
-            grid-column: content;
+    @media (prefers-color-scheme: dark) {
+        figure svg,
+        figure img {
+            filter: invert(0.95) hue-rotate(180deg);
         }
-        /*grid-column: span 9;*/
+        /* .keep-colors opt-outs available in utilities */
     }
-    > footer {
-        padding: var(--space-s) 0;
-        grid-column: content;
-        .pager {
-            font-size: var(--step--1);
+
+    /* Math (MathML) */
+    math {
+        font-family: var(--math);
+    }
+
+    math[display="block"] {
+        margin: 0.8em 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    /* Article prose */
+    .sheet {
+        font-size: var(--step-0);
+    }
+
+    p {
+        margin: 0;
+    }
+    .sheet article {
+        h1,
+        h2,
+        h3,
+        h4 {
+            margin-top: var(--space-m);
+            border-bottom: 0.6px solid var(--desk);
+            margin-bottom: 0;
+            text-wrap: balance;
+        }
+        h2 {
+            font-size: var(--step-3);
+        }
+        h3 {
+            font-size: var(--step-2);
+        }
+        h4,
+        h5 {
+            font-size: var(--step-1);
+        }
+        > * + *, :is(.title-page, section) > * + * {
+            margin-top: var(--space-s);
+        }
+    }
+}
+
+@layer layout {
+    body {
+        display: grid;
+        grid-template-columns:
+            [nav-start] minmax(12rem, 24em)
+            [nav-end main-start] minmax(0, 1fr)
+            [main-end];
+    }
+    main {
+        grid-column: main;
+        display: grid;
+        margin-top: var(--grid-gutter);
+        grid-template-rows: auto 1fr auto;
+        grid-template-columns:
+            [full-start] minmax(0, 1fr)
+            [content-start] min(80ch, 100% - 2 * var(--grid-gutter))
+            [content-end] minmax(0, 1fr)
+            [full-end];
+
+        > header {
+            font-variant: small-caps;
+            color: var(--muted);
+            grid-column: content;
             display: flex;
+            font-size: var(--step--1);
             justify-content: space-between;
-            a {
-                color: var(--muted);
-                display: flex;
-                flex-direction: column;
-                text-decoration: none;
+        }
+
+        > article {
+            align-content: start;
+            grid-column: full;
+            display: grid;
+            grid-template-columns: subgrid;
+            > * {
+                grid-column: content;
             }
-            .next {
-                margin-left: auto;
+            /*grid-column: span 9;*/
+        }
+        > footer {
+            padding: var(--space-s) 0;
+            grid-column: full;
+            display: grid;
+            grid-template-columns: subgrid;
+            .pager {
+                grid-column: content;
+                font-size: var(--step--1);
+                display: flex;
+                justify-content: space-between;
+                a {
+                    color: var(--muted);
+                    display: flex;
+                    flex-direction: column;
+                }
+                /*TODO full width clickable areas below, decide whether to style the colors behind them too */
+                .next {
+                    margin-left: auto;
+                    text-align: right;
+                }
+            }
+        }
+    }
+    /* TODO rename to something like flex row to avoid confusion */
+    .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--grid-gutter);
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Figures are center-aligned. In the future might extend outwards in grid */
+    figure {
+        margin: var(--space-s) auto;
+        text-align: center;
+        svg {
+            margin: 0 auto;
+            max-width: 100%;
+            height: auto;
+        }
+    }
+
+    .sidebar {
+        grid-column: nav;
+        @media (width >= 60rem) {
+            height: 100vh;
+            position: sticky;
+            overflow-y: auto;
+            top: 0;
+        }
+    }
+    /* Navbar stays on top on small screens */
+    @media (width < 60rem) {
+        body {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebar,
+        main {
+            grid-column: 1 / -1;
+        }
+        nav {
+            position: static;
+            justify-self: stretch;
+        }
+    }
+}
+
+@layer components {
+    .toc {
+        padding-inline-start: 0ch;
+
+        a {
+            margin: var(--space-2xs) 0;
+            font-size: var(--step--1);
+            color: var(--text);
+            font-weight: bold;
+            display: grid;
+            grid-template-columns: 1fr max-content;
+            align-items: end;
+            column-gap: 1ch;
+
+            .num {
+                font-variant-numeric: tabular-nums;
                 text-align: right;
             }
-        }
-    }
-}
+            .title {
+                position: relative;
+                overflow: hidden;
+            }
 
-nav {
-    box-sizing: border-box;
-    grid-column: nav;
-    background-color: var(--desk);
-    padding: var(--grid-gutter);
-    @media (width >= 60rem) {
-        height: 100vh;
-        position: sticky;
-        position: sticky;
-        overflow-y: auto;
-        top: 0;
-    }
-}
-
-/* Fonts */
-nav {
-    summary {
-        padding: var(--space-3xs) 0;
-        color: var(--muted);
-        text-align: center;
-        font-variant: small-caps;
-        letter-spacing: 0.04em;
-        font-size: var(--step--1);
-        border-top: 0.6px solid var(--rule);
-    }
-    .part[open] > summary {
-        border-bottom: 0.6px dashed var(--rule);
-    }
-    .site-title {
-        display: block;
-        margin-bottom: var(--space-xs);
-        font-size: var(--step-1);
-        color: var(--text);
-        font-weight: bold;
-        text-decoration: none;
-    }
-    .site-title:hover {
-        text-decoration: underline;
-    }
-}
-.toc {
-    a {
-        margin: var(--space-2xs) 0;
-        font-size: var(--step--1);
-        color: var(--text);
-        font-weight: bold;
-        text-decoration: none;
-        :hover {
-            text-decoration: underline;
+            .title:not(:only-child)::after {
+                position: absolute;
+                padding-left: 0.25ch;
+                text-align: right;
+                /*--leader-spacing: 0.05em;*/
+                /*letter-spacing: var(--leader-spacing);*/
+                font-weight: normal;
+                color: var(--rule);
+                content: "............................................................................................................................................................................................................................................................................................................" / "";
+            }
         }
-        display: grid;
-        grid-template-columns: 1fr max-content;
-        align-items: end;
-        column-gap: 1ch;
-
-        .num {
-            font-variant-numeric: tabular-nums;
-            text-align: right;
+        .level-2 {
+            padding-inline-start: 2ch;
         }
-        .title {
-            position: relative;
-            overflow: hidden;
+        ol {
+            padding-inline-start: 2ch;
         }
 
-        .title:not(:only-child)::after {
-            position: absolute;
-            padding-left: 0.25ch;
-            text-align: right;
-            /*--leader-spacing: 0.05em;*/
-            /*letter-spacing: var(--leader-spacing);*/
-            font-weight: normal;
-            color: var(--rule);
-            content: "............................................................................................................................................................................................................................................................................................................" / "";
+        &,
+        ol {
+            list-style: none;
+            margin: 0;
         }
     }
-    padding-inline-start: 0ch;
-    .level-2 {
-        padding-inline-start: 2ch;
+    .sidebar {
+        box-sizing: border-box;
+        background-color: var(--desk);
+        padding: var(--grid-gutter);
     }
-    ol {
-        padding-inline-start: 2ch;
+
+    .sidebar {
+        .site-title {
+            display: block;
+            margin-bottom: var(--space-xs);
+            font-size: var(--step-1);
+            color: var(--text);
+            font-weight: bold;
+        }
+        > * + * {
+            margin-top: var(--space-xs);
+        }
+        summary {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            letter-spacing: 0.04em;
+            gap: var(--space-xs);
+            color: var(--muted);
+            font-variant: small-caps;
+            font-size: var(--step--1);
+            /*padding: var(--space-3xs) 0;
+            text-align: center;
+            border-top: 0.6px solid var(--rule);*/
+            &::before,
+            &::after {
+                content: "";
+                flex: 1;
+                border-top: 1px solid var(--muted);
+            }
+            &:hover,
+            &:focus-visible {
+                color: var(--text);
+            }
+        }
+        .part[open] > summary {
+            color: var(--text);
+        }
+    }
+
+    ul {
+        padding-left: var(--space-m);
+    }
+    .env {
+        padding-left: var(--space-xs);
+        border-left: 2px solid var(--rule);
+        &.definition {
+            border-left-color: var(--link);
+        }
+        &.example {
+            border-left-color: var(--hyp-green);
+        }
+
+        .env-label {
+            font-style: italic;
+        }
+        :first-child {
+            margin-top: 0;
+        }
+        :last-child {
+            margin-bottom: 0;
+        }
+    }
+
+    .todo {
+        color: var(--link);
+        background: color-mix(var(--link) 12%, transparent);
     }
 }
-a {
-    color: var(--link);
-    text-decoration: none;
-}
 
-a:hover {
-    text-decoration: underline;
-}
-
-:is(.toc, .toc ol) {
-    list-style: none;
-    margin: 0;
-}
-article {
-    font-size: var(--step-0);
-    h1,
-    h2,
-    h3,
-    h4 {
-        border-bottom: 0.6px solid var(--desk);
-        margin-bottom: 0;
-        text-wrap: balanced;
-    }
-    h2 {
-        font-size: var(--step-3);
-    }
-    h3 {
-        font-size: var(--step-2);
-    }
-    h4,
-    h5 {
-        font-size: var(--step-1);
-    }
-    > * + * {
-        margin-top: var(--space-s);
-    }
-}
-/* Math (MathML) */
-/*math {
-    font-family: var(--math);
-}
-
-math[display="block"] {
-    margin: 0.8em 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-}*/
-
-/* Figures */
-figure {
-    margin: var(--space-s) auto;
-    text-align: center;
-    svg {
-        margin: 0 auto;
-        max-width: 100%;
-        height: auto;
-    }
-}
-
-.grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--grid-gutter);
-    align-items: center;
-    justify-content: center;
-}
-
-/* Tables, booktabs-like */
-table {
-    border-collapse: collapse;
-    margin: 1rem auto;
-    th,
-    td {
-        padding: 0.3rem 0.7rem;
-        text-align: left;
-        vertical-align: top;
-    }
-
-    thead tr:first-child,
-    table > tr:first-child {
-        border-top: 1px solid var(--text);
-    }
-
-    thead {
-        border-bottom: 0.6px solid var(--text);
-    }
-
-    border-bottom: 1px solid var(--text);
-}
-
-@media (width < 60rem) {
-    body {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    nav,
-    main {
-        grid-column: 1 / -1;
-    }
-    nav {
-        position: static;
-        justify-self: stretch;
+@layer utilities {
+    /*And some opt-outs*/
+    .keep-colors :is(svg, img) {
+        filter: none;
     }
 }

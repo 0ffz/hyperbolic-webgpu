@@ -83,10 +83,11 @@
 #let sidebar(path) = context {
   let all = pages()
   let current = all.find(p => p.path == path)
+  let isHomepage = path == "index.html"
   html.a(href: href("index.html", path), class: "site-title", site-title)
   for (id, part) in parts {
     if all.find(p => p.part == id) == none { continue }
-    html.details(class: "part", open: current.part == id, {
+    html.details(class: "part", open: current.part == id or (isHomepage and id == "usage"), {
       html.summary(part.title)
       part-contents(all, id, current: current)
     })
@@ -107,8 +108,6 @@
       let p = pages().find(p => p.path == path)
       html.title(if p.heading == none { site-title } else { plain(p.heading.body) + " · " + site-title })
     }
-    html.link(rel: "preconnect", href: "https://fonts.googleapis.com")
-    html.link(rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&display=swap")
     html.link(rel: "stylesheet", href: href("style.css", path))
   })
   html.body({
