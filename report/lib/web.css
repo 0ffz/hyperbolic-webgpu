@@ -21,8 +21,11 @@
    local() matches the full or PostScript name, not the family name. */
 @font-face {
     font-family: "STIX Two Math";
-    src: local("STIX Two Math Regular"), local("STIXTwoMath-Regular"), local("STIX Two Math"),
-         url("fonts/STIXTwoMath-Regular.woff2") format("woff2");
+    src:
+        local("STIX Two Math Regular"),
+        local("STIXTwoMath-Regular"),
+        local("STIX Two Math"),
+        url("fonts/STIXTwoMath-Regular.woff2") format("woff2");
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -30,15 +33,15 @@
 
 @layer tokens {
     :root {
-        --desk: #f4f4f5;
-        --paper: #fafafa;
-        --text: #18181b;
-        --text-variant: #3f3f46;
-        --muted: #52525c;
-        --rule: #c9c6bf;
-        --link: #1f4fd1; /* `accent` in lib/template.typ */
-        --hyp-green: #1b8a2f;
-        --hyp-red: #c62828;
+        --desk: light-dark(#f4f4f5, #27272a);
+        --paper: light-dark(#fafafa, #18181b);
+        --text: light-dark(#18181b, #f4f4f5);
+        --text-variant: light-dark(#3f3f46, #d4d4d8);
+        --muted: light-dark(#52525c, #9c9a94);
+        --rule: light-dark(#c9c6bf, #404040);
+        --link: light-dark(#1f4fd1, #8fb0ff);
+        --hyp-green: light-dark(#1b8a2f, #5fd37a);
+        --hyp-red: light-dark(#c62828, #ff7b7b);
         --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
         --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
         --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -84,22 +87,7 @@
         --step-4: clamp(2.3328rem, 2.0387rem + 1.3072vw, 3.0518rem);
         --step-5: clamp(2.7994rem, 2.384rem + 1.8461vw, 3.8147rem);
 
-        color-scheme: light;
-    }
-
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --desk: #27272a;
-            --paper: #18181b;
-            --text: #f4f4f5;
-            --text-variant: #d4d4d8;
-            --muted: #9c9a94;
-            --rule: #404040;
-            --link: #8fb0ff;
-            --hyp-green: #5fd37a;
-            --hyp-red: #ff7b7b;
-            color-scheme: dark;
-        }
+        color-scheme: light dark;
     }
 }
 @layer base {
@@ -197,7 +185,8 @@
         h5 {
             font-size: var(--step-1);
         }
-        > * + *, :is(.title-page, section) > * + * {
+        > * + *,
+        :is(.title-page, section) > * + * {
             margin-top: var(--space-s);
         }
     }
