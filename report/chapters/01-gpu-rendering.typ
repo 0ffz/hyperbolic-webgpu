@@ -47,3 +47,9 @@ These do not need to be aligned to any axes but in general for optimal rendering
   diagrams.tessellation,
   caption: [An arbitrary polygon split into triangles],
 )<fig:tessellation>
+
+== Further reading
+
+- #link("https://learnopengl.com/Getting-started/Coordinate-Systems")[Learn OpenGL - Coordinate Systems], quick overview of different coordinate spaces and projecting between them.
+- #link("https://webgpufundamentals.org/")[WebGPU fundamentals], info about WebGPU, the framework this app is built on, aimed more at programmers.
+- #link("https://thebookofshaders.com")[The Book of Shaders], in particular its glossary of functions. Really useful when learning fragment shader tricks.

@@ -151,6 +151,12 @@
         font-family: var(--math);
     }
 
+    /* overline() in lib/template.typ */
+    mrow.overline {
+        border-top: 0.066em solid;
+        padding-top: 0.12em;
+    }
+
     math[display="block"] {
         margin: 0.8em 0;
         overflow-x: auto;
@@ -301,12 +307,16 @@
 @layer components {
     .toc {
         padding-inline-start: 0ch;
-
+        .level-1 a {
+            font-weight: bold;
+        }
+        .current > a {
+            color: var(--link);
+        }
         a {
             margin: var(--space-2xs) 0;
             font-size: var(--step--1);
             color: var(--text);
-            font-weight: bold;
             display: grid;
             grid-template-columns: 1fr max-content;
             align-items: end;

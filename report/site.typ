@@ -1,3 +1,5 @@
+#!/usr/bin/env -S sh -c 'typst watch --features bundle,html site.typ site/ --format bundle'
+
 // Hyperbolic rendering — website: how to use the app, an exploratory guide to hyperbolic
 // geometry, then the rendering notes. One HTML page per file, built as a typst bundle.
 //

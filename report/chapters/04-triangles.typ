@@ -80,7 +80,7 @@ So we just need to find $M$ and check which case we're in.
   ],
 )
 
-#align(center, $
+$
   &arrow.r.double.long quad |C - A|^2 = |C - B|^2 \
   &arrow.r.double.long quad (C - A)(overline(C - A)) = (C - B)(overline(C - B)) \
   &arrow.r.double.long quad (C - A)(C - overline(A)) = (C - B)(C - overline(B))
@@ -93,7 +93,7 @@ So we just need to find $M$ and check which case we're in.
     quad because A overline(A) = |A|^2 \
   &quad #h(0.65em) = 1/2 (|A|^2 - |B|^2) / (x_A - x_B)
     quad "writing" A = x_A + i y_A arrow.r.double A + overline(A) = 2 x_A
-$)
+$
 
 Our radius is $r = |C - A|$ and $M = C + i r$ as wanted.
 

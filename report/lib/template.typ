@@ -233,6 +233,21 @@
   }
 }
 
+// Fix overline not being supported on web: https://github.com/typst/typst/issues/8509
+// This solution was modified with the help of an llm to work for more cases like multiple elements, or in a fraction.
+// Drawn with CSS (`.overline` in lib/web.css): Chrome only stretches an `<mo>‾</mo>` accent
+// without a `form` attribute, and Typst always adds one (or wraps the text in `<mtext>`).
+// The `mpadded` reserves room for the border: Firefox ignores the padding when stacking
+// fractions, so a bar in a denominator would land on the fraction rule.
+#let overline(body) = context if target() == "html" {
+  html.elem("mpadded", attrs: (height: "+0.1em"),
+    html.elem("mrow", attrs: (class: "overline"), body))
+} else {
+  math.overline(body)
+}
+
+#let pagebreak(..args) = context if target() != "html" { std.pagebreak(..args) }
+
 // Web dark mode inverts figures' lightness (see lib/web.css) so ink-on-paper diagrams
 // stay readable. Wrap figures whose colours carry meaning to keep them as drawn:
 //   #keep-colors[#figure(diagrams.rectified-klein)<fig:rectified-klein>]
