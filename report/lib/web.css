@@ -135,7 +135,6 @@
 
         border-bottom: 1px solid var(--text);
     }
-
     /* Invert figure colors in dark theme, trick from https://thomas-leister.de/en/dark-mode-for-drawio-diagrams/
     and further exploration at https://unsung.aresluna.org/day-for-night/ */
     @media (prefers-color-scheme: dark) {
@@ -292,6 +291,8 @@
     @media (width < 60rem) {
         body {
             grid-template-columns: minmax(0, 1fr);
+            /* Sidebar takes its content height, main absorbs the rest of min-height */
+            grid-template-rows: auto 1fr;
         }
         .sidebar,
         main {
@@ -300,6 +301,24 @@
         nav {
             position: static;
             justify-self: stretch;
+        }
+    }
+
+    /* Ensure grid and figures behave nicely when printing */
+    @media print {
+        body,
+        main,
+        main > article,
+        main > footer {
+            display: block;
+        }
+        /* Replaces the grid's content column */
+        main > * {
+            margin-inline: auto;
+        }
+        /* Keeps a figure and its caption on the same page */
+        figure {
+            break-inside: avoid;
         }
     }
 }
@@ -434,5 +453,19 @@
     /*And some opt-outs*/
     .keep-colors :is(svg, img) {
         filter: none;
+    }
+    .onlyPrint {
+        display: none;
+    }
+
+    /* Inspired by https://brennenputh.me/blog/printable-websites/ */
+    @media print {
+        .noPrint {
+            display: none;
+        }
+
+        .onlyPrint {
+            display: inline;
+        }
     }
 }

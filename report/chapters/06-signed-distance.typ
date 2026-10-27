@@ -23,8 +23,29 @@ So given two points $x,y$ we compute `acosh(-x dotM y)` and are done.
 
 == Distance to a geodesic
 
-`asinh(point dotM normal)`
+Working on the hyperboloid, any geodesic is defined by a plane normal $n$. Given a point $p$, first suppose our geodesic is exactly the x-axis and our point lies above it on the y-axis.
+
+Then we have $n = (0,1,0)$ (since the only plane intersecting fully with the x-axis has a normal pointing in the y-axis.)
+
+//TODO helper visualization
+And $p = (0, sinh(d), cosh(d))$, where d is the distance between $p$ and our line. We can get this by applying a Loretnz boost with distance $d$ along the y-axis to $(0,0,1)$.
+
+Then, $lorentz(p, n) = sinh(d)$ (by definition).
+
+Now, for an arbitrary point and line, we can always shift such system to the origin as described above using a Lorentz transformation, namely a combination of rotation and translation. Such transformation preserves the inner product and thus our formula holds generally.
+
+Thus, our distance function is given by: `asinh(point dotM normal)`
 
 == Distance to a line segment
 
+Here extra care must be taken to ensure that beyond the endpoints of our segment, we measure distance to the endpoint rather than the full geodesic.
+
 == Distance to a hyperbolic triangle
+
+
+
+== Distance to a hyperbolic circle
+
+Given a point $p$ and circle center $c$ with radius $r$, our distance to the circle boundary is just the distance of both points minus $r$, since by definition the boundary is defined as being $r$ away from the center in all directions.
+
+So we want $d_H(p, c) - r = cosh^(-1)(lorentz(-p,c)) - r$, or `acosh(-point dotM center) - r`. Notice this automatically gives us negative values when inside the circle as wanted.

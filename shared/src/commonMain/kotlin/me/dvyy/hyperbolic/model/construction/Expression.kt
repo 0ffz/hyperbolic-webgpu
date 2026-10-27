@@ -50,6 +50,14 @@ sealed interface Expression<out T : Primitive> {
             return Primitive.Triangle(a, b, c)
         }
     }
+    data class Circle(val center: PrimitiveHandle<HyperbolicPoint>, val radius: Float) : Expression<Primitive.Circle> {
+        override fun dependencies() = listOf(center)
+
+        context(construction: Construction)
+        override fun evaluate(): Primitive.Circle {
+            return Primitive.Circle(construction[center], radius)
+        }
+    }
 
     data class TriangleTransform(
         val triangle: PrimitiveHandle<Primitive.Triangle>,

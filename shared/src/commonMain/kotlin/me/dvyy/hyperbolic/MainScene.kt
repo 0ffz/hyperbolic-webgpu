@@ -8,17 +8,10 @@ import me.dvyy.engine.core.Scene
 import me.dvyy.engine.core.draw
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.generated.shaders.Camera
-import me.dvyy.generated.shaders.ProjectionType
-import me.dvyy.generated.shaders.invViewProjMat
-import me.dvyy.generated.shaders.modelViewProjectionMatrix
-import me.dvyy.generated.shaders.viewport
-import me.dvyy.hyperbolic.model.geometry.Px
-import me.dvyy.hyperbolic.model.geometry.Vec2
+import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.ndc
 import me.dvyy.hyperbolic.editor.px
@@ -28,6 +21,8 @@ import me.dvyy.hyperbolic.model.construction.Expression
 import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.Projection
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
@@ -35,7 +30,6 @@ import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolPanel
 import me.dvyy.hyperbolic.ui.viewPanel
-import kotlin.math.PI
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -44,8 +38,13 @@ fun Scene.hyperbolicGeometryScene() {
     val depthTarget = graph.depthTarget
     val colorTarget = graph.swapchainTarget
     val construction = Construction().apply {
+
         val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
-        freePoint(HyperbolicPoint(-1f, -1f))
+        val circleCenter = freePoint(HyperbolicPoint(-1f, -1f))
+        add("circle", Expression.Circle(circleCenter, 1f))
+        add("circle", Expression.Circle(circleCenter, 2f))
+        add("circle", Expression.Circle(circleCenter, 3f))
+        add("circle", Expression.Circle(circleCenter, 4f))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)

@@ -112,7 +112,7 @@
   })
   html.body({
     [#metadata((part: part, path: path))<web-page>]
-    html.nav(class: "sidebar", sidebar(path))
+    html.nav(class: "sidebar noPrint", sidebar(path))
     html.main(class: "sheet", {
       html.header(class: "running-head", {
         html.span(site-title)
@@ -128,7 +128,7 @@
       html.footer(class: "running-foot", context {
         let all = pages()
         let i = all.position(p => p.path == path)
-        html.div(class: "pager", {
+        html.div(class: "pager noPrint", {
           if i > 0 { page-link(all.at(i - 1), "prev", path) }
           if i + 1 < all.len() { page-link(all.at(i + 1), "next", path) }
         })

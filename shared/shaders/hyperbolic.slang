@@ -1,5 +1,7 @@
 import "uniforms";
+import "host";
 
+[HostStruct("packed")]
 struct HyperbolicPoint {
     // Position as X, Y, T, satisfying X^2 + Y^2 - T^2 = -1
     float3 position;
@@ -18,6 +20,11 @@ struct HyperbolicPoint {
     float dotM(float3 other) {
         var a = position;
         var b = other;
+        return a.x * b.x + a.y * b.y - a.z * b.z;
+    }
+    float dotM(HyperbolicPoint other) {
+        var a = position;
+        var b = other.position;
         return a.x * b.x + a.y * b.y - a.z * b.z;
     }
 }

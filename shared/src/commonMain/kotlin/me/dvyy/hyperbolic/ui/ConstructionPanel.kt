@@ -45,10 +45,12 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         val icon = when (constructed) {
                             is Primitive.Triangle -> Lucide.TriangleRight
                             is HyperbolicPoint -> Lucide.CircleDot
-                            is Primitive.Geodesic -> TODO()
+                            is Primitive.Geodesic -> Lucide.Spline
+                            is Primitive.Circle -> Lucide.Circle
                             Primitive.Background -> {
                                 return@horizontal
                             }
+
                         }
                         text("$icon", alignToFrame = true)
                         val nameWidth = calcTextSize(name).x
@@ -84,6 +86,16 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                                     text(")", alignToFrame = true)
                                 }
                             }
+
+                            is Primitive.Circle -> {
+                                val handle = handle as PrimitiveHandle<Primitive.Circle>
+                                (construction.expressionFor(handle) as? Expression.Circle)?.let { expr ->
+                                    pointSlot(construction, expr.center) { construction[handle] = expr.copy(center = it) }
+                                    dragFloat("", expr.radius, onValueChanged = { construction[handle] = expr.copy(radius = it) })
+                                }
+                            }
+
+                            is Primitive.Geodesic -> TODO()
                         }
                         withStyle(ButtonStyles.icon) {
                             //TODO button should be right-aligned

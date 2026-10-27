@@ -12,7 +12,8 @@ static const float POINT_BORDER_PX = 2;
 enum ElementType : uint {
     Triangle = 0,
     Point = 1,
-    Circle = 2
+    Circle = 2,
+    Background = 3
 };
 
 // enum CoordinateType : uint {
@@ -76,6 +77,11 @@ interface Primitive {
 struct HypTriangle : Primitive {
     float3 n0, n1, n2;
     // static This load(ByteAddressBuffer b, uint o) { return b.Load<HypTriangle>(o); }
+}
+[HostStruct("packed")]
+struct HypCircle : Primitive {
+    HyperbolicPoint center;
+    float radius;
 }
 [HostStruct("packed")]
 struct Circle : Primitive {
@@ -167,7 +173,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         //        return shadeSDF(dist, uvPerPx, POINT_BORDER_PX * uvPerPx, fillColor, borderColor);
     } else if (!intersects) {
         discard;
-    } else if (input.type == ElementType.Circle) {
+    } else if (input.type == ElementType.Background) {
         var pt = p.position;
         float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
         bool shaded = material.projection == ProjectionType.Hyperboloid;
@@ -177,6 +183,12 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         //        float dist = ((1) - length(input.fragPosition));
         //        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
         //        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
+    } else if (input.type == ElementType.Circle) {
+        var hypCircle = material.data.Load<HypCircle>(input.dataOffset);
+        float circleDist = circleSDF(p, hypCircle.center, hypCircle.radius);
+        float hypPerPx = length(float2(ddx(circleDist), ddy(circleDist)));
+        return shadeSDF(circleDist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
+        return float4(circleDist, 0, 0, 1);
     } else if (input.type == ElementType.Triangle) {
         return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
     }
@@ -194,6 +206,10 @@ float triangleSdf(HyperbolicPoint p, HypTriangle triangle) {
 
 float distanceToLine(HyperbolicPoint point, float3 normal) {
     return asinh(point.dotM(normal));
+}
+
+float circleSDF(HyperbolicPoint point, HyperbolicPoint center, float radius) {
+    return radius - acosh(max(-point.dotM(center), 1.0));
 }
 
 float4 shadeSDF(

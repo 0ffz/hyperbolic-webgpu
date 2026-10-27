@@ -12,7 +12,7 @@
   usage: (
     title: "Usage",
     heading-numbering: "A.1",
-    supplement: [Usage],
+    supplement: [Usage §],
     files: (
       "usage/overview.typ",
       "usage/installation.typ",
@@ -29,7 +29,7 @@
   guide: (
     title: "Guide",
     heading-numbering: "1.1",
-    supplement: [Guide],
+    supplement: [Guide §],
     files: (
       "guide/introduction.typ",
       "guide/models.typ",
@@ -40,7 +40,7 @@
   notes: (
     title: "Notes",
     heading-numbering: "1.1",
-    supplement: [Section],
+    supplement: [Section §],
     files: (
       "chapters/00-notation.typ",
       "chapters/01-gpu-rendering.typ",

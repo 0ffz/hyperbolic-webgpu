@@ -18,6 +18,7 @@ sealed interface Primitive {
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : Primitive
+    data class Circle(val center: HyperbolicPoint, val radius: Float) : Primitive
 
     object Background: Primitive
 }

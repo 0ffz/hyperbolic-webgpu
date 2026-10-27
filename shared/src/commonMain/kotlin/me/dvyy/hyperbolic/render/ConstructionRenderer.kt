@@ -74,11 +74,24 @@ class ConstructionRenderer(
 
                         is Primitive.Geodesic -> TODO()
                         Primitive.Background -> {
-                            type = ElementType.Circle
+                            type = ElementType.Background
                             rect(-1f, -1f, 2f, 2f)
                             style {
                                 fill(Tailwind.zinc.s300)
                                 outline(Tailwind.zinc.s300)
+                            }
+                        }
+
+                        is Primitive.Circle -> {
+                            type = ElementType.Circle
+                            dataOffset = primitiveData.append(HypCircle) {
+                                center.position(primitive.center)
+                                radius = primitive.radius
+                            }.offset
+                            rect(-1f, -1f, 2f, 2f) //TODO bound
+                            style {
+                                fill(Colors.primary.copy(a = 0.1))
+                                outline(Colors.primary)
                             }
                         }
                     }
