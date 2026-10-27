@@ -50,6 +50,7 @@ class ConstructionRenderer(
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
+                            // Points are rendered as overlay Euclidean circles, not in hyperbolic space
                         }
 
                         is Primitive.Triangle -> {
@@ -72,7 +73,18 @@ class ConstructionRenderer(
                             }
                         }
 
-                        is Primitive.Geodesic -> TODO()
+                        is Primitive.Geodesic -> {
+                            type = ElementType.Geodesic
+                            dataOffset = primitiveData.append(HypGeodesic) {
+                                normal(primitive.a normalizedCrossM primitive.b)
+                            }.offset
+                            rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
+                            style {
+                                fill(Colors.primary.copy(a = 0.1))
+                                outline(Colors.primary)
+                            }
+                        }
+
                         Primitive.Background -> {
                             type = ElementType.Background
                             rect(-1f, -1f, 2f, 2f)
@@ -97,27 +109,22 @@ class ConstructionRenderer(
                     }
                 }
             }
-            construction.primitives.forEach { primitive ->
-                if (primitive !is HyperbolicPoint) return@forEach
+            // Render hyperbolic points as overlay
+            construction.forEach<HyperbolicPoint> { handle, name, primitive ->
                 buffer.append {
-                    when (primitive) {
-                        is HyperbolicPoint -> {
-                            type = ElementType.Point
-                            dataOffset = 0
-                            //TODO figure this out for hyperboloid model since it doesn't lay at z=0
-                            val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
-                            val size = Vec2<Px>(10f, 10f)
-                            val topLeft = viewport.pxToNdc(center.minus(size))
-                            val bottomRight = viewport.pxToNdc(center.plus(size))
-                            val sizeNDC = bottomRight - topLeft
-                            rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
-                            style {
-                                fill(Tailwind.zinc.s300)
-                                outline(Tailwind.zinc.s900)
-                            }
-                        }
-
-                        else -> {}
+                    type = ElementType.Point
+                    dataOffset = 0
+                    //TODO figure this out for hyperboloid model since it doesn't lay at z=0
+                    val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
+                    val size = Vec2<Px>(10f, 10f)
+                    val topLeft = viewport.pxToNdc(center.minus(size))
+                    val bottomRight = viewport.pxToNdc(center.plus(size))
+                    val sizeNDC = bottomRight - topLeft
+                    rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
+                    style {
+                        val selected = handle in construction.selectedPoints
+                        fill(if(selected) Tailwind.blue.s500 else Tailwind.zinc.s300)
+                        outline(Tailwind.zinc.s900)
                     }
                 }
             }

@@ -7,6 +7,7 @@ import me.dvyy.engine.ui.icons.LucideIcon
 enum class Tool(val icon: LucideIcon, val label: String) {
     Move(Lucide.Move, "Move"),
     Point(Lucide.CircleDot, "Point"),
+    Geodesic(Lucide.Spline, "Geodesic"),
     Triangle(Lucide.TriangleRight, "Triangle"),
     Transform(Lucide.Move3D, "Transform"),
 }

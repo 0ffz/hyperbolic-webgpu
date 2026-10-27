@@ -46,6 +46,7 @@ fun Scene.hyperbolicGeometryScene() {
         add("circle", Expression.Circle(circleCenter, 2f))
         add("circle", Expression.Circle(circleCenter, 3f))
         add("circle", Expression.Circle(circleCenter, 4f))
+        add("geodesic", Expression.GeodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
@@ -92,7 +93,6 @@ fun Scene.hyperbolicGeometryScene() {
 
     val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     var currentTool = Tool.Point
-    val selectedPoints = mutableListOf<PrimitiveHandle<HyperbolicPoint>>()
 
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
@@ -153,15 +153,24 @@ fun Scene.hyperbolicGeometryScene() {
                         val pt = viewport.pxToHyperbolic(click) ?: return@let
                         construction.freePoint(pt)
                     }
+                    Tool.Geodesic -> {
+                        val nearby = pointNear(click) ?: return@let
+                        construction.select(nearby)
+                        if (construction.selectedPoints.size == 2) {
+                            val (a, b) = construction.selectedPoints.toList()
+                            construction.add("geo", Expression.GeodesicThroughPoints(a,b))
+                            construction.deselectAll()
+                        }
+                    }
 
                     Tool.Triangle -> {
                         val nearby = pointNear(click) ?: return@let
-                        selectedPoints += nearby
-                        println(selectedPoints)
-                        if (selectedPoints.size == 3) {
-                            val (a, b, c) = selectedPoints
+                        construction.select(nearby)
+                        println(construction.selectedPoints)
+                        if (construction.selectedPoints.size == 3) {
+                            val (a, b, c) = construction.selectedPoints.toList()
                             construction.triangle(a, b, c)
-                            selectedPoints.clear()
+                            construction.deselectAll()
                         }
                     }
 
@@ -175,7 +184,6 @@ fun Scene.hyperbolicGeometryScene() {
                         construction.add("ccw", Expression.TriangleTransform(triangle, 0f, 0f, 0f))
                     }
                 }
-                if (currentTool != Tool.Triangle) selectedPoints.clear()
             }
             val input = engine.inputState
             dragCallback?.let {

@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic.model.primitive
 
 import korlibs.math.geom.Vector3F
+import kotlin.math.abs
 import kotlin.math.asinh
 
 sealed interface Primitive {
@@ -11,9 +12,9 @@ sealed interface Primitive {
         /** Normals of the planes through each edge, oriented so the triangle's interior has positive Minkowski dot. */
         fun edgeNormals(): List<Vector3F> {
             //TODO write out how this ensures inwards facing normals
-            val n0 = a crossM b
-            val n1 = b crossM c
-            val n2 = c crossM a
+            val n0 = a normalizedCrossM b
+            val n1 = b normalizedCrossM c
+            val n2 = c normalizedCrossM a
             // n0 is unit-normalised, so the sign matches det(a, b, c)
             val s = if (n0.dotM(c.toVector()) < 0f) -1f else 1f
             return listOf(n0 * s, n1 * s, n2 * s)
@@ -25,8 +26,7 @@ sealed interface Primitive {
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : Primitive {
-        override fun signedDistance(point: HyperbolicPoint): Float =
-            distanceToLine(point, a crossM b)
+        override fun signedDistance(point: HyperbolicPoint): Float = -abs(distanceToLine(point, a normalizedCrossM b))
     }
     data class Circle(val center: HyperbolicPoint, val radius: Float) : Primitive {
         override fun signedDistance(point: HyperbolicPoint): Float = radius - center.distanceTo(point)

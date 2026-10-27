@@ -24,7 +24,15 @@ class Construction {
     private val redoStack = ArrayDeque<ConstructionState>()
 
     val primitives = mutableListOf<Primitive>()
+    val selectedPoints = mutableSetOf<PrimitiveHandle<HyperbolicPoint>>()
 
+    //TODO extend to any shape
+    fun select(point: PrimitiveHandle<HyperbolicPoint>) {
+        selectedPoints += point
+    }
+    fun deselectAll() {
+        selectedPoints.clear()
+    }
     inline fun <reified T : Primitive> forEach(block: (handle: PrimitiveHandle<T>, name: String, constructed: T) -> Unit) {
         for ((handle, entry) in state.shapes) {
             val primitive = get(handle)

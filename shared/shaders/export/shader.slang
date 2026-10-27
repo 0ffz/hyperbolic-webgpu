@@ -10,10 +10,11 @@ static const float POINT_RADIUS_PX = 8;
 static const float POINT_BORDER_PX = 2;
 
 enum ElementType : uint {
-    Triangle = 0,
-    Point = 1,
-    Circle = 2,
-    Background = 3
+    Triangle,
+    Point,
+    Circle,
+    Geodesic,
+    Background
 };
 
 // enum CoordinateType : uint {
@@ -82,6 +83,8 @@ float shapeDistance(ElementType type, uint offset, HyperbolicPoint p) {
         return loadDistance<HypTriangle>(offset, p);
     case ElementType.Circle:
         return loadDistance<HypCircle>(offset, p);
+    case ElementType.Geodesic:
+        return loadDistance<HypGeodesic>(offset, p);
     default:
         return -1.0;
     }
@@ -92,6 +95,14 @@ struct HypTriangle : Primitive {
     float3 n0, n1, n2;
     float distance(HyperbolicPoint p) {
         return min(min(distanceToLine(p, n0), distanceToLine(p, n1)), distanceToLine(p, n2));
+    }
+}
+
+[HostStruct("packed")]
+struct HypGeodesic : Primitive {
+    float3 normal;
+    float distance(HyperbolicPoint p) {
+        return -abs(distanceToLine(p, normal));
     }
 }
 float distanceToLine(HyperbolicPoint point, float3 normal) {

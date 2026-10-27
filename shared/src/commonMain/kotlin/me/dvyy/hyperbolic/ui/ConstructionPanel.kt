@@ -95,7 +95,14 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                                 }
                             }
 
-                            is Primitive.Geodesic -> TODO()
+                            is Primitive.Geodesic -> {
+                                val handle = handle as PrimitiveHandle<Primitive.Geodesic>
+                                (construction.expressionFor(handle) as? Expression.GeodesicThroughPoints)?.let { expr ->
+                                    pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
+                                    pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+                                }
+
+                            }
                         }
                         withStyle(ButtonStyles.icon) {
                             //TODO button should be right-aligned

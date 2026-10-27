@@ -27,7 +27,8 @@ data class HyperbolicPoint(
         return x * other.x + y * other.y - t * other.t
     }
 
-    infix fun crossM(other: HyperbolicPoint): Vector3F {
+    //TODO separate normalized crossM helper
+    infix fun normalizedCrossM(other: HyperbolicPoint): Vector3F {
         val n = Vector3F(y * other.t - t * other.y, t * other.x - x * other.t, -(x * other.y - y * other.x))
         val length = sqrt(n.dotM(n))
         return n / length

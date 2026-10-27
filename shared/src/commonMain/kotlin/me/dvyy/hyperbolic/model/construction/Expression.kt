@@ -58,6 +58,14 @@ sealed interface Expression<out T : Primitive> {
             return Primitive.Circle(construction[center], radius)
         }
     }
+    data class GeodesicThroughPoints(val a: PrimitiveHandle<HyperbolicPoint>, val b: PrimitiveHandle<HyperbolicPoint>) : Expression<Primitive.Geodesic> {
+        override fun dependencies() = listOf(a,b)
+
+        context(construction: Construction)
+        override fun evaluate(): Primitive.Geodesic {
+            return Primitive.Geodesic(construction[a], construction[b])
+        }
+    }
 
     data class TriangleTransform(
         val triangle: PrimitiveHandle<Primitive.Triangle>,
