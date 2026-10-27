@@ -12,6 +12,8 @@ data class HyperbolicPoint(
 ): Primitive {
     val t: Float = sqrt(x * x + y * y + 1f)
 
+    override fun signedDistance(point: HyperbolicPoint): Float = -distanceTo(point)
+
     /** Exact geodesic distance in the hyperboloid model TODO llm generated, verify */
     fun distanceTo(other: HyperbolicPoint): Float {
         val coshD = -this.dotM(other)

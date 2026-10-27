@@ -30,6 +30,7 @@ import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolPanel
 import me.dvyy.hyperbolic.ui.viewPanel
+import kotlin.math.abs
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -127,16 +128,19 @@ fun Scene.hyperbolicGeometryScene() {
                 when (currentTool) {
                     // Dragging the new point right away lets press-and-drag place it where the mouse is released
                     Tool.Move -> {
-                        val point = pointNear(click) ?: return@let
-                        dragCallback = { pos -> construction.set(point, pos) }
-                    }
-
-                    Tool.MoveTriangle -> {
                         val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
-                        var handle: PrimitiveHandle<*>? = null
-                        construction.forEach<Primitive.Triangle> { h, name, constructed ->
-                            handle = h
+                        val clickHyp = viewport.pxToHyperbolic(click) ?: return@let
+                        var handle: PrimitiveHandle<*>? = pointNear(click)
+                        var minDist = Float.MAX_VALUE
+                        // Point near always takes priority, if none were found then find closest SDF
+                        if (handle == null) construction.forEach<Primitive> { h, name, constructed ->
+                            val dist = constructed.signedDistance(clickHyp)
+                            if (abs(dist) < minDist && dist > -0.1f) { //TODO hardcoded constant
+                                handle = h
+                                minDist = abs(dist)
+                            }
                         }
+                        //TODO handle drag of entire plane when no shape found
                         if (handle == null) return@let
                         val originalState = construction.state
                         dragCallback = callback@{ pos ->

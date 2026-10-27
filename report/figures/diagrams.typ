@@ -835,3 +835,44 @@
     content(p, l, anchor: anc, padding: 0.1)
   }
 })
+
+// Distance to a geodesic, on the hyperboloid seen from above: each point (x, y, t) of the
+// sheet is drawn at (x, y), with t pointing out of the page. The geodesic is the x-axis
+// (plane normal n = (0, 1, 0)) and p sits above it at distance d, so at y = sinh d. Every
+// point at distance d has ⟨p, n⟩ = y = sinh d, so the equidistant curve is the straight
+// (dashed) line y = sinh d in this view.
+#let geodesic-distance = canvas(length: 1.3cm, {
+  import draw: *
+  set-style(stroke: 0.7pt)
+  let d = 1.0
+  let y = calc.sinh(d)
+  let p = (0, y)
+  let (x0, x1, y0, y1) = (-2.5, 2.5, -1.0, 1.75)
+  // grid, one line every 0.5
+  grid((x0, y0), (x1, y1), step: 0.5, stroke: 0.4pt + luma(215))
+  line((0, y0), (0, y1 + 0.2), stroke: 0.5pt + luma(110), mark: (end: ">", fill: luma(110), scale: 0.6))
+  content((0, y1 + 0.2), $y$, anchor: "south", padding: 0.05)
+  // equidistant curve: a straight line from above
+  line((x0, y), (x1, y), stroke: (paint: luma(120), dash: "dashed"))
+  content((x0, y), text(size: 8pt, fill: luma(90), $y = sinh d$), anchor: "south-west", padding: 0.06)
+  // the geodesic
+  line((x0, 0), (x1 + 0.2, 0), stroke: accent + 1.2pt, mark: (end: ">", fill: accent, scale: 0.6))
+  content((x1 + 0.2, 0), $x$, anchor: "west", padding: 0.05)
+  content((1.5, 0), text(size: 8pt, fill: accent, $n dot x = 0$), anchor: "south", padding: 0.06)
+  // normal, drawn off to the side so it doesn't cover the distance; labelled below the axis
+  line((-1.25, 0), (-1.25, 0.5), stroke: hyp-green + 0.9pt,
+       mark: (end: ">", fill: hyp-green, scale: 0.6))
+  content((-1.25, 0), text(size: 8pt, fill: hyp-green, $n = (0, 1, 0)$), anchor: "north", padding: 0.08)
+  // the distance d, with a right angle at O
+  line((0, 0), p, stroke: hyp-red + 1.1pt)
+  let s = 0.1
+  line((s, 0), (s, s), (0, s), stroke: 0.5pt)
+  content((0, y / 2), text(fill: hyp-red, $d$), anchor: "west", padding: 0.08)
+  for (q, l, anc) in (
+    ((0, 0), $O = (0, 0, 1)$, "north-west"),
+    (p, $p = (0, sinh d, cosh d)$, "south-west"),
+  ) {
+    circle(q, radius: 0.04, fill: black)
+    content(q, text(size: 8pt, l), anchor: anc, padding: 0.06)
+  }
+})

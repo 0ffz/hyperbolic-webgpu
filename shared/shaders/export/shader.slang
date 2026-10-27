@@ -54,11 +54,10 @@ struct VertexInput {
 struct HypQuad {
     float4 rect;
     float4 color;
-    int dataOffset;
+    uint dataOffset;
     ElementType type;
     ShapeStyle style;
 }
-
 struct VertexOutput {
     float4 position : SV_Position;
     float2 fragUV;
@@ -70,23 +69,46 @@ struct VertexOutput {
 };
 
 interface Primitive {
-    // static This load(ByteAddressBuffer buf, uint offset);
+    float distance(HyperbolicPoint p);
+}
+
+float loadDistance<T : Primitive>(uint offset, HyperbolicPoint p) {
+    return material.data.Load<T>(offset).distance(p);
+}
+
+float shapeDistance(ElementType type, uint offset, HyperbolicPoint p) {
+    switch (type) {
+    case ElementType.Triangle:
+        return loadDistance<HypTriangle>(offset, p);
+    case ElementType.Circle:
+        return loadDistance<HypCircle>(offset, p);
+    default:
+        return -1.0;
+    }
 }
 
 [HostStruct("packed")]
 struct HypTriangle : Primitive {
     float3 n0, n1, n2;
-    // static This load(ByteAddressBuffer b, uint o) { return b.Load<HypTriangle>(o); }
+    float distance(HyperbolicPoint p) {
+        return min(min(distanceToLine(p, n0), distanceToLine(p, n1)), distanceToLine(p, n2));
+    }
 }
+float distanceToLine(HyperbolicPoint point, float3 normal) {
+    return asinh(point.dotM(normal));
+}
+
 [HostStruct("packed")]
 struct HypCircle : Primitive {
     HyperbolicPoint center;
     float radius;
+    float distance(HyperbolicPoint p) { return radius - acosh(max(-p.dotM(center), 1.0)); }
 }
 [HostStruct("packed")]
 struct Circle : Primitive {
     float2 center;
     float radius;
+    float distance(HyperbolicPoint p) { return 1; }
 }
 
 [shader("vertex")]
@@ -136,25 +158,26 @@ Projection getProjection(ProjectionType projectionType) {
 //  References https://blog.pkh.me/p/44-perfecting-anti-aliasing-on-signed-distance-functions.html
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
+    // Calculate the hyperbolic position for this pixel in the current projection.
+    // This is done by drawing a ray from the camera for each pixel and intersecting with the (potentially 3D) shape of our embedding.
     let projection = getProjection(material.projection);
     HyperbolicPoint p;
     float2 ndc = (input.position.xy / camera.viewport) * float2(2, -2) + float2(-1, 1);
     Ray ray = camera.raycast(ndc);
     bool intersects = projection.intersect(ray, p);
-    // TODO add to writeup and clean up comments to explain the AA logic better here, this was updated by an llm from my simple discards but I think it can be explained a lot better.
-    //  Mostly the idea seems to be to convert NDC distance into pixel distances, (which we can find by taking derivatives of properties on our fragment as a trick)
-    //  then use this to  lerp between colors (including in essence a transparent color where we were previously discarding, and instead only discard when alpha < 0
 
-    // Disk units per pixel: same everywhere on screen, changes only with window size
+    // At this point we have our hyperbolic point p for this pixel and calculate the distance to the current shape via an SDF
+    float dist = shapeDistance(input.type, input.dataOffset, p);
+    // We also calculate the derivative with respect to screen pixels using GPU features. This lets us estimate the pixel size and correctly apply antialiasing.
+    // IMPORTANT! Make sure these ddx ddy calls get made before any early returns, WebGPU requires this and Chrome enforces it!
+    float hypPerPx = length(float2(ddx(dist), ddy(dist)));
+
+    // We want strokes to shrink as distance distorts in our models, so rather than using hypPerPx (which would keep them the same width everywhere)
+    // we instead take derivative of the fragment position which only changes based on window size (thus strokes don't grow as our window does).
     float unitsPerPx = length(ddx(input.fragPosition));
     float uvPerPx = length(ddx(input.fragUV));
-    // Hyperbolic stroke width that is STROKE_PX wide at the disk centre (metric factor 2 there)
     float strokeH = STROKE_PX * 2.0 * unitsPerPx;
 
-    var triangle = material.data.Load<HypTriangle>(input.dataOffset); // for points this reads garbage data but is ignored, placed here so derivative isn't causing issue in if statement.
-    float dist = triangleSdf(p, triangle);
-    // Hyperbolic units per pixel *at this fragment* (grows towards the boundary)
-    float hypPerPx = length(float2(ddx(dist), ddy(dist))); // max(length(float2(ddx_fine(dist), ddy_fine(dist))), 1e-6)
     float4 fillColor = input.fill;
     float4 borderColor = input.outline;
     if (input.type == ElementType.Point) {
@@ -178,21 +201,9 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
         bool shaded = material.projection == ProjectionType.Hyperboloid;
         float aligned = shaded ? pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2) : 1;
-        //        return float4(frac(ray.pos.xy), frac(ray.dir.z), 1);
         return lerp(float4(0, 0, 0, 0.5), fillColor, aligned);
-        //        float dist = ((1) - length(input.fragPosition));
-        //        float w = min(length(float2(ddx(dist), ddy(dist))), 1);
-        //        return shadeSDF(dist, w, 0 * unitsPerPx, fillColor, borderColor);
-    } else if (input.type == ElementType.Circle) {
-        var hypCircle = material.data.Load<HypCircle>(input.dataOffset);
-        float circleDist = circleSDF(p, hypCircle.center, hypCircle.radius);
-        float hypPerPx = length(float2(ddx(circleDist), ddy(circleDist)));
-        return shadeSDF(circleDist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
-        return float4(circleDist, 0, 0, 1);
-    } else if (input.type == ElementType.Triangle) {
-        return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
     }
-    return float4(0, 0, 0, 0);
+    return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
 }
 
 // float4 shadeCircle(VertexOutput input) {
@@ -200,17 +211,6 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
 //     return float4(0, 0, 0, dist / 10.0);
 // }
 //  SDF for hyperbolic triangle, + inside, - outside
-float triangleSdf(HyperbolicPoint p, HypTriangle triangle) {
-    return min(min(distanceToLine(p, triangle.n0), distanceToLine(p, triangle.n1)), distanceToLine(p, triangle.n2));
-}
-
-float distanceToLine(HyperbolicPoint point, float3 normal) {
-    return asinh(point.dotM(normal));
-}
-
-float circleSDF(HyperbolicPoint point, HyperbolicPoint center, float radius) {
-    return radius - acosh(max(-point.dotM(center), 1.0));
-}
 
 float4 shadeSDF(
     float distance,

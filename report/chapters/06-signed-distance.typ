@@ -27,8 +27,9 @@ Working on the hyperboloid, any geodesic is defined by a plane normal $n$. Given
 
 Then we have $n = (0,1,0)$ (since the only plane intersecting fully with the x-axis has a normal pointing in the y-axis.)
 
-//TODO helper visualization
-And $p = (0, sinh(d), cosh(d))$, where d is the distance between $p$ and our line. We can get this by applying a Loretnz boost with distance $d$ along the y-axis to $(0,0,1)$.
+And $p = (0, sinh(d), cosh(d))$, where d is the distance between $p$ and our line. We can get this by applying a Lorentz boost with distance $d$ along the y-axis to $(0,0,1)$.
+
+#figure(diagrams.geodesic-distance, caption: [Our setup viewed above from the hyperboloid model.])<fig:geodesic-distance>
 
 Then, $lorentz(p, n) = sinh(d)$ (by definition).
 
