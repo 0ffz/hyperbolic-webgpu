@@ -1,13 +1,9 @@
 package me.dvyy.hyperbolic.model.construction
 
-import korlibs.math.geom.Matrix3
 import kotlinx.collections.immutable.mutate
-import me.dvyy.engine.helpers.times
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
-import me.dvyy.hyperbolic.model.primitive.Primitive.Triangle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import kotlin.collections.iterator
 
 /**
  * A construction of hyperbolic shapes. This allows creating shapes in terms of previously constructed shapes.
@@ -18,76 +14,87 @@ import kotlin.collections.iterator
 class Construction {
     var state = ConstructionState()
         private set
+
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
     private var committed = state
     private val undoStack = ArrayDeque<ConstructionState>()
     private val redoStack = ArrayDeque<ConstructionState>()
 
     val primitives = mutableListOf<Primitive>()
-    val selectedPoints = mutableSetOf<PrimitiveHandle<HyperbolicPoint>>()
+    val selectedPoints = mutableSetOf<ConstructionHandle<HyperbolicPoint>>()
 
     //TODO extend to any shape
-    fun select(point: PrimitiveHandle<HyperbolicPoint>) {
+    fun select(point: ConstructionHandle<HyperbolicPoint>) {
         selectedPoints += point
     }
+
     fun deselectAll() {
         selectedPoints.clear()
     }
-    inline fun <reified T : Primitive> forEach(block: (handle: PrimitiveHandle<T>, name: String, constructed: T) -> Unit) {
-        for ((handle, entry) in state.shapes) {
+
+    inline fun <reified T : Primitive> forEach(block: (handle: ConstructionHandle<T>, name: String, constructed: T) -> Unit) {
+        for ((handle, entry) in state.expressions) {
             val primitive = get(handle)
             if (primitive is T) {
-                block(handle as PrimitiveHandle<T>, entry.name, primitive)
+                block(handle as ConstructionHandle<T>, entry.name, primitive)
             }
         }
     }
 
-    fun nameOf(handle: PrimitiveHandle<*>): String = state.shapes[handle]?.name ?: "?"
+    fun nameOf(handle: ConstructionHandle<*>): String = state.expressions[handle]?.name ?: "?"
 
-    fun <T : Primitive> add(name: String, shape: Expression<T>): PrimitiveHandle<T> {
-        val handle = PrimitiveHandle<T>(state.nextId)
-        state = state.copy(shapes = state.shapes.put(handle, ConstructionState.Entry(name, shape)), nextId = state.nextId + 1)
+    fun <T : Primitive> add(name: String, type: ExpressionType<T>, vararg args: Any): ConstructionHandle<T> {
+        val handle = ConstructionHandle<T>(state.nextId)
+//        TODO("Convert args to ExpressionData")
+        state = state.copy(expressions = state.expressions.put(handle, Expression(name, handle, type, args)), nextId = state.nextId + 1)
         return handle
     }
 
-    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): PrimitiveHandle<HyperbolicPoint> {
+    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): ConstructionHandle<HyperbolicPoint> {
         val name = state.nextPoint
         state = state.copy(nextPoint = name + 1)
-        return add(name.toString(), Expression.FreePoint(coordinates))
+        TODO("type mismatch")
+        return add(name.toString(), Expressions.freePoint, coordinates)
     }
 
-    fun triangle(a: PrimitiveHandle<HyperbolicPoint>, b: PrimitiveHandle<HyperbolicPoint>, c: PrimitiveHandle<HyperbolicPoint>): PrimitiveHandle<Triangle> {
-        val name = state.nextTriangle
-        state = state.copy(nextTriangle = name + 1)
-        return add(name.toString(), Expression.Triangle(a, b, c))
+//    fun triangle(a: ConstructionHandle<HyperbolicPoint>, b: ConstructionHandle<HyperbolicPoint>, c: ConstructionHandle<HyperbolicPoint>): ConstructionHandle<Triangle> {
+//        val name = state.nextTriangle
+//        state = state.copy(nextTriangle = name + 1)
+//        return add(name.toString(), Expression.Triangle(a, b, c))
+//    }
+
+    //TODO memoize primitives
+    operator fun <T> get(handle: HandleOrInline<T>): T {
+        return when (handle) {
+            is Inline<T> -> handle.value
+            is ConstructionHandle<T> -> state.expressions[handle]?.expression?.evaluate() as T
+        }
     }
 
-    operator fun <T> get(handle: PrimitiveHandle<T>): T = state.shapes[handle]?.expression?.evaluate() as T
-
-    operator fun set(handle: PrimitiveHandle<HyperbolicPoint>, point: HyperbolicPoint) {
-        val entry = state.shapes[handle] ?: return
-        state = state.copy(shapes = state.shapes.put(handle, entry.copy(expression = Expression.FreePoint(point))))
+    operator fun set(handle: ConstructionHandle<HyperbolicPoint>, point: HyperbolicPoint) {
+        val entry = state.expressions[handle] ?: return
+        state = state.copy(expressions = state.expressions.put(handle, entry.copy(expression = Expression.FreePoint(point))))
     }
 
-    operator fun <T: Primitive> set(handle: PrimitiveHandle<T>, triangle: Expression<T>) {
-        val entry = state.shapes[handle] ?: return
+    operator fun <T> set(handle: HandleOrInline<T>, triangle: Expression<T>) {
+        val entry = state.expressions[handle] ?: return
 //        set(ref.a, triangle.a)
 //        set(ref.b, triangle.b)
 //        set(ref.c, triangle.c)
-        state = state.copy(shapes = state.shapes.put(handle, entry.copy(expression = triangle)))
+        state = state.copy(expressions = state.expressions.put(handle, entry.copy(expression = triangle)))
     }
 
     /** Removes [handle] along with every shape that (transitively) depends on it. */
-    fun <T : Primitive> remove(handle: PrimitiveHandle<T>) {
-        val removed = mutableSetOf<PrimitiveHandle<*>>(handle)
+    fun <T> remove(handle: ConstructionHandle<T>) {
+        val removed = mutableSetOf<ConstructionHandle<*>>(handle)
         // Dependencies can point at later shapes (e.g. a slot reassigned by drag-and-drop), so loop until stable
         do {
             val before = removed.size
-            for ((other, entry) in state.shapes) {
+            for ((other, entry) in state.expressions) {
                 if (other !in removed && entry.expression.dependencies().any { it in removed }) removed += other
             }
         } while (removed.size != before)
-        state = state.copy(shapes = state.shapes.mutate { shapes -> removed.forEach { shapes.remove(it) } })
+        state = state.copy(expressions = state.expressions.mutate { shapes -> removed.forEach { shapes.remove(it) } })
     }
 
     /** Records the current state as one undo step, if anything changed since the last commit. */
@@ -125,31 +132,31 @@ class Construction {
     fun build() {
         primitives.clear()
         primitives.add(Primitive.Background)
-        for ((_, entry) in state.shapes) {
+        for ((_, entry) in state.expressions) {
             val primitive = entry.expression.evaluate()
             primitives.add(primitive)
         }
     }
 
-    fun <T: Primitive> expressionFor(handle: PrimitiveHandle<T>): Expression<T> {
-        return state.shapes[handle]?.expression as Expression<T>
+    fun <T : Primitive> expressionFor(handle: ConstructionHandle<T>): Expression<T> {
+        return state.expressions[handle]?.expression as Expression<T>
     }
 
 //    val freePoint = expr2({ a: Variable, b: Variable ->
 //        HyperbolicPoint(a.value.toFloat(), b.value.toFloat())
 //    })
 
-    fun applyTransform(rootHandle: PrimitiveHandle<*>, original: ConstructionState, lorentzMatrix: LorentzMatrix) {
-        val visited = mutableSetOf<PrimitiveHandle<*>>()
-        val leaves = mutableSetOf<PrimitiveHandle<HyperbolicPoint>>()
+    fun applyTransform(rootHandle: ConstructionHandle<*>, original: ConstructionState, lorentzMatrix: LorentzMatrix) {
+        val visited = mutableSetOf<ConstructionHandle<*>>()
+        val leaves = mutableSetOf<ConstructionHandle<HyperbolicPoint>>()
 
         // Collect all free points, we call them "leaves" here
-        fun collectLeaves(handle: PrimitiveHandle<*>) {
+        fun collectLeaves(handle: ConstructionHandle<*>) {
             if (visited.contains(handle)) return
             visited.add(handle)
-            val shape = state.shapes[handle]?.expression ?: return
+            val shape = state.expressions[handle]?.expression ?: return
             if (shape is Expression.FreePoint) {
-                leaves.add(handle as PrimitiveHandle<HyperbolicPoint>)
+                leaves.add(handle as ConstructionHandle<HyperbolicPoint>)
             }
             val deps = shape.dependencies()
             deps.forEach { collectLeaves(it) }
@@ -157,7 +164,7 @@ class Construction {
         collectLeaves(rootHandle)
 
         // Apply our lorentz transform to any free points we found
-        state = original.copy(shapes = original.shapes.mutate { shapes ->
+        state = original.copy(expressions = original.expressions.mutate { shapes ->
             for (freePoint in leaves) {
                 val shape = shapes[freePoint] ?: continue
                 val before = shape.expression.evaluate() as HyperbolicPoint

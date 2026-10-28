@@ -1,12 +1,9 @@
 package me.dvyy.hyperbolic.construction
 
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expression
-import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
+import me.dvyy.hyperbolic.model.construction.ConstructionHandle
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class ConstructionTest {
     private fun setup() = Construction().apply {
@@ -44,7 +41,7 @@ class ConstructionTest {
     @Test
     fun handlesAreNotReusedAfterRemove() {
         val c = setup()
-        c.remove(PrimitiveHandle(1))
-        assertEquals(PrimitiveHandle(4), c.freePoint())
+        c.remove(ConstructionHandle(1))
+        assertEquals(ConstructionHandle(4), c.freePoint())
     }
 }

@@ -6,11 +6,10 @@ import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.FieldStyles
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
-import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expression
-import me.dvyy.hyperbolic.model.construction.PrimitiveHandle
+import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+import kotlin.reflect.typeOf
 
 fun TinyGUI.constructionPanel(construction: Construction) {
     val width = 300f
@@ -21,23 +20,45 @@ fun TinyGUI.constructionPanel(construction: Construction) {
             button("${Lucide.Redo} Redo") { construction.redo() }
         }
         withFont(fonts.math, 32f) {
-            construction.state.shapes.forEach { (handle, shape) ->
-                val expr = shape.expression
-                when (expr) {
-                    is Expression.TriangleTransform -> {
-                        dragFloat("rotate", expr.rotation, onValueChanged = {
-                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(rotation = it)
-                        })
-                        dragFloat("translate", expr.boost, onValueChanged = {
-                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(boost = it)
-                        })
-                        dragFloat("invRotate", expr.invRotation, onValueChanged = {
-                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(invRotation = it)
-                        })
-                    }
-
-                    else -> {}
+            construction.state.expressions.forEach { (handle, shape) ->
+                val icon = when (shape.expression.type) {
+                    Expressions.geodesicThroughPoints -> Lucide.Spline
+                    else -> Lucide.CircleQuestionMark
                 }
+                shape.expression.forEachSlot { slot, inline, update ->
+                    text(slot.name)
+                    when (slot.type) {
+                        typeOf<Float>() -> {
+                            //TODO we want to know when something is inline vs a handle
+                            val inline = inline as Inline<Float>
+                            withStyle(FieldStyles.inline) {
+                                dragFloat("", inline.value, onValueChanged = { update(Inline(it)) }, width = 60f)
+                            }
+                        }
+                    }
+                }
+//                when (val expr = shape.expression) {
+//                    Expressions.geodesicThroughPoints -> {
+//                        dragFloat("rotate", expr.rotation, onValueChanged = {
+//                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(rotation = it)
+//                        })
+//                        dragFloat("translate", expr.boost, onValueChanged = {
+//                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(boost = it)
+//                        })
+//                        dragFloat("invRotate", expr.invRotation, onValueChanged = {
+//                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(invRotation = it)
+//                        })
+//                    }
+//
+//                    else -> {}
+//                }
+                withStyle(ButtonStyles.icon) {
+                    //TODO button should be right-aligned
+                    button(Lucide.X.toString()) {
+                        construction.remove(handle)
+                    }
+                }
+
             }
             construction.forEach<Primitive> { handle, name, constructed ->
                 withId(name) {
@@ -59,7 +80,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         text("$name: ", alignToFrame = true)
                         when (constructed) {
                             is HyperbolicPoint -> {
-                                val handle = handle as PrimitiveHandle<HyperbolicPoint>
+                                val handle = handle as ConstructionHandle<HyperbolicPoint>
                                 // Only points are drag sources, so slots only ever receive point handles
                                 dragSource(name, handle)
                                 val pt = constructed
@@ -75,7 +96,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             }
 
                             is Primitive.Triangle -> {
-                                val handle = handle as PrimitiveHandle<Primitive.Triangle>
+                                val handle = handle as ConstructionHandle<Primitive.Triangle>
                                 (construction.expressionFor(handle) as? Expression.Triangle)?.let { expr ->
                                     text("(", alignToFrame = true)
                                     pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
@@ -88,7 +109,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             }
 
                             is Primitive.Circle -> {
-                                val handle = handle as PrimitiveHandle<Primitive.Circle>
+                                val handle = handle as ConstructionHandle<Primitive.Circle>
                                 (construction.expressionFor(handle) as? Expression.Circle)?.let { expr ->
                                     pointSlot(construction, expr.center) { construction[handle] = expr.copy(center = it) }
                                     dragFloat("", expr.radius, onValueChanged = { construction[handle] = expr.copy(radius = it) })
@@ -96,7 +117,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             }
 
                             is Primitive.Geodesic -> {
-                                val handle = handle as PrimitiveHandle<Primitive.Geodesic>
+                                val handle = handle as ConstructionHandle<Primitive.Geodesic>
                                 (construction.expressionFor(handle) as? Expression.GeodesicThroughPoints)?.let { expr ->
                                     pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
                                     pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
@@ -119,7 +140,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
 }
 
 /** Boxed point name that other points can be dragged onto to replace it. */
-private inline fun TinyGUI.pointSlot(construction: Construction, current: PrimitiveHandle<HyperbolicPoint>, onChange: (PrimitiveHandle<HyperbolicPoint>) -> Unit) {
+private inline fun TinyGUI.pointSlot(construction: Construction, current: ConstructionHandle<HyperbolicPoint>, onChange: (ConstructionHandle<HyperbolicPoint>) -> Unit) {
     padding(padding.copy(x = 1f)) {
         text(construction.nameOf(current))
     }
