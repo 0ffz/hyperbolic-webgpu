@@ -1,7 +1,7 @@
 package me.dvyy.hyperbolic.construction
 
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.ConstructionHandle
+import me.dvyy.hyperbolic.model.construction.Var
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -41,7 +41,7 @@ class ConstructionTest {
     @Test
     fun handlesAreNotReusedAfterRemove() {
         val c = setup()
-        c.remove(ConstructionHandle(1))
-        assertEquals(ConstructionHandle(4), c.freePoint())
+        c.remove(Var(1))
+        assertEquals(Var(4), c.freePoint())
     }
 }

@@ -10,4 +10,5 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Geodesic(Lucide.Spline, "Geodesic"),
     Triangle(Lucide.TriangleRight, "Triangle"),
     Transform(Lucide.Move3D, "Transform"),
+    CircleThroughPoints(Lucide.Circle, "Circle points"),
 }

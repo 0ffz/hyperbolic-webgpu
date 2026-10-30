@@ -17,9 +17,11 @@ import me.dvyy.hyperbolic.editor.ndc
 import me.dvyy.hyperbolic.editor.px
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expression
-import me.dvyy.hyperbolic.model.construction.ConstructionHandle
+import me.dvyy.hyperbolic.model.construction.Var
 import me.dvyy.hyperbolic.model.construction.Expressions
+import me.dvyy.hyperbolic.model.construction.Expressions.invoke
+import me.dvyy.hyperbolic.model.construction.Literal
+import me.dvyy.hyperbolic.model.construction.lit
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.geometry.Px
@@ -41,14 +43,14 @@ fun Scene.hyperbolicGeometryScene() {
     val colorTarget = graph.swapchainTarget
     val construction = Construction().apply {
 
-        val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
+//        val triangle = triangle(freePoint(), freePoint(HyperbolicPoint(1f, 0f)), freePoint(HyperbolicPoint(0f, 1f)))
         val circleCenter = freePoint(HyperbolicPoint(-1f, -1f))
         //TODO possible to make type safe here?
-        add("circle", Expressions.circleWithRadius, circleCenter, 1f)
-        add("circle", Expressions.circleWithRadius, circleCenter, 2f)
-        add("circle", Expressions.circleWithRadius, circleCenter, 3f)
-        add("circle", Expressions.circleWithRadius, circleCenter, 4f)
-        add("geodesic", Expressions.geodesicThroughPoints, freePoint(HyperbolicPoint(1f, 0f)), freePoint())
+        add("circle", Expressions.circleWithRadius(circleCenter, 1f.lit))
+        add("circle", Expressions.circleWithRadius(circleCenter, 2f.lit))
+        add("circle", Expressions.circleWithRadius(circleCenter, 3f.lit))
+        add("circle", Expressions.circleWithRadius(circleCenter, 4f.lit))
+        add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
@@ -80,8 +82,8 @@ fun Scene.hyperbolicGeometryScene() {
     }
 
     /** Closest point within [radius] pixels of [px], measured on screen so far-away points stay grabbable. */
-    fun pointNear(px: Vec2<Px>, radius: Float = 24f): ConstructionHandle<HyperbolicPoint>? {
-        var closest: ConstructionHandle<HyperbolicPoint>? = null
+    fun pointNear(px: Vec2<Px>, radius: Float = 24f): Var<HyperbolicPoint>? {
+        var closest: Var<HyperbolicPoint>? = null
         var closestDist = radius
         construction.forEach<HyperbolicPoint> { handle, _, point ->
             val dist = viewport.hyperbolicToPx(point).vec.distanceTo(px.vec)
@@ -132,7 +134,7 @@ fun Scene.hyperbolicGeometryScene() {
                     Tool.Move -> {
                         val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
                         val clickHyp = viewport.pxToHyperbolic(click) ?: return@let
-                        var handle: ConstructionHandle<*>? = pointNear(click)
+                        var handle: Var<*>? = pointNear(click)
                         var minDist = Float.MAX_VALUE
                         // Point near always takes priority, if none were found then find closest SDF
                         if (handle == null) construction.forEach<Primitive> { h, name, constructed ->
@@ -160,7 +162,7 @@ fun Scene.hyperbolicGeometryScene() {
                         construction.select(nearby)
                         if (construction.selectedPoints.size == 2) {
                             val (a, b) = construction.selectedPoints.toList()
-                            construction.add("geo", Expression.GeodesicThroughPoints(a,b))
+                            construction.add("geo", Expressions.geodesicThroughPoints(a,b))
                             construction.deselectAll()
                         }
                     }
@@ -171,19 +173,30 @@ fun Scene.hyperbolicGeometryScene() {
                         println(construction.selectedPoints)
                         if (construction.selectedPoints.size == 3) {
                             val (a, b, c) = construction.selectedPoints.toList()
-                            construction.triangle(a, b, c)
+                            construction.add("triangle", Expressions.triangleFromPoints(a,b, c))
                             construction.deselectAll()
                         }
                     }
 
                     Tool.Transform -> {
                         // TODO Create copy when selecting triangle
-                        var triangle: ConstructionHandle<Primitive.Triangle>? = null
+                        var triangle: Var<Primitive.Triangle>? = null
                         construction.forEach<Primitive.Triangle> { h, name, constructed ->
                             triangle = h
                         }
                         triangle ?: return@let
-                        construction.add("ccw", Expression.TriangleTransform(triangle, 0f, 0f, 0f))
+//                        construction.add("ccw", Expression.TriangleTransform(triangle, 0f, 0f, 0f))
+                    }
+
+                    Tool.CircleThroughPoints -> {
+                        val nearby = pointNear(click) ?: return@let
+                        construction.select(nearby)
+                        println(construction.selectedPoints)
+                        if (construction.selectedPoints.size == 2) {
+                            val (a, b) = construction.selectedPoints.toList()
+                            construction.add("circle", Expressions.circleThroughPoints(a,b))
+                            construction.deselectAll()
+                        }
                     }
                 }
             }

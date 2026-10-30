@@ -1,20 +1,28 @@
 package me.dvyy.hyperbolic.model.construction
 
-class Expression<R>(
-    val name: String,
-    val handle: ConstructionHandle<R>,
-    val type: ExpressionType<R>,
-    val data: ExpressionData,
+import kotlinx.collections.immutable.PersistentList
+
+data class Expression<P : Expressions.Parameters, R>(
+    val type: Operation<P, R>,
+    val data: PersistentList<Atom<*>>,
 ) {
-    inline fun forEachSlot(block: (Slot<*>, HandleOrInline<*>, update: (new: HandleOrInline<*>) -> Unit) -> Unit) {
-        for (i in type.slots.indices) {
-            val slot = type.slots[i]
-            val dataRef = data[i]
-            block(slot, dataRef) { new ->
-                data.set(i, new)
-            }
-        }
+    val uses by lazy { data.filterIsInstance<Var<*>>() }
+
+    context(construction: Construction)
+    fun evaluate(): R {
+        return type.evaluate(construction, data)
     }
+}
+
+data class Argument<T>(
+    val kind: Kind<T>,
+    val parameter: Parameter<T>,
+    val atom: Atom<T>,
+    val update: (new: Atom<T>) -> Unit,
+)
+
+inline fun <T> Argument<*>.ifKind(kind: Kind<T>, block: (Argument<T>) -> Unit) {
+    if (this.kind == kind) block(this as Argument<T>)
 }
 
 //sealed interface Expression<out T : Primitive> {

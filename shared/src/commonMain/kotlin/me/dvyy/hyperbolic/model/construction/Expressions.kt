@@ -1,64 +1,102 @@
 package me.dvyy.hyperbolic.model.construction
 
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import kotlin.reflect.KType
-import kotlin.reflect.typeOf
 
 object Expressions {
     // Slot types
-    fun float(name: String) = slot<Float>(name)
+    fun float(name: String) = Parameter(Kind.Real, name)
 
-    fun point(name: String) = slot<HyperbolicPoint>(name)
+    fun point(name: String) = Parameter(Kind.Point, name)
 
-    val freePoint = expression(float("x"), float("y")) { x, y ->
+    val freePoint = operation(float("x"), float("y"), Kind.Point) { x, y ->
         HyperbolicPoint(x, y)
     }
 
-    val circleWithRadius = expression(point("center"), float("radius")) { center, rad ->
+    val circleWithRadius = operation(point("center"), float("radius"), Kind.Circle) { center, rad ->
         Primitive.Circle(center, rad)
     }
-    val circleThroughPoints = expression(point("center"), point("onCircle")) { center, pointOnCircle ->
+    val circleThroughPoints = operation(point("center"), point("onCircle"), Kind.Circle) { center, pointOnCircle ->
         Primitive.Circle(center, center.distanceTo(pointOnCircle))
     }
-    val geodesicThroughPoints = expression(point("A"), point("B")) { a, b ->
+    val geodesicThroughPoints = operation(point("A"), point("B"), Kind.Geodesic) { a, b ->
         Primitive.Geodesic(a, b)
     }
 
-    val triangleFromPoints = expression(point("A"), point("B"), point("C")) { a, b, c ->
+    val triangleFromPoints = operation(point("A"), point("B"), point("C"), Kind.Triangle) { a, b, c ->
         Primitive.Triangle(a, b, c)
     }
 
-    fun <A, R : Primitive> expression(a: Slot<A>, map: (A) -> R): ExpressionType<R> {
-        return ExpressionType(listOf(a)) { handles ->
+    fun <A, R : Primitive> operation(a: Parameter<A>, kind: Kind<R>, map: (A) -> R): Operation<Parameters.One<A>, R> {
+        return Operation(kind, parameters = listOf(a)) { handles ->
             map(a.evaluate(handles[0]))
         }
     }
 
-    fun <A, B, R : Primitive> expression(a: Slot<A>, b: Slot<B>, map: (A, B) -> R): ExpressionType<R> {
-        return ExpressionType(listOf(a, b)) { handles ->
+    fun <A, B, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, kind: Kind<R>, map: (A, B) -> R): Operation<Parameters.Two<A, B>, R> {
+        return Operation(kind, parameters = listOf(a, b)) { handles ->
             map(a.evaluate(handles[0]), b.evaluate(handles[1]))
         }
     }
 
-    fun <A, B, C, R : Primitive> expression(a: Slot<A>, b: Slot<B>, c: Slot<C>, map: (A, B, C) -> R): ExpressionType<R> {
-        return ExpressionType(listOf(a, b, c)) { handles ->
+    fun <A, B, C, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, c: Parameter<C>, kind: Kind<R>, map: (A, B, C) -> R): Operation<Parameters.Three<A, B, C>, R> {
+        return Operation(kind, parameters = listOf(a, b, c)) { handles ->
             map(a.evaluate(handles[0]), b.evaluate(handles[1]), c.evaluate(handles[2]))
         }
     }
 
-//    fun <R> ExpressionType<R>.withData(vararg args: Any)
+    operator fun <A, R> Operation<Parameters.One<A>, R>.invoke(a: Atom<A>): Expression<Parameters.One<A>, R> {
+        return Expression(this, persistentListOf(a))
+    }
+
+    operator fun <A, B, R> Operation<Parameters.Two<A, B>, R>.invoke(a: Atom<A>, b: Atom<B>): Expression<Parameters.Two<A, B>, R> {
+        return Expression(this, persistentListOf(a, b))
+    }
+
+    operator fun <A, B, C, R> Operation<Parameters.Three<A, B, C>, R>.invoke(a: Atom<A>, b: Atom<B>, c: Atom<C>): Expression<Parameters.Three<A, B, C>, R> {
+        return Expression(this, persistentListOf(a, b, c))
+    }
 
     context(construction: Construction)
-    fun <T> Slot<T>.evaluate(handle: HandleOrInline<*>): T {
+    fun <T> Parameter<T>.evaluate(handle: Atom<*>): T {
         val resolved = construction[handle] ?: error("None")
-        if (type.classifier == resolved::class) return resolved as T
-        error("Mismatched type")
+        this.kind //TODO check kind here? error("Mismatched type, exprected ${type.classifier}, got ${resolved::class}")
+        return resolved as T
     }
+
+    interface Parameters {
+        data class One<A>(val a: Atom<A>) : Parameters
+
+        data class Two<A, B>(val a: Atom<A>, val b: Atom<B>) : Parameters
+
+        data class Three<A, B, C>(val a: Atom<A>, val b: Atom<B>, val c: Atom<C>) : Parameters
+    }
+
 }
 
-inline fun <reified T> slot(name: String) = Slot<T>(typeOf<T>(), name)
-class Slot<T>(val type: KType, val name: String)
-class ExpressionType<out R>(val slots: List<Slot<*>>, val evaluate: Construction.(List<HandleOrInline<*>>) -> R)
-typealias ExpressionData = PersistentList<HandleOrInline<*>>
+class Parameter<T>(val kind: Kind<T>, val name: String)
+class Operation<P : Expressions.Parameters, R>(
+    val returnKind: Kind<R>,
+    val parameters: List<Parameter<*>>,
+    val evaluate: Construction.(PersistentList<Atom<*>>) -> R,
+)
+
+data class Assignment<R>(
+    val handle: Var<R>,
+    val name: String,
+    val expression: Expression<*, R>,
+) {
+    context(construction: Construction)
+    inline fun forEachArgument(block: (Argument<*>) -> Unit) {
+        for (i in expression.type.parameters.indices) {
+            val parameter = expression.type.parameters[i] as Parameter<Any?>
+            val kind = parameter.kind
+            val atom = expression.data[i] as Atom<Any?>
+            block(Argument(kind, parameter, atom) { new ->
+                if (new.kind == atom.kind) construction[handle] = expression.copy(data = expression.data.set(i, new))
+            })
+        }
+    }
+}
