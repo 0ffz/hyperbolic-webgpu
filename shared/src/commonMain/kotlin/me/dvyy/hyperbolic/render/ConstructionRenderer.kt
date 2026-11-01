@@ -1,7 +1,11 @@
 package me.dvyy.hyperbolic.render
 
+import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.Geometry
+import me.dvyy.engine.core.LoadOp
+import me.dvyy.engine.core.Scene
+import me.dvyy.engine.core.draw
 import me.dvyy.engine.core.instance
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResourceOwner
@@ -129,6 +133,25 @@ class ConstructionRenderer(
                 }
             }
             instanceCount = construction.primitives.size
+        }
+    }
+
+    context(scene: Scene)
+    fun setupHyperbolicRenderPass() {
+        val depthTarget = scene.graph.depthTarget
+        val colorTarget = scene.graph.swapchainTarget
+        scene.graph.renderPass("Hyperbolic geometry") {
+            write(colorTarget, LoadOp.Clear(Color(0.35, 0.35, 0.35, 1.0)))
+            writeDepth(depthTarget)
+            uses(hypMaterial)
+            execute { cmd -> // RenderPassDescriptor is created for us based on targets
+                hyperbolicQuads.upload() //TODO this should be done automatically by render graph or something else?
+                primitiveData.upload()
+                cameraUniforms.upload()
+                hypUniforms.upload()
+                val hypGeometry = geometry
+                cmd.draw(hypMaterial, hypGeometry)
+            }
         }
     }
 }

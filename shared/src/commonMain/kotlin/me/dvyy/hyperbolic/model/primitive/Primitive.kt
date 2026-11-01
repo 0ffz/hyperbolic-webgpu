@@ -26,7 +26,8 @@ sealed interface Primitive {
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : Primitive {
-        override fun signedDistance(point: HyperbolicPoint): Float = -abs(distanceToLine(point, a normalizedCrossM b))
+        val normal = a normalizedCrossM b
+        override fun signedDistance(point: HyperbolicPoint): Float = -abs(distanceToLine(point, normal))
     }
     data class Circle(val center: HyperbolicPoint, val radius: Float) : Primitive {
         override fun signedDistance(point: HyperbolicPoint): Float = radius - center.distanceTo(point)

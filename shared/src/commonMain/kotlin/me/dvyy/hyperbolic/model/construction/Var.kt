@@ -20,4 +20,6 @@ sealed class Kind<T> {
     data object Circle : Kind<Primitive.Circle>()
     data object Geodesic : Kind<Primitive.Geodesic>()
     data object Triangle : Kind<Primitive.Triangle>()
+
+    data object Shape : Kind<Primitive>()
 }

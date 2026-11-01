@@ -1,15 +1,26 @@
 package me.dvyy.hyperbolic.model.construction
 
+import korlibs.math.geom.times
+import korlibs.math.squared
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.model.primitive.dotM
+import me.dvyy.hyperbolic.model.primitive.normalizedCrossM
+import me.dvyy.hyperbolic.model.primitive.toHyperbolic
+import kotlin.math.acosh
+import kotlin.math.cosh
+import kotlin.math.sinh
+import kotlin.math.sqrt
 
 object Expressions {
     // Slot types
     fun float(name: String) = Parameter(Kind.Real, name)
 
     fun point(name: String) = Parameter(Kind.Point, name)
+    fun geodesic(name: String) = Parameter(Kind.Geodesic, name)
+    fun circle(name: String) = Parameter(Kind.Circle, name)
 
     val freePoint = operation(float("x"), float("y"), Kind.Point) { x, y ->
         HyperbolicPoint(x, y)
@@ -27,6 +38,38 @@ object Expressions {
 
     val triangleFromPoints = operation(point("A"), point("B"), point("C"), Kind.Triangle) { a, b, c ->
         Primitive.Triangle(a, b, c)
+    }
+
+    val midpoint = operation(point("A"), point("B"), Kind.Point) { a, b ->
+        val sum = a.toVector() + b.toVector()
+        (sum / sqrt(-sum.dotM(sum))).toHyperbolic()
+    }
+
+    val intersection = operation(geodesic("A"), circle("B"), Kind.Shape) { a, b ->
+        //TODO emit two points somehow
+        when (a) {
+//            is Primitive.Geodesic if b is Primitive.Geodesic -> {
+//                val cross = (a.normal cross b.normal)
+//                val point = (-cross / sqrt(-cross.dotM(cross))).toHyperbolic()
+//                point
+//            }
+            is Primitive.Geodesic if b is Primitive.Circle -> {
+                val coshR = cosh(b.radius)
+                val c = b.center
+                val n = a.normal
+                val s = c.toVector() dotM n
+                val cPrime = c.toVector() - (s * n)
+                val x = (cPrime / sqrt(1 + s * s))
+                val y = x normalizedCrossM n
+                val coshT = coshR / sqrt(1 + b.center.toVector().dotM(a.normal).squared())
+                val t = acosh(coshT)
+                fun lambda(t: Float) = cosh(t) * x + sinh(t) * y
+                val point = lambda(-t).toHyperbolic()
+                point
+            }
+
+            else -> HyperbolicPoint(0f, 0f)
+        }
     }
 
     fun <A, R : Primitive> operation(a: Parameter<A>, kind: Kind<R>, map: (A) -> R): Operation<Parameters.One<A>, R> {

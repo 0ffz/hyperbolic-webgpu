@@ -49,6 +49,7 @@
       "chapters/04-triangles.typ",
       "chapters/05-bounding-quads.typ",
       "chapters/06-signed-distance.typ",
+      "chapters/shapes.typ",
       "chapters/07-lorentz-transformations.typ",
       "chapters/08-rendering-hyperboloid.typ",
       "chapters/09-antialiasing.typ",
