@@ -42,8 +42,8 @@ object Expressions {
     }
 
     val midpoint = operation(point("A"), point("B"), Kind.Point) { a, b ->
-        // TODO potentially possible to do with more type safety since a,b are positive timelike, which is closed under addition.
-        //  The division here is basically normalized timelike but that's also essentially projecting back onto the hyperboloid
+        // TODO potentially possible to do with more type safety since a,b are positive time-like, which is closed under addition.
+        //  The division here is basically normalized time-like but that's also essentially projecting back onto the hyperboloid
         val sum = a.toVector() + b.toVector()
         (sum / sqrt(-(sum dotL sum))).asHyperbolic()
     }
@@ -53,7 +53,7 @@ object Expressions {
         when (a) {
 //            is Primitive.Geodesic if b is Primitive.Geodesic -> {
 //                val cross = (a.normal cross b.normal)
-//                val point = (-cross / sqrt(-cross.dotM(cross))).toHyperbolic()
+//                val point = (-cross / sqrt(-cross.dotL(cross))).toHyperbolic()
 //                point
 //            }
             is Primitive.Geodesic if b is Primitive.Circle -> {

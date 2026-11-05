@@ -80,7 +80,7 @@ class ConstructionRenderer(
                         is Primitive.Geodesic -> {
                             type = ElementType.Geodesic
                             dataOffset = primitiveData.append(HypGeodesic) {
-                                normal(primitive.a crossL primitive.b)
+                                normal(primitive.a geodesicNormal primitive.b)
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
                             style {

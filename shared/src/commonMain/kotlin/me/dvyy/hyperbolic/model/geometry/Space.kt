@@ -35,7 +35,7 @@ object World : Euclidean
  */
 object View : Euclidean
 /**
- * Minkowski space R^(2,1) with coordinates (x, y, t) and inner product x1*x2 + y1*y2 - t1*t2, the ambient space of the hyperboloid.
- * Only Minkowski operations (dotM, crossM) are defined here; Euclidean dot/length/normalized are meaningless for these vectors.
+ * Lorentzian 3-space R^{2,1} with coordinates (x, y, t) and Lorentzian inner product x ∘ y = x1*x2 + y1*y2 - t1*t2, the ambient space of the hyperboloid.
+ * Only Lorentzian operations (dotL, crossL, normSquaredL) are defined here; Euclidean dot/length/normalized are meaningless for these vectors.
  */
 object Lorentz : Space

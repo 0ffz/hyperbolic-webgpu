@@ -35,9 +35,9 @@ value class HyperbolicPoint private constructor(
 
     /**
      * Returns Lorentzian cross product of both points, normalized by Lorentzian norm.
-     * The result is always spacelike since points are always timelike.
+     * The result is always space-like since points are always time-like.
      */
-    infix fun crossL(other: HyperbolicPoint): Vec3<Lorentz> = lorentz.crossL(other.lorentz).normalizedSpacelike()
+    infix fun geodesicNormal(other: HyperbolicPoint): Vec3<Lorentz> = lorentz.crossL(other.lorentz).normalizedSpacelike()
 
     infix fun cross(other: HyperbolicPoint): Vec3<World> {
         return Vec3<World>(x, y, t) cross Vec3<World>(other.x, other.y, other.t)

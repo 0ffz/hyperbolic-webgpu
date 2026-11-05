@@ -1,6 +1,5 @@
 package me.dvyy.hyperbolic.model.primitive
 
-import korlibs.math.geom.Vector3F
 import me.dvyy.hyperbolic.model.geometry.Lorentz
 import me.dvyy.hyperbolic.model.geometry.Vec3
 import me.dvyy.hyperbolic.model.geometry.dotL
@@ -12,12 +11,12 @@ sealed interface Primitive {
     fun signedDistance(point: HyperbolicPoint): Double
 
     data class Triangle(val a: HyperbolicPoint, val b: HyperbolicPoint, val c: HyperbolicPoint) : Primitive {
-        /** Normals of the planes through each edge, oriented so the triangle's interior has positive Minkowski dot. */
+        /** Normals of the planes through each edge, oriented so the triangle's interior has positive Lorentzian inner product. */
         fun edgeNormals(): List<Vec3<Lorentz>> {
             //TODO write out how this ensures inwards facing normals
-            val n0 = a crossL b
-            val n1 = b crossL c
-            val n2 = c crossL a
+            val n0 = a geodesicNormal b
+            val n1 = b geodesicNormal c
+            val n2 = c geodesicNormal a
             // n0 is unit-normalised, so the sign matches det(a, b, c)
             val s = if (n0 dotL c.toVector() < 0) -1.0 else 1.0
             return listOf(n0 * s, n1 * s, n2 * s)
@@ -29,7 +28,7 @@ sealed interface Primitive {
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : Primitive {
-        val normal = a crossL b
+        val normal = a geodesicNormal b
         override fun signedDistance(point: HyperbolicPoint): Double = -abs(distanceToLine(point, normal))
     }
     data class Circle(val center: HyperbolicPoint, val radius: Double) : Primitive {
@@ -45,7 +44,7 @@ sealed interface Primitive {
     }
 }
 
-//TODO consider wrapping normal as Geodesic or something like it since it needs to be spacelike for this to make sense
-/** Signed hyperbolic distance from [point] to the geodesic whose (Minkowski unit) plane normal is [normal]. */
+//TODO consider wrapping normal as Geodesic or something like it since it needs to be space-like for this to make sense
+/** Signed hyperbolic distance from [point] to the geodesic whose (Lorentzian unit, space-like) plane normal is [normal]. */
 fun distanceToLine(point: HyperbolicPoint, normal: Vec3<Lorentz>): Double =
     asinh(point.toVector().dotL(normal))

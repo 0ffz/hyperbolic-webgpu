@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  * A 2D vector tagged with the [Space] it's in, so positions in different spaces can't be mixed. Operations only combine vectors in the same space.
  *
  * Only metric-independent (linear) operations are members. Anything depending on an inner product (dot, length, normalized, cross)
- * is an extension restricted to [Euclidean] spaces, or to [Lorentz] for the Minkowski versions.
+ * is an extension restricted to [Euclidean] spaces, or to [Lorentz] for the Lorentzian versions.
  */
 data class Vec2<S : Space>(val x: Double, val y: Double) {
     constructor() : this(0.0, 0.0)
@@ -109,16 +109,16 @@ val <S : Euclidean> Vec4<S>.length: Double get() = sqrt(lengthSquared)
 fun <S : Euclidean> Vec4<S>.distanceTo(other: Vec4<S>): Double = (this - other).length
 fun <S : Euclidean> Vec4<S>.normalized(): Vec4<S> = this / length
 
-// --- Minkowski (Lorentz) operations ---
+// --- Lorentzian operations (Ratcliffe ch. 3) ---
 
-/** Minkowski inner product `x1*x2 + y1*y2 - t1*t2`. Negative for timelike vectors (on the hyperboloid it's exactly -1), positive for spacelike. */
+/** Lorentzian inner product x ∘ y = `x1*x2 + y1*y2 - t1*t2`. Negative for time-like vectors (on the hyperboloid it's exactly -1), positive for space-like. */
 infix fun Vec3<Lorentz>.dotL(other: Vec3<Lorentz>): Double = x * other.x + y * other.y - z * other.z
 
 fun Vec3<Lorentz>.asHyperbolic() = HyperbolicPoint(this.x, this.y)
 
 /**
- * Minkowski cross product: the Euclidean cross product with the last component negated (J(a × b)), so the result is
- * Minkowski-orthogonal to both inputs, `(a crossM b) dotM a == 0`. For two points on the hyperboloid this is the normal of
+ * Lorentzian cross product a ⊗ b = J(a × b): the Euclidean cross product with the last component negated, so the result is
+ * Lorentz-orthogonal to both inputs, `(a crossL b) dotL a == 0`. For two points on the hyperboloid this is the normal of
  * the plane through the origin containing both, i.e. of their geodesic.
  */
 infix fun Vec3<Lorentz>.crossL(other: Vec3<Lorentz>) = Vec3<Lorentz>(
@@ -132,7 +132,7 @@ val Vec3<Lorentz>.normSquaredL: Double get() = this dotL this
 /** |||x|||, the absolute value of the Lorentzian norm. Real for every vector. */
 val Vec3<Lorentz>.absNormL: Double get() = sqrt(abs(normSquaredL))
 
-//TODO decide whether we want to throw when trying to normalize timelike.
+//TODO decide whether we want to throw when trying to normalize time-like.
 fun Vec3<Lorentz>.normalizedSpacelike(): Vec3<Lorentz> {
     val n2 = normSquaredL
     require(n2 > 0) { "Expected a space-like vector, got ‖x‖² = $n2" }

@@ -10,19 +10,19 @@ struct HyperbolicPoint {
 
     float2 toUpperHalfPlane() { return float2(position.x / (position.z + position.y), 1.0 / position.z - position.y); }
 
-    HyperbolicPoint crossM(HyperbolicPoint other) {
+    HyperbolicPoint crossL(HyperbolicPoint other) {
         var a = position;
         var b = other.position;
         return HyperbolicPoint(float3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
                                       -(a.x * b.y - a.y * b.x)));
     }
 
-    float dotM(float3 other) {
+    float dotL(float3 other) {
         var a = position;
         var b = other;
         return a.x * b.x + a.y * b.y - a.z * b.z;
     }
-    float dotM(HyperbolicPoint other) {
+    float dotL(HyperbolicPoint other) {
         var a = position;
         var b = other.position;
         return a.x * b.x + a.y * b.y - a.z * b.z;

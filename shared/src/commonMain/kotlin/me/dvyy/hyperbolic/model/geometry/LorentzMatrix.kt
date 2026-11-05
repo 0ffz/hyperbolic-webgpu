@@ -37,7 +37,7 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
          *
          * Lorentz transformation (a pure boost along the geodesic) mapping [from] onto [to].
          *
-         * With <a, b> the Minkowski product (signature +,+,-) and s = from + to:
+         * With <a, b> the Lorentzian inner product (signature +,+,-) and s = from + to:
          *   M v = v - 2 <from, v> to + <s, v> s / (1 - <from, to>)
          * Check: M from = from + 2 to - s = to.
          */

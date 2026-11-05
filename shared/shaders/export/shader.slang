@@ -106,14 +106,14 @@ struct HypGeodesic : Primitive {
     }
 }
 float distanceToLine(HyperbolicPoint point, float3 normal) {
-    return asinh(point.dotM(normal));
+    return asinh(point.dotL(normal));
 }
 
 [HostStruct("packed")]
 struct HypCircle : Primitive {
     HyperbolicPoint center;
     float radius;
-    float distance(HyperbolicPoint p) { return radius - acosh(max(-p.dotM(center), 1.0)); }
+    float distance(HyperbolicPoint p) { return radius - acosh(max(-p.dotL(center), 1.0)); }
 }
 [HostStruct("packed")]
 struct Circle : Primitive {
@@ -139,11 +139,11 @@ VertexOutput vertexMain(uint vertexId: SV_VertexID, uint instanceId: SV_Instance
     output.type = input.type;
     return output;
 }
-// Minkowski inner product
-float dotM(float3 a, float3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
+// Lorentzian inner product x ∘ y (Ratcliffe §3.1)
+float dotL(float3 a, float3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 
-// Minkowski cross product (normal to the plane through origin, a, and b)
-float3 crossM(float3 a, float3 b) {
+// Lorentzian cross product x ⊗ y = J(x × y) (Ratcliffe §3.2), normal to the plane through origin, a, and b
+float3 crossL(float3 a, float3 b) {
     return float3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, -(a.x * b.y - a.y * b.x));
 }
 enum ProjectionType : uint {
