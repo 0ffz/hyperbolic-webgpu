@@ -1,11 +1,6 @@
 package me.dvyy.hyperbolic.model.geometry
 
-import korlibs.math.geom.Vector2F
-import korlibs.math.geom.Vector3F
-import korlibs.math.geom.vec2
-import me.dvyy.hyperbolic.model.geometry.Projection.BoundingRect
-import me.dvyy.hyperbolic.model.geometry.Projection.PoincareDisk
-import me.dvyy.hyperbolic.model.geometry.Projection.UpperHalfPlane
+import me.dvyy.hyperbolic.model.geometry.Projection.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import kotlin.math.abs
 import kotlin.math.min
@@ -19,7 +14,7 @@ sealed interface FlatProjection : Projection {
     override fun toWorld(point: HyperbolicPoint) = chartToWorld(project(point))
 
     /** Flat models are embedded in the z = 0 plane of world space, with chart coordinates as the x/y. */
-    fun chartToWorld(chart: Vec2<Chart>) = Vec3<World>(chart.x, chart.y, 0f)
+    fun chartToWorld(chart: Vec2<Chart>) = Vec3<World>(chart.x, chart.y, 0.0)
 
     fun worldToChart(world: Vec3<World>) = Vec2<Chart>(world.x, world.y)
 
@@ -120,9 +115,9 @@ sealed interface Projection {
         }
 
         override fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint {
-            val screenPos = chartPos.vec
-            val mag = screenPos.magnitude.coerceAtMost(0.99f)
-            val (x, y) = screenPos.normalized * mag
+            val screenPos = chartPos
+            val mag = screenPos.length.coerceAtMost(0.99)
+            val (x, y) = screenPos.normalized() * mag
             val a = x * x + y * y
             return HyperbolicPoint(2 * x / (1 - a), 2 * y / (1 - a))
         }
@@ -134,12 +129,13 @@ sealed interface Projection {
             var bounds = BoundingRect.of(A, B)
             // normal.z flips sign with the order of p1, p2, and is ~0 when the geodesic is a straight diameter
             if (abs(normal.z) < 1e-4) return bounds
-            val circleCenter = -Vector2F(normal.x, normal.y) / normal.z
+            //TODO is chart correct here or are we converting later? Can we avoid the cast and do this more type safe?
+            val circleCenter = (-normal.xy / normal.z) as Vec2<Chart>
             val radius = sqrt(circleCenter.lengthSquared - 1)
-            for (offset in listOf(vec2(-1f, 0f), vec2(1f, 0f), vec2(0f, 1f), vec2(0f, -1f))) {
-                val extremum = Vec2<Chart>(circleCenter + offset * radius)
+            for (offset in listOf<Vec2<Chart>>(Vec2(-1.0, 0.0), Vec2(1.0, 0.0), Vec2(0.0, 1.0), Vec2(0.0, -1.0))) {
+                val extremum = circleCenter + offset * radius
                 // Condition ensures extremum is valid
-                if (sign((B - A) cross (extremum - A)) != sign((B - A) cross (Vec2<Chart>(circleCenter) - A))) {
+                if (sign((B - A) cross (extremum - A)) != sign((B - A) cross (circleCenter - A))) {
                     bounds = bounds.include(extremum)
                 }
             }
@@ -153,13 +149,13 @@ sealed interface Projection {
         override val name: String = "Upper half plane"
         override fun project(point: HyperbolicPoint): Vec2<Chart> {
             val (x, y, t) = point
-            return Vec2<Chart>(Vector2F(x / (t - y), 1 / (t - y)))
+            return Vec2(x / (t - y), 1 / (t - y))
         }
 
         override fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint {
-            val screenPos = chartPos.vec
+            val screenPos = chartPos
             val x = screenPos.x
-            val y = screenPos.y.coerceAtLeast(0.001f)
+            val y = screenPos.y.coerceAtLeast(0.001)
             val a = x * x + y * y
             return HyperbolicPoint(x / y, (a - 1) / (2 * y))
         }
@@ -169,7 +165,7 @@ sealed interface Projection {
             val proj1 = project(p1)
             val proj2 = project(p2)
             //TODO optimize to find max y via extremum bound similar to Poincare disk, this just covers the entire screen for now.
-            return BoundingRect(min(proj1, proj2), max(Vec2(proj1.x, 2f), proj2))
+            return BoundingRect(min(proj1, proj2), max(Vec2(proj1.x, 2.0), proj2))
 
         }
     }
@@ -193,11 +189,12 @@ sealed interface Projection {
          * - Finally only return the closest point to the ray, i.e. `t_1 < t_2`
          */
         override fun intersect(ray: Ray3<World>): HyperbolicPoint? {
-            val p = ray.pos
-            val d = ray.dir
-            val a = d dotM d
-            val b = p dotM d
-            val c = (p dotM p) + 1f
+            // We're interpreting our world coordinates as Lorentz coordinates since we're rendering canonically in the sense that 3D Lorentz coordinates translate directly to Euclidean ones
+            val p = ray.pos as Vec3<Lorentz>
+            val d = ray.dir as Vec3<Lorentz>
+            val a = d dotL d
+            val b = p dotL d
+            val c = (p dotL p) + 1f
             val discriminant = b * b - a * c
             if (discriminant < 0f) return null
             val sqrtD = sqrt(discriminant)
@@ -206,7 +203,7 @@ sealed interface Projection {
             val t2 = ((-b - sqrtD) / a)
 
             // Ray goes forwards and hits the upper sheet
-            fun isValid(t: Float) = t > 0 && ray.pos.z + t * ray.dir.z > 0
+            fun isValid(t: Double) = t > 0 && ray.pos.z + t * ray.dir.z > 0
             val t1Valid = isValid(t1)
             val t2Valid = isValid(t2)
             val min = when {

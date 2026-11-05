@@ -4,11 +4,12 @@ import korlibs.math.geom.times
 import korlibs.math.squared
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
+import me.dvyy.hyperbolic.model.geometry.asHyperbolic
+import me.dvyy.hyperbolic.model.geometry.crossL
+import me.dvyy.hyperbolic.model.geometry.dotL
+import me.dvyy.hyperbolic.model.geometry.times
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import me.dvyy.hyperbolic.model.primitive.dotM
-import me.dvyy.hyperbolic.model.primitive.normalizedCrossM
-import me.dvyy.hyperbolic.model.primitive.toHyperbolic
 import kotlin.math.acosh
 import kotlin.math.cosh
 import kotlin.math.sinh
@@ -41,8 +42,10 @@ object Expressions {
     }
 
     val midpoint = operation(point("A"), point("B"), Kind.Point) { a, b ->
+        // TODO potentially possible to do with more type safety since a,b are positive timelike, which is closed under addition.
+        //  The division here is basically normalized timelike but that's also essentially projecting back onto the hyperboloid
         val sum = a.toVector() + b.toVector()
-        (sum / sqrt(-sum.dotM(sum))).toHyperbolic()
+        (sum / sqrt(-(sum dotL sum))).asHyperbolic()
     }
 
     val intersection = operation(geodesic("A"), circle("B"), Kind.Shape) { a, b ->
@@ -57,14 +60,14 @@ object Expressions {
                 val coshR = cosh(b.radius)
                 val c = b.center
                 val n = a.normal
-                val s = c.toVector() dotM n
+                val s = c.toVector() dotL n
                 val cPrime = c.toVector() - (s * n)
                 val x = (cPrime / sqrt(1 + s * s))
-                val y = x normalizedCrossM n
-                val coshT = coshR / sqrt(1 + b.center.toVector().dotM(a.normal).squared())
+                val y = x crossL n
+                val coshT = coshR / sqrt(1 + b.center.toVector().dotL(a.normal).squared())
                 val t = acosh(coshT)
-                fun lambda(t: Float) = cosh(t) * x + sinh(t) * y
-                val point = lambda(-t).toHyperbolic()
+                fun lambda(t: Double) = cosh(t) * x + sinh(t) * y
+                val point = lambda(-t).asHyperbolic()
                 point
             }
 

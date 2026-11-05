@@ -21,6 +21,7 @@ import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.construction.Tools
 import me.dvyy.hyperbolic.model.construction.lit
 import me.dvyy.hyperbolic.model.geometry.Projection
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
@@ -64,7 +65,7 @@ fun Scene.hyperbolicGeometryScene() {
                     construction.forEach<Primitive> { handle, name, constructed ->
                         when (constructed) {
                             is HyperbolicPoint -> {
-                                val pos = viewport.projection.toWorld(constructed).ndc.px.vec + Vector2F(5f, 5f)
+                                val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)
                                 drawText(pos, name)
                             }
 
@@ -72,7 +73,7 @@ fun Scene.hyperbolicGeometryScene() {
                         }
                     }
                 }
-                cursor = Vector2F(0, 0)
+                cursor = Vec2()
 
                 // Panels
                 viewPanel(viewport)

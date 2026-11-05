@@ -8,6 +8,7 @@ import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.Px
 import me.dvyy.hyperbolic.model.geometry.Vec2
+import me.dvyy.hyperbolic.model.geometry.distanceTo
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import kotlin.math.abs
@@ -23,11 +24,11 @@ class Tools(
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
 
     /** Closest point within [radius] pixels of [px], measured on screen so far-away points stay grabbable. */
-    fun pointNear(px: Vec2<Px>, radius: Float = 24f): Var<HyperbolicPoint>? {
+    fun pointNear(px: Vec2<Px>, radius: Double = 24.0): Var<HyperbolicPoint>? {
         var closest: Var<HyperbolicPoint>? = null
         var closestDist = radius
         construction.forEach<HyperbolicPoint> { handle, _, point ->
-            val dist = viewport.hyperbolicToPx(point).vec.distanceTo(px.vec)
+            val dist = viewport.hyperbolicToPx(point).distanceTo(px)
             if (dist <= closestDist) {
                 closest = handle
                 closestDist = dist
@@ -53,7 +54,7 @@ class Tools(
                     val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
                     val clickHyp = viewport.pxToHyperbolic(click) ?: return@let
                     var handle: Var<*>? = pointNear(click)
-                    var minDist = Float.MAX_VALUE
+                    var minDist = Double.MAX_VALUE
                     // Point near always takes priority, if none were found then find closest SDF
                     if (handle == null) construction.forEach<Primitive> { h, name, constructed ->
                         val dist = constructed.signedDistance(clickHyp)
@@ -108,7 +109,7 @@ class Tools(
         }
         val input = scene.engine.inputState
         dragCallback?.let {
-            val currPos = viewport.pxToHyperbolic(Vec2<Px>(input.cursorPos)) ?: return@let
+            val currPos = viewport.pxToHyperbolic(input.cursorPos) ?: return@let
             it(currPos)
             if (!input.isLeftClick) dragCallback = null
         }

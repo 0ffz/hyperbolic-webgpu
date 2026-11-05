@@ -7,6 +7,7 @@ import me.dvyy.engine.ui.FieldStyles
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.model.construction.*
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
 fun TinyGUI.constructionPanel(construction: Construction) {
@@ -32,7 +33,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         text("$icon", alignToFrame = true)
                         val nameWidth = calcTextSize(name).x
                         val shift = nameTextWidth - nameWidth
-                        if (shift > 0) appendCursor(Vector2F(nameTextWidth - nameWidth, 0))
+                        if (shift > 0) appendCursor(Vec2(nameTextWidth - nameWidth, 0.0))
                         text("$name: ", alignToFrame = true)
                         dragSource(name, handle)
                         context(construction) {
@@ -40,7 +41,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                                 arg.ifKind(Kind.Real) {
                                     when (it.atom) {
                                         is Literal -> withStyle(FieldStyles.inline) {
-                                            dragFloat("", it.atom.value, onValueChanged = { new -> it.update(new.lit) }, width = 60f)
+                                            dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) }, width = 60.0)
                                         }
 
                                         is Var -> {}
@@ -123,7 +124,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             }
                         }
                     }
-                    rect(color(Col.Border), Vector2F(width, 2f))
+                    rect(color(Col.Border), Vec2(width, 2f))
                 }
             }
         }
@@ -132,7 +133,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
 
 /** Boxed point name that other points can be dragged onto to replace it. */
 private inline fun TinyGUI.pointSlot(construction: Construction, current: Var<HyperbolicPoint>, onChange: (Var<HyperbolicPoint>) -> Unit) {
-    padding(padding.copy(x = 1f)) {
+    padding(padding.copy(x = 1.0)) {
         text(construction.nameOf(current))
     }
 //    drawRect(lastItemPos, lastItemSize, Colors.transparent, color(Col.Border), 2f)

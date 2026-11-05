@@ -67,7 +67,7 @@ class ConstructionRenderer(
                                 n2(e2)
                             }.offset
                             val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c, viewport::worldSpaceToNDC)
-                            val strokePx = 6f
+                            val strokePx = 6.0
                             // room for the AA fringe outside the edge
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
@@ -80,7 +80,7 @@ class ConstructionRenderer(
                         is Primitive.Geodesic -> {
                             type = ElementType.Geodesic
                             dataOffset = primitiveData.append(HypGeodesic) {
-                                normal(primitive.a normalizedCrossM primitive.b)
+                                normal(primitive.a crossL primitive.b)
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
                             style {
@@ -102,7 +102,7 @@ class ConstructionRenderer(
                             type = ElementType.Circle
                             dataOffset = primitiveData.append(HypCircle) {
                                 center.position(primitive.center)
-                                radius = primitive.radius
+                                radius = primitive.radius.toFloat()
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO bound
                             style {

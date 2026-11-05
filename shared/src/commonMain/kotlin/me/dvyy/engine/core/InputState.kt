@@ -2,13 +2,15 @@ package me.dvyy.engine.core
 
 import androidx.collection.MutableObjectList
 import korlibs.math.geom.Vector2F
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Vec2
 
 abstract class InputState {
-    var cursorPos: Vector2F = Vector2F.ZERO
+    var cursorPos: Vec2<Px> = Vec2()
         protected set
-    var cursorDelta: Vector2F = Vector2F.ZERO
+    var cursorDelta: Vec2<Px> = Vec2()
         protected set
-    var cursorScroll: Vector2F = Vector2F.ZERO
+    var cursorScroll: Vec2<Px> = Vec2()
     var isLeftClick: Boolean = false
         protected set
     var isRightClick: Boolean = false

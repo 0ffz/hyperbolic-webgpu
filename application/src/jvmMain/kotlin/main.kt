@@ -8,6 +8,8 @@ import korlibs.math.geom.vec2
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.*
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
+import me.dvyy.hyperbolic.model.geometry.Px
+import me.dvyy.hyperbolic.model.geometry.Vec2
 import org.lwjgl.glfw.GLFW.*
 
 // ~60 Frame per second
@@ -42,13 +44,13 @@ fun main() {
             }
 
             fun onScroll(xOffset: Double, yOffset: Double) {
-                cursorScroll = vec(xOffset.toFloat(), yOffset.toFloat())
+                cursorScroll = Vec2(xOffset.toFloat(), yOffset.toFloat())
                 receiveEvent(InputEvent.SCROLL)
             }
 
             fun onMouseMove(x: Double, y: Double) {
-                cursorDelta = Vector2D(x, y).toFloat() - cursorPos
-                cursorPos = Vector2D(x, y).toFloat()
+                cursorDelta = Vec2<Px>(x, y) - cursorPos
+                cursorPos = Vec2(x, y)
                 receiveEvent(InputEvent.MOUSE_MOVE)
             }
 

@@ -1,47 +1,51 @@
 package me.dvyy.hyperbolic.model.primitive
 
 import korlibs.math.geom.Vector3F
+import me.dvyy.hyperbolic.model.geometry.Lorentz
+import me.dvyy.hyperbolic.model.geometry.Vec3
+import me.dvyy.hyperbolic.model.geometry.dotL
 import kotlin.math.abs
 import kotlin.math.asinh
 
 sealed interface Primitive {
     /** Returns the signed distance to this shape for a given [point]. Inside the shape is positive, outside is negative. */
-    fun signedDistance(point: HyperbolicPoint): Float
+    fun signedDistance(point: HyperbolicPoint): Double
 
     data class Triangle(val a: HyperbolicPoint, val b: HyperbolicPoint, val c: HyperbolicPoint) : Primitive {
         /** Normals of the planes through each edge, oriented so the triangle's interior has positive Minkowski dot. */
-        fun edgeNormals(): List<Vector3F> {
+        fun edgeNormals(): List<Vec3<Lorentz>> {
             //TODO write out how this ensures inwards facing normals
-            val n0 = a normalizedCrossM b
-            val n1 = b normalizedCrossM c
-            val n2 = c normalizedCrossM a
+            val n0 = a crossL b
+            val n1 = b crossL c
+            val n2 = c crossL a
             // n0 is unit-normalised, so the sign matches det(a, b, c)
-            val s = if (n0.dotM(c.toVector()) < 0f) -1f else 1f
+            val s = if (n0 dotL c.toVector() < 0) -1.0 else 1.0
             return listOf(n0 * s, n1 * s, n2 * s)
         }
 
-        override fun signedDistance(point: HyperbolicPoint): Float =
+        override fun signedDistance(point: HyperbolicPoint): Double =
             edgeNormals().minOf { distanceToLine(point, it) }
     }
 
     //TODO pass normal and optional endpoints instead?
     data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : Primitive {
-        val normal = a normalizedCrossM b
-        override fun signedDistance(point: HyperbolicPoint): Float = -abs(distanceToLine(point, normal))
+        val normal = a crossL b
+        override fun signedDistance(point: HyperbolicPoint): Double = -abs(distanceToLine(point, normal))
     }
-    data class Circle(val center: HyperbolicPoint, val radius: Float) : Primitive {
-        override fun signedDistance(point: HyperbolicPoint): Float = radius - center.distanceTo(point)
+    data class Circle(val center: HyperbolicPoint, val radius: Double) : Primitive {
+        override fun signedDistance(point: HyperbolicPoint): Double = radius - center.distanceTo(point)
     }
 
     object Background: Primitive {
-        override fun signedDistance(point: HyperbolicPoint): Float {
+        override fun signedDistance(point: HyperbolicPoint): Double {
             // always return some positive distance so we only ever select the background when no other shape is near the cursor
             // TODO tweak this value to feel right
-            return 1f
+            return 1.0
         }
     }
 }
 
+//TODO consider wrapping normal as Geodesic or something like it since it needs to be spacelike for this to make sense
 /** Signed hyperbolic distance from [point] to the geodesic whose (Minkowski unit) plane normal is [normal]. */
-fun distanceToLine(point: HyperbolicPoint, normal: Vector3F): Float =
-    asinh(point.toVector().dotM(normal))
+fun distanceToLine(point: HyperbolicPoint, normal: Vec3<Lorentz>): Double =
+    asinh(point.toVector().dotL(normal))

@@ -1,17 +1,12 @@
 package me.dvyy.hyperbolic.editor
 
-import korlibs.math.PIF
-import korlibs.math.geom.*
-import me.dvyy.engine.helpers.times
-import me.dvyy.hyperbolic.model.geometry.NDC
-import me.dvyy.hyperbolic.model.geometry.Projection
-import me.dvyy.hyperbolic.model.geometry.Px
-import me.dvyy.hyperbolic.model.geometry.Ray3
-import me.dvyy.hyperbolic.model.geometry.Vec2
-import me.dvyy.hyperbolic.model.geometry.Vec3
-import me.dvyy.hyperbolic.model.geometry.World
+import korlibs.math.geom.Vector2I
+import me.dvyy.hyperbolic.model.geometry.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import kotlin.math.*
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * Owns the active [Projection] and the camera transform, and converts between pixels, screen space ([-1, 1]^2)
@@ -21,25 +16,23 @@ class Viewport {
     var projection: Projection = Projection.PoincareDisk
         private set
 
-    var viewMatrix: Matrix4 = Matrix4.IDENTITY
+    var viewMatrix: Mat4<World, View> = Mat4.identityBetween()
         private set
-    var projectionMatrix: Matrix4 = Matrix4.IDENTITY
+    var projectionMatrix: Mat4<View, NDC> = Mat4.identityBetween()
         private set
-    var viewProjectionInverse: Matrix4 = Matrix4.IDENTITY
+    var viewProjectionMatrix: Mat4<World, NDC> = Mat4.identityBetween()
+        private set
+    var viewProjectionInverse: Mat4<NDC, World> = Mat4.identityBetween()
         private set
 
-    var viewProjectionMatrix: Matrix4 = Matrix4.IDENTITY
+    var width = 1.0
         private set
-
-    var width = 1f
-        private set
-    var height = 1f
+    var height = 1.0
         private set
     val aspect get() = width / height
 
-
     /** Size of [px] pixels along each screen axis, as a delta in [NDC]. Differs per axis unless the window is square. */
-    fun pxToNdcSize(px: Float) = Vec2<NDC>(2 * px / width, 2 * px / height)
+    fun pxToNdcSize(px: Double) = Vec2<NDC>(2 * px / width, 2 * px / height)
 
     val projections = listOf(Projection.PoincareDisk, Projection.UpperHalfPlane, Projection.Hyperboloid)
 
@@ -48,37 +41,21 @@ class Viewport {
     }
 
     fun update(windowSize: Vector2I) {
-        width = windowSize.x.toFloat()
-        height = windowSize.y.toFloat()
+        width = windowSize.x.toDouble()
+        height = windowSize.y.toDouble()
         when (projection) {
             Projection.Hyperboloid -> {
-                val fov = 70.degrees
-                val f = (1 / tan(fov / 2)).toFloat()
-                val far = 100f
-                val near = 0.1f
-                projectionMatrix = Matrix4.fromRows(
-                    f / aspect, 0f, 0f, 0f,
-                    0f, f, 0f, 0f,
-                    0f, 0f, far / (near - far), near * far / (near - far),
-                    0f, 0f, -1f, 0f
-                )
-                val target = vec(0f, 0f, 1.5f) // Center/Target position
-                val eye = target + vec(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch)) // Eye/Camera position
-                val up = vec(0f, 0f, 1f)  // Up vector
-                val z = (eye - target).normalized()
-                val x = (up cross z).normalized()
-                val y = (z cross x).normalized()
-                viewMatrix = Matrix4.fromRows(
-                    x.x, x.y, x.z, -x.dot(eye),
-                    y.x, y.y, y.z, -y.dot(eye),
-                    z.x, z.y, z.z, -z.dot(eye),
-                    0f, 0f, 0f, 1f,
-                )
+                projectionMatrix = Mat4.perspective(fovY = 70.0 * PI / 180, aspect = aspect, near = 0.1, far = 100.0)
+                val target = Vec3<World>(0.0, 0.0, 1.5)
+                val eye = target + Vec3(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch))
+                viewMatrix = Mat4.lookAt(eye, target, up = Vec3(0.0, 0.0, 1.0))
             }
 
             else -> {
-                viewMatrix = Matrix4.IDENTITY
-                projectionMatrix = projectionMatrix()
+                // Flat models have no camera, but panning the chart is a view transform, so it lives here rather than in the projection
+                val offset = if (projection == Projection.UpperHalfPlane) -1.0 else 0.0
+                viewMatrix = Mat4.identityBetween<World, View>() * Mat4.translation(0.0, offset, 0.0)
+                projectionMatrix = aspectCorrection()
             }
         }
         viewProjectionMatrix = projectionMatrix * viewMatrix
@@ -86,57 +63,52 @@ class Viewport {
     }
 
     fun pxToNdc(px: Vec2<Px>): Vec2<NDC> {
-        return Vec2(2 * px.vec.x / width - 1, 1 - 2 * px.vec.y / height)
+        return Vec2(2 * px.x / width - 1, 1 - 2 * px.y / height)
     }
 
+    /**
+     * Unprojects the pixel at the near (depth 0) and far (depth 1) planes and returns the ray between them.
+     * An NDC point lifted with w = 1 is a valid homogeneous (clip space) point, so the inverse view-projection applies directly.
+     */
     fun pxToRay(px: Vec2<Px>): Ray3<World> {
-        val ndc = pxToNdc(px).vec
-        val from = (viewProjectionInverse * Vector4F(ndc.x, ndc.y, 0f, 1f)).let { it / it.w }
-        val to = (viewProjectionInverse * Vector4F(ndc.x, ndc.y, 1f, 1f)).let { it / it.w }
-        return Ray3<World>(Vec3(from.xyz), Vec3((to.xyz - from.xyz).normalized()))
+        val ndc = pxToNdc(px)
+        val from = (viewProjectionInverse * Vec4(ndc.x, ndc.y, 0.0, 1.0)).perspectiveDivide()
+        val to = (viewProjectionInverse * Vec4(ndc.x, ndc.y, 1.0, 1.0)).perspectiveDivide()
+        return Ray3(from, (to - from).normalized())
     }
 
     /** Inverse of [pxToNdc]. */
     fun ndcToPx(pos: Vec2<NDC>): Vec2<Px> {
-        val uv = pos.vec//(viewProjectionMatrix * Vector4F(pos.vec.x, pos.vec.y, 0f, 1f)).let { it / it.w }
-        return Vec2((uv.x + 1) / 2 * width, (1 - uv.y) / 2 * height)
+        return Vec2((pos.x + 1) / 2 * width, (1 - pos.y) / 2 * height)
     }
 
     fun pxToHyperbolic(px: Vec2<Px>): HyperbolicPoint? = projection.intersect(pxToRay(px))
 
-    //TODO correct safe types for Pixel space, NDC, world space, "chart"? space
     fun hyperbolicToPx(point: HyperbolicPoint): Vec2<Px> = ndcToPx(worldSpaceToNDC(projection.toWorld(point)))
 
-    fun worldSpaceToNDC(vec: Vec3<World>) = Vec2<NDC>((viewProjectionMatrix * vec.vec.toVector4(1f)).let { it / it.w }.xy)
+    fun worldSpaceToNDC(vec: Vec3<World>): Vec2<NDC> = (viewProjectionMatrix * vec.withW(1.0)).perspectiveDivide().xy
 
-    var dist = 5f
-    var yaw = 0f
-    var pitch = PI.toFloat() / 4
+    var dist = 5.0
+    var yaw = 0.0
+    var pitch = PI / 4
 
-    fun rotate3D(delta: Vector2F) {
-        this.yaw -= 2 * PIF * delta.x / width
-        this.pitch -= 2 * PIF * delta.y / height
-        this.pitch = this.pitch.coerceIn(0.01f, PIF - 0.01f)
+    fun rotate3D(delta: Vec2<Px>) {
+        yaw -= 2 * PI * delta.x / width
+        pitch -= 2 * PI * delta.y / height
+        pitch = pitch.coerceIn(0.01, PI - 0.01)
     }
 
-    fun zoom(delta: Float) {
-        dist *= 0.9f.pow(-delta)
+    fun zoom(delta: Double) {
+        dist *= 0.9.pow(-delta)
     }
 
-    // TODO Assume for now UpperHalfPlane should be flat plane in 3D space which I can orbit around, later this will be used for a hyperboloid instead
-    private fun projectionMatrix(): Matrix4 {
-        var viewMatrix = Matrix4.IDENTITY
-        val ratio = width / height
-        val scaleX = if (ratio >= 1f) 1f / ratio else 1f
-        val scaleY = if (ratio >= 1f) 1f else ratio
-        viewMatrix = viewMatrix.scaled(scaleX, scaleY, 1f, 1f)
-        if (projection == Projection.UpperHalfPlane) viewMatrix = viewMatrix.translated(0, -1, 0)
-        return viewMatrix
+    /** Scales the shorter screen axis so the chart keeps its proportions, fitting [-1, 1] along the shorter side. */
+    private fun aspectCorrection(): Mat4<View, NDC> {
+        val scaleX = if (aspect >= 1.0) 1.0 / aspect else 1.0
+        val scaleY = if (aspect >= 1.0) 1.0 else aspect
+        return Mat4.identityBetween<View, NDC>() * Mat4.scale(scaleX, scaleY, 1.0)
     }
 }
-
-val Vector4F.xy: Vector2F get() = Vector2F(x, y)
-val Vector3F.xy: Vector2F get() = Vector2F(x, y)
 
 //TODO does it make sense to use functions instead? toPx(), etc...
 context(viewport: Viewport)
