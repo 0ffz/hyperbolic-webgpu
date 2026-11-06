@@ -15,12 +15,12 @@ data class Expression<P : Expressions.Parameters, R>(
 }
 
 data class Argument<T>(
-    val kind: Kind<T>,
     val parameter: Parameter<T>,
     val atom: Atom<T>,
     val update: (new: Atom<T>) -> Unit,
 )
 
-inline fun <T> Argument<*>.ifKind(kind: Kind<T>, block: (Argument<T>) -> Unit) {
-    if (this.kind == kind) block(this as Argument<T>)
+context(construction: Construction)
+inline fun <reified T> Argument<*>.ifKind(block: (Argument<T>) -> Unit) {
+    if (construction[atom] is T) block(this as Argument<T>)
 }

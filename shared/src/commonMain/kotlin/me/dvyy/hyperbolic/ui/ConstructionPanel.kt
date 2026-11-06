@@ -7,6 +7,7 @@ import me.dvyy.engine.ui.FieldStyles
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.model.construction.*
+import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
@@ -38,7 +39,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                         dragSource(name, handle)
                         context(construction) {
                             assignment.forEachArgument { arg ->
-                                arg.ifKind(Kind.Real) {
+                                arg.ifKind<Double> {
                                     when (it.atom) {
                                         is Literal -> withStyle(FieldStyles.inline) {
                                             dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) }, width = 60.0)
@@ -47,7 +48,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                                         is Var -> {}
                                     }
                                 }
-                                arg.ifKind(Kind.Point) {
+                                arg.ifKind<HyperbolicPoint> {
                                     when (it.atom) {
                                         is Literal -> {}
                                         is Var -> pointSlot(construction, it.atom, it.update)

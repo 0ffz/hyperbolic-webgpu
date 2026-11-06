@@ -1,13 +1,9 @@
 package me.dvyy.hyperbolic.model.construction
 
-import korlibs.math.geom.times
 import korlibs.math.squared
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
-import me.dvyy.hyperbolic.model.geometry.asHyperbolic
-import me.dvyy.hyperbolic.model.geometry.crossL
-import me.dvyy.hyperbolic.model.geometry.dotL
-import me.dvyy.hyperbolic.model.geometry.times
+import me.dvyy.hyperbolic.model.geometry.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import kotlin.math.acosh
@@ -17,38 +13,60 @@ import kotlin.math.sqrt
 
 object Expressions {
     // Slot types
-    fun float(name: String) = Parameter(Kind.Real, name)
+    fun float(name: String) = Parameter<Double>(name)
+    fun isomorphism(name: String) = Parameter<Primitive.Isomorphism>(name)
 
-    fun point(name: String) = Parameter(Kind.Point, name)
-    fun geodesic(name: String) = Parameter(Kind.Geodesic, name)
-    fun circle(name: String) = Parameter(Kind.Circle, name)
+    fun point(name: String) = Parameter<HyperbolicPoint>(name)
+    fun geodesic(name: String) = Parameter<Primitive.Geodesic>(name)
+    fun shape(name: String) = Parameter<Primitive>(name)
+    fun circle(name: String) = Parameter<Primitive.Circle>(name)
 
-    val freePoint = operation(float("x"), float("y"), Kind.Point) { x, y ->
+    val freePoint = operation(float("x"), float("y")) { x, y ->
         HyperbolicPoint(x, y)
     }
 
-    val circleWithRadius = operation(point("center"), float("radius"), Kind.Circle) { center, rad ->
+    val circleWithRadius = operation(point("center"), float("radius")) { center, rad ->
         Primitive.Circle(center, rad)
     }
-    val circleThroughPoints = operation(point("center"), point("onCircle"), Kind.Circle) { center, pointOnCircle ->
+    val circleThroughPoints = operation(point("center"), point("onCircle")) { center, pointOnCircle ->
         Primitive.Circle(center, center.distanceTo(pointOnCircle))
     }
-    val geodesicThroughPoints = operation(point("A"), point("B"), Kind.Geodesic) { a, b ->
+    val geodesicThroughPoints = operation(point("A"), point("B")) { a, b ->
         Primitive.Geodesic(a, b)
     }
 
-    val triangleFromPoints = operation(point("A"), point("B"), point("C"), Kind.Triangle) { a, b, c ->
+    val triangleFromPoints = operation(point("A"), point("B"), point("C")) { a, b, c ->
         Primitive.Triangle(a, b, c)
     }
 
-    val midpoint = operation(point("A"), point("B"), Kind.Point) { a, b ->
+    val midpoint = operation(point("A"), point("B")) { a, b ->
         // TODO potentially possible to do with more type safety since a,b are positive time-like, which is closed under addition.
         //  The division here is basically normalized time-like but that's also essentially projecting back onto the hyperboloid
         val sum = a.toVector() + b.toVector()
         (sum / sqrt(-(sum dotL sum))).asHyperbolic()
     }
 
-    val intersection = operation(geodesic("A"), circle("B"), Kind.Shape) { a, b ->
+    val transform = operation(float("shift")) { d ->
+        val transformation = LorentzMatrix.xAxisTranslation(d)
+        Primitive.Isomorphism(transformation)
+    }
+
+    val applyTransform = operation(isomorphism("iso"), shape("shape")) { iso, shape ->
+        val mat = iso.matrix
+        when (shape) {
+            is Primitive.Triangle -> {
+                val a = mat * shape.a
+                val b = mat * shape.b
+                val c = mat * shape.c
+                Primitive.Triangle(a, b, c)
+            }
+
+            is HyperbolicPoint -> mat * shape
+            is Primitive.Circle -> shape.copy(center = mat * shape.center)
+            else -> error("Unsupported shape")
+        }
+    }
+    val intersection = operation(geodesic("A"), circle("B")) { a, b ->
         //TODO emit two points somehow
         when (a) {
 //            is Primitive.Geodesic if b is Primitive.Geodesic -> {
@@ -75,20 +93,20 @@ object Expressions {
         }
     }
 
-    fun <A, R : Primitive> operation(a: Parameter<A>, kind: Kind<R>, map: (A) -> R): Operation<Parameters.One<A>, R> {
-        return Operation(kind, parameters = listOf(a)) { handles ->
+    fun <A, R : Primitive> operation(a: Parameter<A>, map: (A) -> R): Operation<Parameters.One<A>, R> {
+        return Operation(parameters = listOf(a)) { handles ->
             map(a.evaluate(handles[0]))
         }
     }
 
-    fun <A, B, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, kind: Kind<R>, map: (A, B) -> R): Operation<Parameters.Two<A, B>, R> {
-        return Operation(kind, parameters = listOf(a, b)) { handles ->
+    fun <A, B, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, map: (A, B) -> R): Operation<Parameters.Two<A, B>, R> {
+        return Operation(parameters = listOf(a, b)) { handles ->
             map(a.evaluate(handles[0]), b.evaluate(handles[1]))
         }
     }
 
-    fun <A, B, C, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, c: Parameter<C>, kind: Kind<R>, map: (A, B, C) -> R): Operation<Parameters.Three<A, B, C>, R> {
-        return Operation(kind, parameters = listOf(a, b, c)) { handles ->
+    fun <A, B, C, R : Primitive> operation(a: Parameter<A>, b: Parameter<B>, c: Parameter<C>, map: (A, B, C) -> R): Operation<Parameters.Three<A, B, C>, R> {
+        return Operation(parameters = listOf(a, b, c)) { handles ->
             map(a.evaluate(handles[0]), b.evaluate(handles[1]), c.evaluate(handles[2]))
         }
     }
@@ -108,7 +126,7 @@ object Expressions {
     context(construction: Construction)
     fun <T> Parameter<T>.evaluate(handle: Atom<*>): T {
         val resolved = construction[handle] ?: error("None")
-        this.kind //TODO check kind here? error("Mismatched type, exprected ${type.classifier}, got ${resolved::class}")
+        //TODO check kind here? error("Mismatched type, exprected ${type.classifier}, got ${resolved::class}")
         return resolved as T
     }
 
@@ -122,9 +140,8 @@ object Expressions {
 
 }
 
-class Parameter<T>(val kind: Kind<T>, val name: String)
+class Parameter<T>(val name: String)
 class Operation<P : Expressions.Parameters, R>(
-    val returnKind: Kind<R>,
     val parameters: List<Parameter<*>>,
     val evaluate: Construction.(PersistentList<Atom<*>>) -> R,
 )
@@ -138,10 +155,9 @@ data class Assignment<R>(
     inline fun forEachArgument(block: (Argument<*>) -> Unit) {
         for (i in expression.type.parameters.indices) {
             val parameter = expression.type.parameters[i] as Parameter<Any?>
-            val kind = parameter.kind
             val atom = expression.data[i] as Atom<Any?>
-            block(Argument(kind, parameter, atom) { new ->
-                if (new.kind == atom.kind) construction[handle] = expression.copy(data = expression.data.set(i, new))
+            block(Argument(parameter, atom) { new ->
+                construction[handle] = expression.copy(data = expression.data.set(i, new))
             })
         }
     }

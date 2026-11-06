@@ -47,7 +47,7 @@ class Construction {
     fun nameOf(handle: Var<*>): String = state.expressions[handle]?.name ?: "?"
 
     fun <T : Primitive> add(name: String, expression: Expression<*, T>): Var<T> {
-        val handle = Var<T>(state.nextId, expression.type.returnKind)
+        val handle = Var<T>(state.nextId)
         state = state.copy(expressions = state.expressions.put(handle, Assignment(handle, name, expression)), nextId = state.nextId + 1)
         return handle
     }

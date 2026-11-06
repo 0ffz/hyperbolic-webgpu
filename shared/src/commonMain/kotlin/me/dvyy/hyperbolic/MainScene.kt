@@ -1,10 +1,6 @@
 package me.dvyy.hyperbolic
 
-import korlibs.math.geom.Vector2F
-import me.dvyy.engine.core.Geometry
-import me.dvyy.engine.core.LoadOp
 import me.dvyy.engine.core.Scene
-import me.dvyy.engine.core.draw
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.TinyGUI
@@ -15,7 +11,6 @@ import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.ndc
 import me.dvyy.hyperbolic.editor.px
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expression
 import me.dvyy.hyperbolic.model.construction.Expressions
 import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.construction.Tools
@@ -42,6 +37,9 @@ fun Scene.hyperbolicGeometryScene() {
         val geoA = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
         val geoB = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 1f)), freePoint()))
         add("intersection", Expressions.intersection(geoA, circle))
+        val transform = add("transform", Expressions.transform(0f.lit))
+        add("applyExpr", Expressions.applyTransform(transform, circle))
+        add("applyExpr", Expressions.applyTransform(transform, circleCenter))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)

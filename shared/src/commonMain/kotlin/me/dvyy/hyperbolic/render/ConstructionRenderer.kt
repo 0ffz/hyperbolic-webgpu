@@ -110,6 +110,11 @@ class ConstructionRenderer(
                                 outline(Colors.primary)
                             }
                         }
+
+                        is Primitive.Isomorphism -> {
+                            // TODO this will incorrectly render old shapes
+                            rect(-1f,-1f,0f,0f)
+                        }
                     }
                 }
             }

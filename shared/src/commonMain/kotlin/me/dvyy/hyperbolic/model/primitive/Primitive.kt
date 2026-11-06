@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic.model.primitive
 
 import me.dvyy.hyperbolic.model.geometry.Lorentz
+import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.Vec3
 import me.dvyy.hyperbolic.model.geometry.dotL
 import kotlin.math.abs
@@ -39,6 +40,12 @@ sealed interface Primitive {
         override fun signedDistance(point: HyperbolicPoint): Double {
             // always return some positive distance so we only ever select the background when no other shape is near the cursor
             // TODO tweak this value to feel right
+            return 1.0
+        }
+    }
+
+    data class Isomorphism(val matrix: LorentzMatrix): Primitive {
+        override fun signedDistance(point: HyperbolicPoint): Double {
             return 1.0
         }
     }

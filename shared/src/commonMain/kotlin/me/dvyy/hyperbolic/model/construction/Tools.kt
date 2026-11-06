@@ -92,7 +92,8 @@ class Tools(
                         triangle = h
                     }
                     triangle ?: return@let
-//                        construction.add("ccw", Expression.TriangleTransform(triangle, 0f, 0f, 0f))
+
+                    construction.add("ccw", Expressions.transform(0f.lit))
                 }
 
                 Tool.CircleThroughPoints -> pick(2) { (a, b) ->
