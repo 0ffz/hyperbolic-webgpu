@@ -79,6 +79,13 @@ tasks.register<JavaExec>("runJvm") {
             "--enable-native-access=ALL-UNNAMED"
         )
     }
+    // Memory usage configuration
+    jvmArgs(
+        //TODO decide on GC to use, serial might have a little less overhead than G1 and be fine for an app like this
+//        "-XX:+UseSerialGC",
+        "-XX:+UseCompactObjectHeaders",
+        "-Xmx128m",
+    )
     val jvmTarget = kotlin.targets.getByName<org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget>("jvm")
     val mainCompilation = jvmTarget.compilations.getByName("main")
     classpath = files(mainCompilation.output.allOutputs, mainCompilation.runtimeDependencyFiles)

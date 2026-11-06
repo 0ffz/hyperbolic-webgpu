@@ -92,6 +92,7 @@ class Engine(
             graph.execute()
         }
         wgpuContext.surface.present()
+        graph.endFrame()
     }
 }
 

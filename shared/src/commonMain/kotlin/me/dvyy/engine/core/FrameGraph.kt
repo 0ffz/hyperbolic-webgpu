@@ -99,12 +99,10 @@ class FrameGraph(
         // Note: If two passes use the same virtual resource, we currently assume this implies potential reads or writes to it.
         //       Thus, this defines our lifetime, i.e. a virtual resource *always* references a single physical resource in a frame,
         //       but a physical resource may be referenced by multiple virtual resources if the graph figures out aliasing is possible.
-        resolvedSwapchain?.view?.close()
         resolvedSwapchain = swapchainImage.let { ResolvedTexture(it, it.createView()) }
         if (prevWindowSize != windowSize) {
             resolvedDepth?.view?.close()
             resolvedDepth?.texture?.close()
-            //TODO close texture too, not just view
             resolvedDepth = wgpuContext.device.createTexture(
                 TextureDescriptor(
                     Extent3D(windowSize.width, windowSize.height), format = GPUTextureFormat.Depth24Plus,
@@ -160,6 +158,16 @@ class FrameGraph(
             }
         }
         wgpuContext.device.queue.submit(listOf(commandBuffer))
+    }
+
+    /**
+     * Releases per-frame external resources. Must be called *after* the surface is presented: the swapchain texture is only
+     * ours between `getCurrentTexture()` and `present()`, and must not outlive a surface reconfigure (e.g. on resize).
+     */
+    fun endFrame() {
+        resolvedSwapchain?.view?.close()
+        resolvedSwapchain?.texture?.close()
+        resolvedSwapchain = null
     }
 
 }
