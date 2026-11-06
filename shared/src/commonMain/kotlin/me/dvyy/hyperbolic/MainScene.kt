@@ -74,7 +74,7 @@ fun Scene.hyperbolicGeometryScene() {
                 // Panels
                 viewPanel(viewport)
                 constructionPanel(construction)
-                panel("Tools") {
+                panel("Tools", minWidth = 240f, resizable = true) {
                     toolPanel(tools.currentTool, onChangeTool = { tools.currentTool = it })
                 }
             }

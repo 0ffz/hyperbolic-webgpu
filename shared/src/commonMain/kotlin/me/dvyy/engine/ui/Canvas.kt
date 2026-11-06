@@ -84,22 +84,29 @@ class Canvas(@PublishedApi internal val quads: StorageBuffer<UiQuad>) {
         return index
     }
 
-    fun textWidth(text: String, font: Font, size: Float): Float {
+    fun textWidth(text: String, font: Font, size: Float) = textWidth(text, 0, text.length, font, size)
+
+    /** Width of the characters of [text] from [start] until [end], without making a substring. */
+    fun textWidth(text: String, start: Int, end: Int, font: Font, size: Float): Float {
         var width = 0.0
-        for (char in text) width += font.glyph(char)?.advance ?: 0.0
+        for (i in start until end) width += font.glyph(text[i])?.advance ?: 0.0
         return width.toFloat() * size
     }
 
     fun lineHeight(font: Font, size: Float) = font.metrics.lineHeight.toFloat() * size
 
     /** Draws [text] with its top-left at ([x], [y]) relative to the [anchor], one quad per visible glyph. */
-    fun text(x: Float, y: Float, text: String, font: Font, size: Float, color: Color) {
+    fun text(x: Float, y: Float, text: String, font: Font, size: Float, color: Color) =
+        text(x, y, text, 0, text.length, font, size, color)
+
+    /** Draws the characters of [text] from [start] until [end], e.g. one line of wrapped text. */
+    fun text(x: Float, y: Float, text: String, start: Int, end: Int, font: Font, size: Float, color: Color) {
         val atlasWidth = font.atlas.width.toFloat()
         val atlasHeight = font.atlas.height.toFloat()
         var penX = x
         val baseline = round(y + font.metrics.ascender.toFloat() * size)
-        for (char in text) {
-            val glyph = font.glyph(char) ?: continue
+        for (i in start until end) {
+            val glyph = font.glyph(text[i]) ?: continue
             val advance = glyph.advance.toFloat() * size
             val glyphX = penX
             penX += advance

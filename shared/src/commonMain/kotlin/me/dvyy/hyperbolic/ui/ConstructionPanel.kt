@@ -14,7 +14,7 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 fun TinyGUI.constructionPanel(construction: Construction) {
     val width = 300f
     val nameTextWidth = textWidth("  A")
-    panel("Construction", width) {
+    panel("Construction", width, resizable = true) {
         row {
             button("${Lucide.Undo} Undo") { construction.undo() }
             button("${Lucide.Redo} Redo") { construction.redo() }

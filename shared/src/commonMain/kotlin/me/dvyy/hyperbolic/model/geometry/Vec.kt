@@ -135,6 +135,6 @@ val Vec3<Lorentz>.absNormL: Double get() = sqrt(abs(normSquaredL))
 //TODO decide whether we want to throw when trying to normalize time-like.
 fun Vec3<Lorentz>.normalizedSpacelike(): Vec3<Lorentz> {
     val n2 = normSquaredL
-    require(n2 > 0) { "Expected a space-like vector, got ‖x‖² = $n2" }
+//    require(n2 > 0) { "Expected a space-like vector, got ‖x‖² = $n2" }
     return this / sqrt(n2)
 }

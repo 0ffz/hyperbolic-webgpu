@@ -14,9 +14,13 @@ class LayoutTest {
         width: Sizing = Fit, height: Sizing = Fit, horizontal: Boolean = true,
         pad: Float = 0f, gap: Float = 0f, alignX: Align = Align.Start, alignY: Align = Align.Start,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
+        wrap: Boolean = false, floatAlign: Float = 0f,
         children: () -> Unit = {},
     ): Int {
-        val n = layout.open(0, width, height, horizontal, pad, pad, gap, alignX, alignY, floatAttach, floatX, floatY)
+        val n = layout.open(
+            0, width, height, horizontal, pad, pad, gap, alignX, alignY, floatAttach, floatX, floatY,
+            wrap, floatAlign, floatAlign,
+        )
         children()
         layout.close()
         return n
@@ -103,5 +107,48 @@ class LayoutTest {
         assertEquals(2, target)
         assertRect(popup, 0f, 10f, 50f, 50f)
         assertEquals(20f, layout.height[Layout.ROOT])
+    }
+
+    @Test
+    fun wrapBreaksLinesAtParentWidth() {
+        layout.begin(0f, 0f, gap = 0f)
+        var wrapping = 0
+        val tiles = IntArray(5)
+        // 5 tiles of 30 with gaps of 5 in 100 px: 3 per line (30 + 5 + 30 + 5 + 30 = 100), then 2
+        node(Fixed(110f), Fit, pad = 5f, horizontal = false) {
+            wrapping = node(Grow, Fit, gap = 5f, wrap = true, alignY = Align.End) {
+                for (i in tiles.indices) tiles[i] = node(Fixed(30f), Fixed(if (i == 1) 20f else 10f))
+            }
+        }
+        layout.end()
+        // Lines of height 20 and 10, so 20 + 5 + 10 tall
+        assertRect(wrapping, 5f, 5f, 100f, 35f)
+        assertRect(tiles[0], 5f, 15f, 30f, 10f) // at the bottom of its line
+        assertRect(tiles[2], 75f, 15f, 30f, 10f)
+        assertRect(tiles[3], 5f, 30f, 30f, 10f)
+        assertRect(tiles[4], 40f, 30f, 30f, 10f)
+    }
+
+    @Test
+    fun wrapFitsWidestChildWhenUnconstrained() {
+        layout.begin(0f, 0f, gap = 0f)
+        val wrapping = node(Fit, Fit, gap = 10f, wrap = true) {
+            node(Fixed(30f), Fixed(10f))
+            node(Fixed(40f), Fixed(10f))
+        }
+        layout.end()
+        assertRect(wrapping, 0f, 0f, 40f, 30f)
+    }
+
+    @Test
+    fun floatingAttachPointLinesUpCorners() {
+        layout.begin(0f, 0f, gap = 0f)
+        val panel = node(Fixed(100f), Fixed(50f)) {
+            node(Fixed(10f), Fixed(10f))
+        }
+        val grip = node(Fixed(12f), Fixed(12f), floatAttach = 1, floatAlign = 1f)
+        layout.end()
+        assertEquals(1, panel)
+        assertRect(grip, 88f, 38f, 12f, 12f)
     }
 }

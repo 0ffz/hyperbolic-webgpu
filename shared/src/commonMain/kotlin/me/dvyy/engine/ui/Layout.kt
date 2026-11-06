@@ -62,9 +62,12 @@ value class Sizing @PublishedApi internal constructor(@PublishedApi internal val
 /**
  * A tree of layout nodes rebuilt every frame, sized and positioned in a few passes like [Clay](https://github.com/nicbarker/clay):
  *
- * 1. Fit sizes, bottom-up: computed in [close], when all of a node's children have their sizes.
- * 2. Grow/percent sizes, top-down: in [end], once the root (and so every parent) has its size.
- * 3. Positions, top-down: also in [end].
+ * 1. Fit widths, bottom-up: computed in [close], when all of a node's children have their widths.
+ * 2. Grow/percent widths, top-down: in [end], once the root (and so every parent) has its width.
+ * 3. Fit heights, bottom-up: now that widths are final, wrapping rows know where their lines break.
+ *    Clay wraps text at this point for the same reason.
+ * 4. Grow/percent heights, top-down.
+ * 5. Positions, top-down.
  *
  * Nodes are stored as parallel arrays (struct-of-arrays) indexed by node, reused between frames,
  * so building the tree doesn't allocate once the arrays have grown big enough. Nodes are numbered in the
@@ -88,6 +91,9 @@ class Layout {
     var id = IntArray(capacity)
         private set
     private var horizontal = BooleanArray(capacity)
+
+    /** Horizontal nodes that start a new line when the next child doesn't fit, like CSS `flex-wrap`. */
+    private var wrap = BooleanArray(capacity)
     private var widthSizing = IntArray(capacity)
     private var heightSizing = IntArray(capacity)
     private var padX = FloatArray(capacity)
@@ -100,6 +106,13 @@ class Layout {
     private var floatAttach = IntArray(capacity)
     private var floatX = FloatArray(capacity)
     private var floatY = FloatArray(capacity)
+
+    /**
+     * Point on both the floating node and what it's attached to that line up (before the offset), as a fraction of
+     * their sizes. (0, 0) puts top-left corners together, (1, 1) bottom-right ones. Clay lets the two differ.
+     */
+    private var floatAlignX = FloatArray(capacity)
+    private var floatAlignY = FloatArray(capacity)
 
     // Results, valid after end()
     var x = FloatArray(capacity)
@@ -140,6 +153,7 @@ class Layout {
         id: Int, width: Sizing, height: Sizing, horizontal: Boolean,
         padX: Float, padY: Float, gap: Float, alignX: Align, alignY: Align,
         floatAttach: Int = NONE, floatX: Float = 0f, floatY: Float = 0f,
+        wrap: Boolean = false, floatAlignX: Float = 0f, floatAlignY: Float = 0f,
     ): Int {
         if (count == capacity) growArrays()
         val n = count++
@@ -154,6 +168,7 @@ class Layout {
         }
         this.id[n] = id
         this.horizontal[n] = horizontal
+        this.wrap[n] = wrap && horizontal
         widthSizing[n] = width.packed
         heightSizing[n] = height.packed
         this.padX[n] = padX
@@ -164,6 +179,8 @@ class Layout {
         this.floatAttach[n] = floatAttach
         this.floatX[n] = floatX
         this.floatY[n] = floatY
+        this.floatAlignX[n] = floatAlignX
+        this.floatAlignY[n] = floatAlignY
         this.width[n] = 0f
         this.height[n] = 0f
 
@@ -172,11 +189,10 @@ class Layout {
         return n
     }
 
-    /** Pass 1: sizes the node to fit its children, which are all closed (and so sized) by now. */
+    /** Pass 1: fits the node's width to its children, which are all closed (and so have widths) by now. */
     fun close() {
         val n = stack[--depth]
         width[n] = fitSize(n, Sizing(widthSizing[n]), alongX = true)
-        height[n] = fitSize(n, Sizing(heightSizing[n]), alongX = false)
         lastClosed = n
     }
 
@@ -189,6 +205,8 @@ class Layout {
     fun end() {
         while (depth > 0) close()
         grow(ROOT, alongX = true)
+        // Pass 3: children always come after their parent, so going backwards is bottom-up
+        for (n in count - 1 downTo 0) height[n] = fitSize(n, Sizing(heightSizing[n]), alongX = false)
         grow(ROOT, alongX = false)
         place(ROOT)
     }
@@ -211,9 +229,50 @@ class Layout {
     private fun sizing(n: Int, alongX: Boolean) = Sizing(if (alongX) widthSizing[n] else heightSizing[n])
     private fun isMainAxis(n: Int, alongX: Boolean) = horizontal[n] == alongX
 
-    /** Space children in the flow take up inside [n] along an axis: summed with gaps along the main axis, the largest across. */
+    // Set by nextLine, fields rather than a returned object so it doesn't allocate
+    private var lineWidth = 0f
+    private var lineHeight = 0f
+
+    /**
+     * Finds the line of wrapping node [n] that starts at child [first]: as many children as fit in [n]'s width,
+     * and always at least one. Sets [lineWidth]/[lineHeight] and returns the child starting the next line (or NONE).
+     */
+    private fun nextLine(n: Int, first: Int): Int {
+        val inner = width[n] - 2 * padX[n]
+        lineWidth = 0f
+        lineHeight = 0f
+        var children = 0
+        var c = first
+        while (c != NONE) {
+            if (!isFloating(c)) {
+                val widthWith = if (children == 0) width[c] else lineWidth + gap[n] + width[c]
+                if (children > 0 && widthWith > inner) break
+                lineWidth = widthWith
+                lineHeight = max(lineHeight, height[c])
+                children++
+            }
+            c = nextSibling[c]
+        }
+        return c
+    }
+
+    /**
+     * Space children in the flow take up inside [n] along an axis: summed with gaps along the main axis, the largest across.
+     * A wrapping node only needs to be as wide as its widest child, and is as tall as its lines stacked up.
+     */
     private fun contentSize(n: Int, alongX: Boolean): Float {
-        val main = isMainAxis(n, alongX)
+        if (wrap[n] && !alongX) {
+            var total = 0f
+            var lines = 0
+            var c = firstChild[n]
+            while (c != NONE) {
+                c = nextLine(n, c)
+                total += lineHeight
+                lines++
+            }
+            return total + gap[n] * max(0, lines - 1)
+        }
+        val main = isMainAxis(n, alongX) && !wrap[n]
         var total = 0f
         var children = 0
         forEachChild(n) { c ->
@@ -242,7 +301,13 @@ class Layout {
      */
     private fun grow(n: Int, alongX: Boolean) {
         val inner = size(n, alongX) - 2 * pad(n, alongX)
-        if (isMainAxis(n, alongX)) {
+        if (wrap[n]) {
+            // Lines aren't known until widths are, so only percentages (of the whole width) make sense here
+            if (alongX) forEachChild(n) { c ->
+                val sizing = sizing(c, alongX = true)
+                if (!isFloating(c) && sizing.kind == Sizing.PERCENT) width[c] = inner * sizing.value
+            }
+        } else if (isMainAxis(n, alongX)) {
             var used = contentSize(n, alongX)
             var growers = 0
             forEachChild(n) { c ->
@@ -282,6 +347,17 @@ class Layout {
         val horizontal = horizontal[n]
         val innerW = width[n] - 2 * padX[n]
         val innerH = height[n] - 2 * padY[n]
+        if (wrap[n]) placeLines(n, innerW, innerH) else placeInFlow(n, horizontal, innerW, innerH)
+        forEachChild(n) { c ->
+            if (!isFloating(c)) return@forEachChild
+            val attach = floatAttach[c]
+            x[c] = round(x[attach] + (width[attach] - width[c]) * floatAlignX[c] + floatX[c])
+            y[c] = round(y[attach] + (height[attach] - height[c]) * floatAlignY[c] + floatY[c])
+            place(c)
+        }
+    }
+
+    private fun placeInFlow(n: Int, horizontal: Boolean, innerW: Float, innerH: Float) {
         val leftover = max(0f, (if (horizontal) innerW else innerH) - contentSize(n, horizontal))
         var cursor = leftover * (if (horizontal) alignX[n] else alignY[n])
         forEachChild(n) { c ->
@@ -297,12 +373,29 @@ class Layout {
             }
             place(c)
         }
-        forEachChild(n) { c ->
-            if (!isFloating(c)) return@forEachChild
-            val attach = floatAttach[c]
-            x[c] = round(x[attach] + floatX[c])
-            y[c] = round(y[attach] + floatY[c])
-            place(c)
+    }
+
+    /** Like [placeInFlow] for a wrapping node: each line is aligned on its own, and children within their line's height. */
+    private fun placeLines(n: Int, innerW: Float, innerH: Float) {
+        var lineY = max(0f, innerH - contentSize(n, alongX = false)) * alignY[n]
+        var lineStart = firstChild[n]
+        while (lineStart != NONE) {
+            val lineEnd = nextLine(n, lineStart)
+            // Copied since placing children (recursively) can call nextLine again
+            val lineHeight = lineHeight
+            var cursor = max(0f, innerW - lineWidth) * alignX[n]
+            var c = lineStart
+            while (c != lineEnd) {
+                if (!isFloating(c)) {
+                    x[c] = round(x[n] + padX[n] + cursor)
+                    y[c] = round(y[n] + padY[n] + lineY + (lineHeight - height[c]) * alignY[n])
+                    cursor += width[c] + gap[n]
+                    place(c)
+                }
+                c = nextSibling[c]
+            }
+            lineY += lineHeight + gap[n]
+            lineStart = lineEnd
         }
     }
 
@@ -314,6 +407,7 @@ class Layout {
         nextSibling = nextSibling.copyOf(capacity)
         id = id.copyOf(capacity)
         horizontal = horizontal.copyOf(capacity)
+        wrap = wrap.copyOf(capacity)
         widthSizing = widthSizing.copyOf(capacity)
         heightSizing = heightSizing.copyOf(capacity)
         padX = padX.copyOf(capacity)
@@ -324,6 +418,8 @@ class Layout {
         floatAttach = floatAttach.copyOf(capacity)
         floatX = floatX.copyOf(capacity)
         floatY = floatY.copyOf(capacity)
+        floatAlignX = floatAlignX.copyOf(capacity)
+        floatAlignY = floatAlignY.copyOf(capacity)
         x = x.copyOf(capacity)
         y = y.copyOf(capacity)
         width = width.copyOf(capacity)

@@ -242,6 +242,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Where widget [id] was last frame (0 if it wasn't drawn), for widgets that turn the mouse position into a value. */
     fun lastX(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4] }
     fun lastY(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4 + 1] }
+    fun lastWidth(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4 + 2] }
 
     /** True if the mouse is over widget [id] (and nothing on top of it), and no other widget is being dragged. */
     fun isHovered(id: Int) = activeId == 0 && hoveredId == id
@@ -261,10 +262,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         padX: Float, padY: Float, gap: Float, alignX: Align, alignY: Align,
         color: Color, borderColor: Color, borderWidth: Float, radius: Float,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
+        wrap: Boolean = false, floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start,
     ): Int {
         val n = layout.open(
             id, width, height, direction == Direction.HORIZONTAL, padX, padY, gap, alignX, alignY,
-            floatAttach, floatX, floatY,
+            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor,
         )
         canvas.anchor = n
         // Drawn before the children, so it's their background
@@ -284,6 +286,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * aligned by [alignX]/[alignY] in any leftover space. While in [block], drawing on [canvas] is relative to this box.
      * Give it an [id] to make it hit-testable (it then blocks clicks to things underneath).
      * Returns the node's index.
+     *
+     * A horizontal box can [wrap] its children onto new lines (also [gap] apart) when they don't fit its width,
+     * which only makes sense when that width comes from elsewhere, e.g. [Sizing.Grow]. Its children can't Grow.
      */
     inline fun box(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit,
@@ -292,10 +297,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         alignX: Align = Align.Start, alignY: Align = Align.Start,
         color: Color = Colors.transparent, borderColor: Color = Colors.transparent,
         borderWidth: Float = 0f, radius: Float = 4f,
-        id: Int = 0,
+        id: Int = 0, wrap: Boolean = false,
         block: () -> Unit = {},
     ): Int {
-        val n = openNode(id, width, height, direction, padX, padY, gap, alignX, alignY, color, borderColor, borderWidth, radius)
+        val n = openNode(
+            id, width, height, direction, padX, padY, gap, alignX, alignY, color, borderColor, borderWidth, radius,
+            wrap = wrap,
+        )
         try {
             block()
         } finally {
@@ -308,10 +316,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     inline fun row(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit, gap: Float = itemSpacing,
         alignX: Align = Align.Start, alignY: Align = Align.Center,
-        padX: Float = 0f, padY: Float = 0f, color: Color = Colors.transparent, id: Int = 0,
+        padX: Float = 0f, padY: Float = 0f, color: Color = Colors.transparent, id: Int = 0, wrap: Boolean = false,
         block: () -> Unit,
     ) = box(
-        width, height, Direction.HORIZONTAL, padX, padY, gap, alignX, alignY, color, id = id, block = block,
+        width, height, Direction.HORIZONTAL, padX, padY, gap, alignX, alignY, color, id = id, wrap = wrap, block = block,
     )
 
     /** [box] laying children out top to bottom. */
@@ -352,6 +360,68 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         drawText((width - textWidth) * alignX.factor, 0f, text, textColor)
         closeNode()
         return n
+    }
+
+    /**
+     * Text broken onto new lines at spaces (or '\n') to fit [width], with each line aligned by [alignX].
+     * A word wider than [width] gets a line to itself and makes the node wider.
+     *
+     * The width has to be known up front since we draw while declaring. Clay instead wraps text after its width
+     * pass, so text can wrap to fit a Grow box. That's worth trying if this gets limiting, but it would mean
+     * placing glyphs after layout rather than while declaring.
+     */
+    fun wrappedText(text: String, width: Float, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Int {
+        // Measured first so the node's size is known when it's opened
+        var widest = 0f
+        val lines = forEachLine(text, width) { _, _, lineWidth -> if (lineWidth > widest) widest = lineWidth }
+        val nodeWidth = if (widest > width) widest else width
+        val n = openNode(
+            0, Sizing.Fixed(nodeWidth), Sizing.Fixed(lines * lineHeight), Direction.HORIZONTAL, 0f, 0f, 0f,
+            Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
+        )
+        var y = 0f
+        forEachLine(text, width) { start, end, lineWidth ->
+            canvas.text((nodeWidth - lineWidth) * alignX.factor, y, text, start, end, font, fontSize, textColor)
+            y += lineHeight
+        }
+        closeNode()
+        return n
+    }
+
+    /** Greedy word wrap: calls [block] with each line's range in [text] and width, and returns the number of lines. */
+    private inline fun forEachLine(text: String, maxWidth: Float, block: (start: Int, end: Int, width: Float) -> Unit): Int {
+        val space = textWidth(" ")
+        var lines = 0
+        var lineStart = 0
+        var lineEnd = 0
+        var lineWidth = 0f
+        var empty = true
+        var wordStart = 0
+        while (true) {
+            var wordEnd = wordStart
+            while (wordEnd < text.length && text[wordEnd] != ' ' && text[wordEnd] != '\n') wordEnd++
+            val wordWidth = canvas.textWidth(text, wordStart, wordEnd, font, fontSize)
+            if (empty) {
+                lineStart = wordStart
+                lineWidth = wordWidth
+            } else if (lineWidth + space + wordWidth > maxWidth) {
+                block(lineStart, lineEnd, lineWidth)
+                lines++
+                lineStart = wordStart
+                lineWidth = wordWidth
+            } else lineWidth += space + wordWidth
+            empty = false
+            lineEnd = wordEnd
+            if (wordEnd >= text.length) break
+            if (text[wordEnd] == '\n') {
+                block(lineStart, lineEnd, lineWidth)
+                lines++
+                empty = true
+            }
+            wordStart = wordEnd + 1
+        }
+        block(lineStart, lineEnd, lineWidth)
+        return lines + 1
     }
 
     /** A plain filled rect, e.g. `rect(color(Col.Border), Sizing.Grow, Sizing.Fixed(2f))` as a divider. */
@@ -594,15 +664,27 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     @PublishedApi
     internal var panelGrabY = 0f
 
+    /** Widths of panels that have been resized, kept across frames. */
+    @PublishedApi
+    internal val panelWidth = MutableIntFloatMap()
+
     /**
      * Titled panel laid out with the other children of its parent, until it's dragged by its header.
      * From then on it floats at the dragged position and no longer takes up space in the layout.
      *
+     * A [resizable] panel has a grip in its bottom-right corner to change its width, but never gets narrower than
+     * its contents, so it's mostly useful for contents that [wrap][box] or Grow.
+     *
      * NOTE: there's no z-order yet, so a panel declared later is always drawn on top.
      */
-    inline fun panel(name: String, minWidth: Float = 220f, block: () -> Unit) {
+    inline fun panel(name: String, minWidth: Float = 220f, resizable: Boolean = false, block: () -> Unit) {
         val id = idFor(name)
         val headerId = 31 * id + 1
+        val gripId = 31 * id + 2
+        if (activeId == gripId) {
+            if (inputState.isLeftClick) panelWidth[id] = inputState.cursorPos.x.toFloat() - panelGrabX - lastX(id)
+            else activeId = 0
+        }
         // Moved before declaring so the panel doesn't lag a frame behind the mouse
         if (activeId == id) {
             if (inputState.isLeftClick) {
@@ -620,9 +702,14 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             panelX[id] = x
             panelY[id] = y
         }
+        if (click != null && clicked(gripId)) {
+            activeId = gripId
+            // Offset from the right edge, so the edge doesn't jump to the mouse
+            panelGrabX = click.x.toFloat() - lastX(id) - lastWidth(id)
+        }
         val floating = panelX.containsKey(id)
-        openNode(
-            id, Sizing.Fit(minWidth), Sizing.Fit, Direction.VERTICAL, 0f, 0f, 0f, Align.Start, Align.Start,
+        val panel = openNode(
+            id, Sizing.Fit(panelWidth.getOrDefault(id, minWidth).coerceAtLeast(0f)), Sizing.Fit, Direction.VERTICAL, 0f, 0f, 0f, Align.Start, Align.Start,
             color(Col.Surface), color(Col.Border), 1f, 4f,
             floatAttach = if (floating) Layout.ROOT else Layout.NONE,
             floatX = panelX.getOrDefault(id, 0f), floatY = panelY.getOrDefault(id, 0f),
@@ -634,6 +721,21 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             ) { text(name) }
             box(width = Sizing.Grow, direction = Direction.VERTICAL, padX = padX, padY = padY, gap = itemSpacing) {
                 withId(name, block)
+            }
+            if (resizable) {
+                // Floats over the panel's bottom-right corner, without taking up space in it
+                val size = 12f
+                openNode(
+                    gripId, Sizing.Fixed(size), Sizing.Fixed(size), Direction.HORIZONTAL, 0f, 0f, 0f,
+                    Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
+                    floatAttach = panel, floatAlignX = Align.End, floatAlignY = Align.End,
+                )
+                val dot = color(if (activeId == gripId || isHovered(gripId)) Col.BorderActive else Col.Border)
+                // Three dots making a triangle in the corner
+                canvas.circle(size - 3f, size - 3f, 1.5f, dot)
+                canvas.circle(size - 7f, size - 3f, 1.5f, dot)
+                canvas.circle(size - 3f, size - 7f, 1.5f, dot)
+                closeNode()
             }
         } finally {
             closeNode()
