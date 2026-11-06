@@ -26,7 +26,7 @@ class UiRenderer(
             uses(material)
             execute { cmd ->
                 buffers.primitiveQuadData.upload()
-                val uiPrimitiveGeometry = Geometry.FromBuffers(6, instances = buffers.quadCount)
+                val uiPrimitiveGeometry = Geometry.FromBuffers(6, instances = buffers.primitiveQuadData.size)
                 cmd.draw(material, uiPrimitiveGeometry)
             }
         }

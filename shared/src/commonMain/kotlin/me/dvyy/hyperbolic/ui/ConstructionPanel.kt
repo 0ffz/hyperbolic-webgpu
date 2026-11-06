@@ -1,21 +1,21 @@
 package me.dvyy.hyperbolic.ui
 
-import korlibs.math.geom.Vector2F
+import me.dvyy.engine.ui.Align
 import me.dvyy.engine.ui.ButtonStyles
 import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.FieldStyles
+import me.dvyy.engine.ui.Sizing
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.construction.Expressions.invoke
-import me.dvyy.hyperbolic.model.geometry.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
 fun TinyGUI.constructionPanel(construction: Construction) {
     val width = 300f
-    val nameTextWidth = calcTextSize("  A").x
+    val nameTextWidth = textWidth("  A")
     panel("Construction", width) {
-        horizontal {
+        row {
             button("${Lucide.Undo} Undo") { construction.undo() }
             button("${Lucide.Redo} Redo") { construction.redo() }
         }
@@ -23,7 +23,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
             construction.state.expressions.forEach { (handle, assignment) ->
                 val name = assignment.name
                 withId(name) {
-                    horizontal {
+                    row(width = Sizing.Grow) {
                         val icon = when (assignment.expression.type) {
                             Expressions.geodesicThroughPoints -> Lucide.Spline
                             Expressions.freePoint -> Lucide.CircleDot
@@ -31,18 +31,16 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             Expressions.triangleFromPoints -> Lucide.TriangleRight
                             else -> Lucide.CircleQuestionMark
                         }
-                        text("$icon", alignToFrame = true)
-                        val nameWidth = calcTextSize(name).x
-                        val shift = nameTextWidth - nameWidth
-                        if (shift > 0) appendCursor(Vec2(nameTextWidth - nameWidth, 0.0))
-                        text("$name: ", alignToFrame = true)
+                        text("$icon")
+                        // Right-align names so the colons line up
+                        text("$name: ", minWidth = nameTextWidth + textWidth(": "), alignX = Align.End)
                         dragSource(name, handle)
                         context(construction) {
                             assignment.forEachArgument { arg ->
                                 arg.ifKind<Double> {
                                     when (it.atom) {
                                         is Literal -> withStyle(FieldStyles.inline) {
-                                            dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) }, width = 60.0)
+                                            dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) }, width = 60f)
                                         }
 
                                         is Var -> {}
@@ -118,14 +116,14 @@ fun TinyGUI.constructionPanel(construction: Construction) {
 //
 //                            }
 //                        }
+                        spacer()
                         withStyle(ButtonStyles.icon) {
-                            //TODO button should be right-aligned
                             button(Lucide.X.toString()) {
                                 construction.remove(handle)
                             }
                         }
                     }
-                    rect(color(Col.Border), Vec2(width, 2f))
+                    rect(color(Col.Border), Sizing.Grow, Sizing.Fixed(2f))
                 }
             }
         }
@@ -134,7 +132,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
 
 /** Boxed point name that other points can be dragged onto to replace it. */
 private inline fun TinyGUI.pointSlot(construction: Construction, current: Var<HyperbolicPoint>, onChange: (Var<HyperbolicPoint>) -> Unit) {
-    padding(padding.copy(x = 1.0)) {
+    box(padX = 1f, padY = padY) {
         text(construction.nameOf(current))
     }
 //    drawRect(lastItemPos, lastItemSize, Colors.transparent, color(Col.Border), 2f)

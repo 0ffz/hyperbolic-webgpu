@@ -20,9 +20,8 @@ class UiResources(
         val data = Res.readBytes("files/atlas.json")
         Fonts(json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString()))
     }
-    var quadCount = 0
     val texture = gpu.texture("files/atlas.png")
     val sampler = gpu.sampler(SamplerDescriptor(minFilter = GPUFilterMode.Linear, magFilter = GPUFilterMode.Linear))
 
-    val primitiveQuadData = gpu.storageBuffer(UiQuad, 1024)
+    val primitiveQuadData = gpu.storageBuffer(UiQuad, 16384)
 }

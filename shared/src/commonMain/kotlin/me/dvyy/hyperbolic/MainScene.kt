@@ -57,7 +57,7 @@ fun Scene.hyperbolicGeometryScene() {
         constructionRenderer.updateConstructionBuffers()
 
         context(viewport) {
-            gui.use {
+            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {
                 // Draw text labels for all points above hyperbolic canvas, but below the rest of the UI
                 withFont(fonts.math, 24f) {
                     construction.forEach<Primitive> { handle, name, constructed ->
@@ -71,8 +71,6 @@ fun Scene.hyperbolicGeometryScene() {
                         }
                     }
                 }
-                cursor = Vec2()
-
                 // Panels
                 viewPanel(viewport)
                 constructionPanel(construction)

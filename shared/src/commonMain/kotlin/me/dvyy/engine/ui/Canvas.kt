@@ -1,0 +1,151 @@
+package me.dvyy.engine.ui
+
+import io.ygdrasil.webgpu.Color
+import me.dvyy.engine.buffers.StorageBuffer
+import me.dvyy.engine.core.text.Font
+import me.dvyy.engine.structs.invoke
+import me.dvyy.engine.structs.w
+import me.dvyy.engine.structs.x
+import me.dvyy.engine.structs.y
+import me.dvyy.engine.structs.z
+import me.dvyy.generated.shaders.*
+import kotlin.math.round
+
+/**
+ * Appends [UiQuad]s (rounded rects and MSDF glyphs) to the buffer drawn by [UiRenderer], in draw order.
+ * Knows nothing about layout or widgets.
+ *
+ * Every quad is tagged with the current [anchor] and positioned relative to it. Anchors are placed later
+ * (by [TinyGUI]'s layout), and [resolve] then moves every quad by its anchor's position, in place. That lets
+ * widgets draw as soon as they're declared, before anyone knows where they'll end up. Anchor 0 sits at the
+ * origin, so drawing with it is in screen coordinates.
+ *
+ * Positions take separate floats rather than vectors so drawing doesn't allocate.
+ */
+class Canvas(@PublishedApi internal val quads: StorageBuffer<UiQuad>) {
+    /** Number of quads drawn this frame. */
+    val count: Int get() = quads.size
+
+    /** Anchor that quads drawn from now on are positioned relative to. */
+    var anchor = 0
+
+    private var anchors = IntArray(256)
+
+    /** Quads that cover their anchor's whole rect once it's known, instead of being moved by it. */
+    private var fills = BooleanArray(256)
+
+    fun begin() {
+        quads.clear()
+        anchor = 0
+    }
+
+    private fun tag(index: Int, anchor: Int, fill: Boolean) {
+        if (index >= anchors.size) {
+            anchors = anchors.copyOf(anchors.size * 2)
+            fills = fills.copyOf(fills.size * 2)
+        }
+        anchors[index] = anchor
+        fills[index] = fill
+    }
+
+    private fun isVisible(color: Color, borderColor: Color, borderWidth: Float) =
+        color.a != 0.0 || (borderWidth != 0f && borderColor.a != 0.0)
+
+    /** Rounded rect at ([x], [y]) relative to the [anchor]. Returns its index, or -1 if it's invisible and so skipped. */
+    fun rect(
+        x: Float, y: Float, width: Float, height: Float, color: Color,
+        radius: Float = 4f, borderColor: Color = color, borderWidth: Float = 0f,
+    ): Int {
+        if (!isVisible(color, borderColor, borderWidth)) return -1
+        val index = count
+        quads.append {
+            this.rect(x, y, width, height)
+            this.color(color)
+            this.borderColor(borderColor)
+            this.atlasBounds(0f, 0f, 0f, 0f)
+            this.cornerRadius = radius
+            this.borderWidth = borderWidth
+        }
+        tag(index, anchor, fill = false)
+        return index
+    }
+
+    /** The UI shader rounds corners with an SDF, so a circle is a square rect with radius = half its size. */
+    fun circle(centerX: Float, centerY: Float, radius: Float, color: Color, borderColor: Color = color, borderWidth: Float = 0f) =
+        rect(centerX - radius, centerY - radius, 2 * radius, 2 * radius, color, radius, borderColor, borderWidth)
+
+    /**
+     * Rect covering [anchor]'s whole rect, whose size isn't known until [resolve]. Drawn in order like any other
+     * quad, so a fill made before an anchor's contents is its background, and one made after is an overlay.
+     */
+    fun fill(anchor: Int, color: Color, radius: Float = 4f, borderColor: Color = color, borderWidth: Float = 0f): Int {
+        val index = rect(0f, 0f, 0f, 0f, color, radius, borderColor, borderWidth)
+        if (index >= 0) tag(index, anchor, fill = true)
+        return index
+    }
+
+    fun textWidth(text: String, font: Font, size: Float): Float {
+        var width = 0.0
+        for (char in text) width += font.glyph(char)?.advance ?: 0.0
+        return width.toFloat() * size
+    }
+
+    fun lineHeight(font: Font, size: Float) = font.metrics.lineHeight.toFloat() * size
+
+    /** Draws [text] with its top-left at ([x], [y]) relative to the [anchor], one quad per visible glyph. */
+    fun text(x: Float, y: Float, text: String, font: Font, size: Float, color: Color) {
+        val atlasWidth = font.atlas.width.toFloat()
+        val atlasHeight = font.atlas.height.toFloat()
+        var penX = x
+        val baseline = round(y + font.metrics.ascender.toFloat() * size)
+        for (char in text) {
+            val glyph = font.glyph(char) ?: continue
+            val advance = glyph.advance.toFloat() * size
+            val glyphX = penX
+            penX += advance
+            // Whitespace has no plane bounds, only an advance
+            val bounds = glyph.planeBounds ?: continue
+            val index = count
+            quads.append {
+                this.rect(
+                    glyphX + bounds.left.toFloat() * size,
+                    baseline - bounds.top.toFloat() * size,
+                    bounds.width.toFloat() * size,
+                    bounds.height.toFloat() * size,
+                )
+                this.color(color)
+                val atlas = glyph.atlasBounds
+                if (atlas != null) this.atlasBounds(
+                    atlas.left.toFloat() / atlasWidth,
+                    1f - atlas.top.toFloat() / atlasHeight,
+                    atlas.width.toFloat() / atlasWidth,
+                    atlas.height.toFloat() / atlasHeight,
+                ) else this.atlasBounds(0f, 0f, 0f, 0f)
+                cornerRadius = 0f
+                borderWidth = 0f
+                this.borderColor.w = 0f
+            }
+            tag(index, anchor, fill = false)
+        }
+    }
+
+    /**
+     * Moves every quad to its anchor's final rect, given as arrays indexed by anchor. Edits the quads in place,
+     * the only data copied is each anchor's position.
+     */
+    fun resolve(x: FloatArray, y: FloatArray, width: FloatArray, height: FloatArray) {
+        val count = count
+        quads.edit { buffer ->
+            for (i in 0 until count) {
+                val a = anchors[i]
+                val rect = buffer[i].rect
+                if (fills[i]) {
+                    rect(x[a], y[a], width[a], height[a])
+                } else {
+                    rect.x += x[a]
+                    rect.y += y[a]
+                }
+            }
+        }
+    }
+}

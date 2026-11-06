@@ -70,10 +70,11 @@ abstract class AppendBuffer(
         return offset
     }
 
+    /** Uploads only the appended bytes, anything past them is stale and never read. */
     context(render: RenderStage)
     override fun upload() {
         if (dirty) {
-            render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
+            if (usedBytes > 0) render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer(), 0uL, usedBytes.toULong())
             dirty = false
         }
     }
