@@ -19,13 +19,13 @@ fun TinyGUI.viewPanel(viewport: Viewport) {
         combo(
             "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
         ) { viewport.setProjection(projections[it]) }
-        withFont(fonts.math, size= 28f) {
-            withStyle(FieldStyles.transparent) {
-                repeat(10) {
-                    textField("Sample", sampleText, formatter = GrowingLetters, placeholder = "Type here") { sampleText = it }
-                }
-            }
-        }
+//        withFont(fonts.math, size= 28f) {
+//            withStyle(FieldStyles.transparent) {
+//                repeat(10) {
+//                    textField("Sample", sampleText, formatter = GrowingLetters, placeholder = "Type here") { sampleText = it }
+//                }
+//            }
+//        }
     }
 }
 
