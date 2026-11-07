@@ -21,7 +21,7 @@ private inline fun TinyGUI.toolTile(tool: Tool, selected: Boolean, onClick: () -
     val id = idFor(tool.label)
     if (clicked(id)) onClick()
     val hovered = isHovered(id)
-    val contentColor = color(if (selected) Col.Accent else Col.Text)
+    val contentColor = color(if (selected) Col.FieldActive else Col.Text)
     column(
         width = Sizing.Fit(TILE_WIDTH), alignX = Align.Center, gap = 2f, padY = padY, id = id,
         color = when {

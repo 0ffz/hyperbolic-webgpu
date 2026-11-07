@@ -102,6 +102,8 @@ fun Scene.hyperbolicGeometryScene() {
     }
     input {
         onKeyPress { press ->
+            gui.withKeyPress(press)
+            if (gui.wantsKeyboard) return@onKeyPress
             // undo/redo
             if (press.primary && press.key == "z") {
                 if (press.shift) construction.redo() else construction.undo()

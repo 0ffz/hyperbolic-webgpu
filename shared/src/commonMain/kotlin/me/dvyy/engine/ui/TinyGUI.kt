@@ -26,12 +26,17 @@ package me.dvyy.engine.ui
 import androidx.collection.MutableIntFloatMap
 import androidx.collection.MutableIntIntMap
 import androidx.collection.MutableIntList
+import androidx.collection.MutableObjectList
 import io.ygdrasil.webgpu.Color
+import me.dvyy.engine.Time
 import me.dvyy.engine.core.InputState
+import me.dvyy.engine.core.KeyPress
 import me.dvyy.engine.core.text.Font
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.hyperbolic.model.geometry.Px
 import me.dvyy.hyperbolic.model.geometry.Vec2
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.round
 
 /**
@@ -109,6 +114,20 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** True when the last frame's GUI was hovered or is being dragged, so the scene should ignore the mouse. */
     var wantsMouse = false
         private set
+
+    /** Key presses since the last frame, for the focused [textField]. */
+    private val keyPresses = MutableObjectList<KeyPress>()
+
+    fun withKeyPress(press: KeyPress) {
+        keyPresses += press
+    }
+
+    /** Text field being typed into, kept across frames. 0 when none. */
+    var focusedId = 0
+        private set
+
+    /** True while a text field is focused, so the scene should ignore key presses (ImGui's WantCaptureKeyboard). */
+    val wantsKeyboard get() = focusedId != 0
 
     // ---- Fonts ----
 
@@ -228,12 +247,18 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 hitIds = hitIds.copyOf(hitCount * 2)
                 hitRects = hitRects.copyOf(hitCount * 8)
             }
+            // Only the visible part can be hit, e.g. not text scrolled out of a field
+            val x0 = max(layout.x[n], layout.clipX0[n])
+            val y0 = max(layout.y[n], layout.clipY0[n])
+            val x1 = min(layout.x[n] + layout.width[n], layout.clipX1[n])
+            val y1 = min(layout.y[n] + layout.height[n], layout.clipY1[n])
+            if (x1 <= x0 || y1 <= y0) continue
             hitIds[hitCount] = id
             val r = hitCount * 4
-            hitRects[r] = layout.x[n]
-            hitRects[r + 1] = layout.y[n]
-            hitRects[r + 2] = layout.width[n]
-            hitRects[r + 3] = layout.height[n]
+            hitRects[r] = x0
+            hitRects[r + 1] = y0
+            hitRects[r + 2] = x1 - x0
+            hitRects[r + 3] = y1 - y0
             hitIndex[id] = hitCount
             hitCount++
         }
@@ -263,10 +288,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         color: Color, borderColor: Color, borderWidth: Float, radius: Float,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
         wrap: Boolean = false, floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start,
+        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
     ): Int {
         val n = layout.open(
             id, width, height, direction == Direction.HORIZONTAL, padX, padY, gap, alignX, alignY,
-            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor,
+            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor, clip, scrollX, scrollY,
         )
         canvas.anchor = n
         // Drawn before the children, so it's their background
@@ -289,6 +315,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      *
      * A horizontal box can [wrap] its children onto new lines (also [gap] apart) when they don't fit its width,
      * which only makes sense when that width comes from elsewhere, e.g. [Sizing.Grow]. Its children can't Grow.
+     *
+     * A box can [clip] whatever of its children falls outside it, and scroll them by [scrollX]/[scrollY]. Its
+     * children then don't count towards its fit size, so give it a size from elsewhere.
      */
     inline fun box(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit,
@@ -298,11 +327,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         color: Color = Colors.transparent, borderColor: Color = Colors.transparent,
         borderWidth: Float = 0f, radius: Float = 4f,
         id: Int = 0, wrap: Boolean = false,
+        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
         block: () -> Unit = {},
     ): Int {
         val n = openNode(
             id, width, height, direction, padX, padY, gap, alignX, alignY, color, borderColor, borderWidth, radius,
-            wrap = wrap,
+            wrap = wrap, clip = clip, scrollX = scrollX, scrollY = scrollY,
         )
         try {
             block()
@@ -650,6 +680,214 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
     }
 
+    // ---- Formatted text and text fields ----
+
+    /** Reused for formatting text, valid until the next call that formats text. */
+    private val textLayout = TextLayout()
+
+    /** Lays out [text] with [formatter] in the current font, into a layout that's reused by the next call. */
+    fun layoutText(text: String, formatter: TextFormatter = PlainText): TextLayout =
+        textLayout.layout(text, formatter, font, fontSize)
+
+    /** Read-only line of text formatted by [formatter], e.g. a parsed expression. */
+    fun formattedText(text: String, formatter: TextFormatter, textColor: Color = color(Col.Text)): Int {
+        val layout = layoutText(text, formatter)
+        val n = openNode(
+            0, Sizing.Fixed(layout.width), Sizing.Fixed(layout.height), Direction.HORIZONTAL, 0f, 0f, 0f,
+            Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
+        )
+        layout.draw(canvas, 0f, layout.ascent, textColor)
+        closeNode()
+        return n
+    }
+
+    // State of the focused text field. Only one can be focused, so it's kept here rather than per field (like
+    // ImGui's InputTextState). The selection is from anchor to cursor, as source indices.
+    private var fieldCursor = 0
+    private var fieldAnchor = 0
+    private var fieldScroll = 0f
+    private var fieldBlinkStart = 0.0
+
+    /** Whether the focused field was declared this frame, so it can lose focus when it stops being drawn. */
+    private var fieldSeen = false
+
+    @PublishedApi
+    internal var fieldSubmitted = false
+
+    /**
+     * Single-line text input: `textField("Expression", text) { text = it }`. Text that doesn't fit scrolls with the
+     * caret and is clipped. Each glyph comes from [formatter], so e.g. a parser can color tokens or size brackets.
+     * Click to focus and place the caret (drag to select), click elsewhere or press Escape to unfocus.
+     * Enter calls [onSubmit]. Widgets are identified by [label], so two fields shouldn't share one.
+     */
+    inline fun textField(
+        label: String, value: String, width: Sizing = Sizing.Grow,
+        formatter: TextFormatter = PlainText, placeholder: String = "",
+        onSubmit: () -> Unit = {},
+        onChange: (String) -> Unit,
+    ) {
+        val edited = textFieldImpl(idFor(label), value, width, formatter, placeholder)
+        if (edited !== value) onChange(edited)
+        if (fieldSubmitted) {
+            fieldSubmitted = false
+            onSubmit()
+        }
+    }
+
+    /** Handles input for and draws a text field, returning the edited text ([value] itself if unchanged). */
+    @PublishedApi
+    internal fun textFieldImpl(id: Int, value: String, width: Sizing, formatter: TextFormatter, placeholder: String): String {
+        var text = value
+        var layout = layoutText(text, formatter)
+        // Mouse x as a caret position, against last frame's position since this frame's isn't known yet
+        val textX = lastX(id) + padX - (if (focusedId == id) fieldScroll else 0f)
+
+        val click = clickPos
+        if (click != null && clicked(id)) {
+            if (focusedId != id) {
+                focusedId = id
+                fieldScroll = 0f
+            }
+            fieldCursor = layout.indexAt(click.x.toFloat() - textX)
+            fieldAnchor = fieldCursor
+            // Held to select by dragging
+            activeId = id
+            fieldBlinkStart = Time.gameTime
+        }
+        if (activeId == id) {
+            if (inputState.isLeftClick) fieldCursor = layout.indexAt(inputState.cursorPos.x.toFloat() - textX)
+            else activeId = 0
+        }
+
+        val focused = focusedId == id
+        if (focused) {
+            fieldSeen = true
+            // The text can change from elsewhere while focused
+            fieldCursor = fieldCursor.coerceIn(0, text.length)
+            fieldAnchor = fieldAnchor.coerceIn(0, text.length)
+            for (i in 0 until keyPresses.size) {
+                val edited = handleFieldKey(text, layout, keyPresses[i])
+                if (edited !== text) {
+                    text = edited
+                    layout = layoutText(text, formatter)
+                }
+            }
+            // NOTE: typed text is applied after all key presses, so their order within one frame is lost
+            val typed = inputState.textInput
+            if (typed.isNotEmpty()) {
+                text = replaceSelection(text, typed.toString())
+                layout = layoutText(text, formatter)
+            }
+            if (keyPresses.isNotEmpty() || typed.isNotEmpty()) fieldBlinkStart = Time.gameTime
+            scrollToCaret(layout, lastWidth(id) - 2 * padX)
+        }
+
+        // Grows with tall glyphs (e.g. big brackets), but never shorter than a line of plain text
+        val contentHeight = max(lineHeight, layout.height)
+        val baseline = layout.ascent + (contentHeight - layout.height) / 2
+        box(
+            width, padX = padX, padY = padY, id = id,
+            color = color(if (focused || isHovered(id)) Col.FieldHover else Col.Field),
+            borderColor = color(if (focused) Col.BorderActive else Col.Border), borderWidth = 2f,
+        ) {
+            box(Sizing.Grow, Sizing.Fixed(contentHeight), clip = true, scrollX = if (focused) fieldScroll else 0f) {
+                box(Sizing.Fixed(layout.width + CARET_WIDTH), Sizing.Fixed(contentHeight)) {
+                    if (focused && fieldCursor != fieldAnchor) {
+                        val from = layout.caretX[min(fieldCursor, fieldAnchor)]
+                        val to = layout.caretX[max(fieldCursor, fieldAnchor)]
+                        canvas.rect(from, 0f, to - from, contentHeight, color(Col.Selection), radius = 2f)
+                    }
+                    if (text.isEmpty() && !focused) drawText(0f, (contentHeight - lineHeight) / 2, placeholder, color(Col.Border))
+                    else layout.draw(canvas, 0f, baseline, color(Col.Text))
+                    // Blinks, but stays visible for a moment after any input
+                    val blink = (Time.gameTime - fieldBlinkStart) % 1.0
+                    if (focused && blink < 0.5) {
+                        canvas.rect(layout.caretX[fieldCursor], 0f, CARET_WIDTH, contentHeight, color(Col.Text), radius = 0f)
+                    }
+                }
+            }
+        }
+        return text
+    }
+
+    /** Scrolls the focused field so its caret is within [visibleWidth] (unknown, and so skipped, the first frame). */
+    private fun scrollToCaret(layout: TextLayout, visibleWidth: Float) {
+        if (visibleWidth <= 0f) return
+        val caret = layout.caretX[fieldCursor]
+        if (caret + CARET_WIDTH - fieldScroll > visibleWidth) fieldScroll = caret + CARET_WIDTH - visibleWidth
+        if (caret < fieldScroll) fieldScroll = caret
+        // Don't leave empty space at the end after deleting text
+        fieldScroll = fieldScroll.coerceIn(0f, max(0f, layout.width + CARET_WIDTH - visibleWidth))
+    }
+
+    /** Applies [press] to the focused field, returning the edited text ([text] itself if unchanged). */
+    private fun handleFieldKey(text: String, layout: TextLayout, press: KeyPress): String {
+        val hasSelection = fieldCursor != fieldAnchor
+        when (press.key) {
+            "ArrowLeft", "ArrowRight" -> {
+                val direction = if (press.key == "ArrowLeft") -1 else 1
+                fieldCursor = when {
+                    // Collapse the selection to the side we're moving towards
+                    hasSelection && !press.shift ->
+                        if (direction < 0) min(fieldCursor, fieldAnchor) else max(fieldCursor, fieldAnchor)
+                    press.primary -> wordStop(text, layout, fieldCursor, direction)
+                    else -> layout.nextStop(fieldCursor, direction)
+                }
+                if (!press.shift) fieldAnchor = fieldCursor
+            }
+
+            "Home", "End" -> {
+                fieldCursor = if (press.key == "Home") 0 else text.length
+                if (!press.shift) fieldAnchor = fieldCursor
+            }
+
+            "Backspace", "Delete" -> {
+                if (!hasSelection) {
+                    val direction = if (press.key == "Backspace") -1 else 1
+                    fieldAnchor = if (press.primary) wordStop(text, layout, fieldCursor, direction)
+                    else layout.nextStop(fieldCursor, direction)
+                }
+                return replaceSelection(text, "")
+            }
+
+            "a" -> if (press.primary) {
+                fieldAnchor = 0
+                fieldCursor = text.length
+            }
+
+            "Enter" -> fieldSubmitted = true
+            "Escape" -> focusedId = 0
+        }
+        return text
+    }
+
+    /** Replaces the selection (or nothing, at the caret) with [inserted], leaving the caret after it. */
+    private fun replaceSelection(text: String, inserted: String): String {
+        val start = min(fieldCursor, fieldAnchor)
+        val end = max(fieldCursor, fieldAnchor)
+        fieldCursor = start + inserted.length
+        fieldAnchor = fieldCursor
+        if (start == end && inserted.isEmpty()) return text
+        return text.replaceRange(start, end, inserted)
+    }
+
+    /** Caret stop at the end of the next word from [from] in [direction], skipping anything between words first. */
+    private fun wordStop(text: String, layout: TextLayout, from: Int, direction: Int): Int {
+        var i = from
+        var inWord = false
+        while (true) {
+            val char = if (direction < 0) i - 1 else i
+            if (char !in text.indices) break
+            val isWord = text[char].isLetterOrDigit()
+            if (inWord && !isWord) break
+            inWord = inWord || isWord
+            val next = layout.nextStop(i, direction)
+            if (next == i) break
+            i = next
+        }
+        return i
+    }
+
     /** Positions of panels that have been dragged out of the layout by their header, kept across frames. */
     @PublishedApi
     internal val panelX = MutableIntFloatMap()
@@ -813,6 +1051,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         hoveredId = hitTest(inputState.cursorPos)
         val click = clickPos
         clickedId = if (click != null) hitTest(click) else 0
+        // Clicking anywhere but the focused field unfocuses it
+        if (click != null && clickedId != focusedId) focusedId = 0
     }
 
     /**
@@ -837,7 +1077,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
 
         layout.end()
-        canvas.resolve(layout.x, layout.y, layout.width, layout.height)
+        canvas.resolve(layout)
         recordHitTargets()
 
         // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
@@ -851,5 +1091,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             activeId = 0
         }
         wantsMouse = hoveredId != 0 || activeId != 0
+        if (!fieldSeen) focusedId = 0
+        fieldSeen = false
+        keyPresses.clear()
+        inputState.textInput.clear()
+    }
+
+    companion object {
+        const val CARET_WIDTH = 2f
     }
 }

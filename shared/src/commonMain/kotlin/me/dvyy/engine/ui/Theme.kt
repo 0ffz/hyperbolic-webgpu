@@ -20,6 +20,8 @@ enum class Col {
     /** Slider grab, check mark. */
     Accent,
     AccentHover,
+    /** Highlight behind selected text, drawn over the field's fill so it should be translucent. */
+    Selection,
 }
 
 /** A partial set of [Col] overrides, applied with [TinyGUI.withStyle]. Define once, not per frame. */
@@ -55,9 +57,10 @@ class Theme(style: Style) {
             Col.BorderActive set Colors.primaryHover
             Col.Field set Colors.backgroundBorder
             Col.FieldHover set Colors.primaryDark
-            Col.FieldActive set Colors.primaryDark
+            Col.FieldActive set Colors.primaryLight
             Col.Accent set Colors.primary
             Col.AccentHover set Colors.primaryHover
+            Col.Selection set Colors.selection
         })
     }
 }
@@ -70,6 +73,13 @@ object FieldStyles {
         Col.BorderActive set Colors.transparent
         Col.FieldHover set Colors.backgroundBorder
         Col.FieldActive set Colors.backgroundBorder
+    }
+
+    val transparent = style {
+        Col.Field set Colors.transparent
+        Col.FieldHover set Colors.transparent
+        Col.FieldActive set Colors.transparent
+        Col.Border set Colors.transparent
     }
 }
 
@@ -91,3 +101,4 @@ object ButtonStyles {
         Col.Border set Colors.transparent
     }
 }
+

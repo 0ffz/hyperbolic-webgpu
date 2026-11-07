@@ -2,6 +2,7 @@ package me.dvyy.engine.ui
 
 import kotlin.jvm.JvmInline
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.round
 
 enum class Direction {
@@ -114,6 +115,16 @@ class Layout {
     private var floatAlignX = FloatArray(capacity)
     private var floatAlignY = FloatArray(capacity)
 
+    /**
+     * Nodes that hide whatever of their children falls outside them, like Clay's `clip`. Their children don't
+     * count towards their fit size either, since the point is to let them overflow.
+     */
+    private var clip = BooleanArray(capacity)
+
+    /** How far a node's children are scrolled, like Clay's `childOffset`. */
+    private var scrollX = FloatArray(capacity)
+    private var scrollY = FloatArray(capacity)
+
     // Results, valid after end()
     var x = FloatArray(capacity)
         private set
@@ -122,6 +133,16 @@ class Layout {
     var width = FloatArray(capacity)
         private set
     var height = FloatArray(capacity)
+        private set
+
+    /** Visible part of each node as (x0, y0, x1, y1): the intersection of the clipping nodes it's in. */
+    var clipX0 = FloatArray(capacity)
+        private set
+    var clipY0 = FloatArray(capacity)
+        private set
+    var clipX1 = FloatArray(capacity)
+        private set
+    var clipY1 = FloatArray(capacity)
         private set
 
     private var stack = IntArray(16)
@@ -154,6 +175,7 @@ class Layout {
         padX: Float, padY: Float, gap: Float, alignX: Align, alignY: Align,
         floatAttach: Int = NONE, floatX: Float = 0f, floatY: Float = 0f,
         wrap: Boolean = false, floatAlignX: Float = 0f, floatAlignY: Float = 0f,
+        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
     ): Int {
         if (count == capacity) growArrays()
         val n = count++
@@ -181,6 +203,9 @@ class Layout {
         this.floatY[n] = floatY
         this.floatAlignX[n] = floatAlignX
         this.floatAlignY[n] = floatAlignY
+        this.clip[n] = clip
+        this.scrollX[n] = scrollX
+        this.scrollY[n] = scrollY
         this.width[n] = 0f
         this.height[n] = 0f
 
@@ -208,6 +233,7 @@ class Layout {
         // Pass 3: children always come after their parent, so going backwards is bottom-up
         for (n in count - 1 downTo 0) height[n] = fitSize(n, Sizing(heightSizing[n]), alongX = false)
         grow(ROOT, alongX = false)
+        setClip(ROOT, NONE)
         place(ROOT)
     }
 
@@ -286,7 +312,7 @@ class Layout {
     }
 
     private fun fitSize(n: Int, sizing: Sizing, alongX: Boolean): Float {
-        val fit = contentSize(n, alongX) + 2 * pad(n, alongX)
+        val fit = (if (clip[n]) 0f else contentSize(n, alongX)) + 2 * pad(n, alongX)
         return when (sizing.kind) {
             Sizing.FIXED -> sizing.value
             Sizing.FIT -> max(fit, sizing.value)
@@ -353,7 +379,24 @@ class Layout {
             val attach = floatAttach[c]
             x[c] = round(x[attach] + (width[attach] - width[c]) * floatAlignX[c] + floatX[c])
             y[c] = round(y[attach] + (height[attach] - height[c]) * floatAlignY[c] + floatY[c])
+            // Floating nodes escape their parent's clipping, so e.g. a popup isn't cut off by the panel it's in
+            setClip(c, NONE)
             place(c)
+        }
+    }
+
+    /** Sets [n]'s clip rect from its [parent]'s (or none), once [n] has its position. */
+    private fun setClip(n: Int, parent: Int) {
+        if (parent == NONE) {
+            clipX0[n] = -NO_CLIP; clipY0[n] = -NO_CLIP; clipX1[n] = NO_CLIP; clipY1[n] = NO_CLIP
+        } else {
+            clipX0[n] = clipX0[parent]; clipY0[n] = clipY0[parent]; clipX1[n] = clipX1[parent]; clipY1[n] = clipY1[parent]
+        }
+        if (clip[n]) {
+            clipX0[n] = max(clipX0[n], x[n])
+            clipY0[n] = max(clipY0[n], y[n])
+            clipX1[n] = min(clipX1[n], x[n] + width[n])
+            clipY1[n] = min(clipY1[n], y[n] + height[n])
         }
     }
 
@@ -362,15 +405,18 @@ class Layout {
         var cursor = leftover * (if (horizontal) alignX[n] else alignY[n])
         forEachChild(n) { c ->
             if (isFloating(c)) return@forEachChild
+            val originX = x[n] + padX[n] - scrollX[n]
+            val originY = y[n] + padY[n] - scrollY[n]
             if (horizontal) {
-                x[c] = round(x[n] + padX[n] + cursor)
-                y[c] = round(y[n] + padY[n] + max(0f, innerH - height[c]) * alignY[n])
+                x[c] = round(originX + cursor)
+                y[c] = round(originY + max(0f, innerH - height[c]) * alignY[n])
                 cursor += width[c] + gap[n]
             } else {
-                x[c] = round(x[n] + padX[n] + max(0f, innerW - width[c]) * alignX[n])
-                y[c] = round(y[n] + padY[n] + cursor)
+                x[c] = round(originX + max(0f, innerW - width[c]) * alignX[n])
+                y[c] = round(originY + cursor)
                 cursor += height[c] + gap[n]
             }
+            setClip(c, n)
             place(c)
         }
     }
@@ -387,9 +433,10 @@ class Layout {
             var c = lineStart
             while (c != lineEnd) {
                 if (!isFloating(c)) {
-                    x[c] = round(x[n] + padX[n] + cursor)
-                    y[c] = round(y[n] + padY[n] + lineY + (lineHeight - height[c]) * alignY[n])
+                    x[c] = round(x[n] + padX[n] - scrollX[n] + cursor)
+                    y[c] = round(y[n] + padY[n] - scrollY[n] + lineY + (lineHeight - height[c]) * alignY[n])
                     cursor += width[c] + gap[n]
+                    setClip(c, n)
                     place(c)
                 }
                 c = nextSibling[c]
@@ -420,6 +467,13 @@ class Layout {
         floatY = floatY.copyOf(capacity)
         floatAlignX = floatAlignX.copyOf(capacity)
         floatAlignY = floatAlignY.copyOf(capacity)
+        clip = clip.copyOf(capacity)
+        scrollX = scrollX.copyOf(capacity)
+        scrollY = scrollY.copyOf(capacity)
+        clipX0 = clipX0.copyOf(capacity)
+        clipY0 = clipY0.copyOf(capacity)
+        clipX1 = clipX1.copyOf(capacity)
+        clipY1 = clipY1.copyOf(capacity)
         x = x.copyOf(capacity)
         y = y.copyOf(capacity)
         width = width.copyOf(capacity)
@@ -429,5 +483,8 @@ class Layout {
     companion object {
         const val NONE = -1
         const val ROOT = 0
+
+        /** Clip rect bounds of nodes that aren't clipped. Big, but not infinite so the GPU doesn't have to deal with inf. */
+        const val NO_CLIP = 1e6f
     }
 }

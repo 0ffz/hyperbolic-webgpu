@@ -66,6 +66,8 @@ fun main() {
                     GLFW_KEY_RIGHT -> "ArrowRight"
                     GLFW_KEY_UP -> "ArrowUp"
                     GLFW_KEY_DOWN -> "ArrowDown"
+                    GLFW_KEY_HOME -> "Home"
+                    GLFW_KEY_END -> "End"
                     else -> return
                 }
                 receiveKeyPress(
@@ -87,6 +89,10 @@ fun main() {
         glfwSetMouseButtonCallback(glfwContext.windowHandler) { _, button, action, modifiers -> glfwInputState.onMouseButton(button, action) }
         glfwSetCursorPosCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onMouseMove(x, y) }
         glfwSetKeyCallback(glfwContext.windowHandler) { _, key, scancode, action, mods -> glfwInputState.onKey(key, scancode, action, mods) }
+        glfwSetCharModsCallback(glfwContext.windowHandler) { _, codepoint, mods ->
+            // Shortcuts like Ctrl+A aren't typed text
+            if (mods and (GLFW_MOD_CONTROL or GLFW_MOD_SUPER) == 0) glfwInputState.receiveText(codepoint)
+        }
         glfwSetScrollCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onScroll(x, y) }
         glfwShowWindow(glfwContext.windowHandler)
         // Handle resizing

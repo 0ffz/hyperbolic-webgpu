@@ -14,12 +14,12 @@ class LayoutTest {
         width: Sizing = Fit, height: Sizing = Fit, horizontal: Boolean = true,
         pad: Float = 0f, gap: Float = 0f, alignX: Align = Align.Start, alignY: Align = Align.Start,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
-        wrap: Boolean = false, floatAlign: Float = 0f,
+        wrap: Boolean = false, floatAlign: Float = 0f, clip: Boolean = false, scrollX: Float = 0f,
         children: () -> Unit = {},
     ): Int {
         val n = layout.open(
             0, width, height, horizontal, pad, pad, gap, alignX, alignY, floatAttach, floatX, floatY,
-            wrap, floatAlign, floatAlign,
+            wrap, floatAlign, floatAlign, clip, scrollX,
         )
         children()
         layout.close()
@@ -150,5 +150,24 @@ class LayoutTest {
         layout.end()
         assertEquals(1, panel)
         assertRect(grip, 88f, 38f, 12f, 12f)
+    }
+
+    @Test
+    fun clipScrollsChildrenAndIgnoresTheirSize() {
+        layout.begin(0f, 0f, gap = 0f)
+        var clipped = 0; var content = 0; var popup = 0
+        node(Fixed(50f), Fit, pad = 5f) {
+            clipped = node(Grow, Fixed(10f), clip = true, scrollX = 30f) {
+                content = node(Fixed(200f), Fixed(10f))
+                popup = node(Fixed(10f), Fixed(10f), floatAttach = 3)
+            }
+        }
+        layout.end()
+        // Doesn't grow to fit its 200 wide child
+        assertRect(clipped, 5f, 5f, 40f, 10f)
+        assertRect(content, -25f, 5f, 200f, 10f)
+        assertEquals(listOf(5f, 5f, 45f, 15f), listOf(layout.clipX0[content], layout.clipY0[content], layout.clipX1[content], layout.clipY1[content]))
+        // Floating nodes aren't clipped by their parent
+        assertEquals(Layout.NO_CLIP, layout.clipX1[popup])
     }
 }

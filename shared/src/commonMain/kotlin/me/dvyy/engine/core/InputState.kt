@@ -40,6 +40,23 @@ abstract class InputState {
     fun receiveKeyPress(press: KeyPress) {
         keyPresses += press
     }
+
+    /**
+     * Text typed since the last frame, as characters rather than keys (so Shift+9 is "(" on a US layout).
+     * Read by whatever has keyboard focus, then cleared by the UI each frame.
+     */
+    val textInput = StringBuilder()
+
+    /** Adds a typed Unicode [codepoint] to [textInput], ignoring control characters. */
+    fun receiveText(codepoint: Int) {
+        if (codepoint < 0x20 || codepoint == 0x7F) return
+        if (codepoint <= 0xFFFF) textInput.append(codepoint.toChar())
+        else {
+            // Outside the BMP, as a UTF-16 surrogate pair
+            val c = codepoint - 0x10000
+            textInput.append((0xD800 + (c shr 10)).toChar()).append((0xDC00 + (c and 0x3FF)).toChar())
+        }
+    }
 }
 
 /**

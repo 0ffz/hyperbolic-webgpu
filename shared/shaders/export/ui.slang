@@ -10,6 +10,8 @@ struct UiQuad {
     float4 atlasBounds;
     float cornerRadius;
     float borderWidth;
+    /** Only the part of the quad inside this (x0, y0, x1, y1) rect in pixels is drawn. */
+    float4 clip;
 }
 
 struct Material {
@@ -50,6 +52,11 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint idx: SV_VertexID) {
     uint corner_idx = (idx < 3) ? idx : (6 - idx);
     float2 uv = getQuadVertexUV(idx);
     float2 pixelPos = quad.rect.xy + (uv * quad.rect.zw);
+    // Clip by squashing the quad's corners into the clip rect, then working out where they now sit on the
+    // original quad so the atlas UVs stay put. A quad entirely outside collapses to nothing and isn't rasterized.
+    // The fragment shader still gets the unclipped rect, so rounded corners and borders keep their shape.
+    pixelPos = clamp(pixelPos, quad.clip.xy, max(quad.clip.xy, quad.clip.zw));
+    uv = (pixelPos - quad.rect.xy) / max(quad.rect.zw, float2(1e-6));
 
     output.position = screen_to_ndc(pixelPos, camera.viewport);
     output.color = quad.color;

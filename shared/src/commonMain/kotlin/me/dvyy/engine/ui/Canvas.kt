@@ -101,57 +101,67 @@ class Canvas(@PublishedApi internal val quads: StorageBuffer<UiQuad>) {
 
     /** Draws the characters of [text] from [start] until [end], e.g. one line of wrapped text. */
     fun text(x: Float, y: Float, text: String, start: Int, end: Int, font: Font, size: Float, color: Color) {
-        val atlasWidth = font.atlas.width.toFloat()
-        val atlasHeight = font.atlas.height.toFloat()
         var penX = x
         val baseline = round(y + font.metrics.ascender.toFloat() * size)
-        for (i in start until end) {
-            val glyph = font.glyph(text[i]) ?: continue
-            val advance = glyph.advance.toFloat() * size
-            val glyphX = penX
-            penX += advance
-            // Whitespace has no plane bounds, only an advance
-            val bounds = glyph.planeBounds ?: continue
-            val index = count
-            quads.append {
-                this.rect(
-                    glyphX + bounds.left.toFloat() * size,
-                    baseline - bounds.top.toFloat() * size,
-                    bounds.width.toFloat() * size,
-                    bounds.height.toFloat() * size,
-                )
-                this.color(color)
-                val atlas = glyph.atlasBounds
-                if (atlas != null) this.atlasBounds(
-                    atlas.left.toFloat() / atlasWidth,
-                    1f - atlas.top.toFloat() / atlasHeight,
-                    atlas.width.toFloat() / atlasWidth,
-                    atlas.height.toFloat() / atlasHeight,
-                ) else this.atlasBounds(0f, 0f, 0f, 0f)
-                cornerRadius = 0f
-                borderWidth = 0f
-                this.borderColor.w = 0f
-            }
-            tag(index, anchor, fill = false)
-        }
+        for (i in start until end) penX += glyph(penX, baseline, text[i], font, size, color)
     }
 
     /**
-     * Moves every quad to its anchor's final rect, given as arrays indexed by anchor. Edits the quads in place,
-     * the only data copied is each anchor's position.
+     * Draws one glyph with its origin at ([x], [baseline]) relative to the [anchor], and returns how far the pen
+     * moves after it. Whitespace only moves the pen. Everything that draws text comes down to this.
      */
-    fun resolve(x: FloatArray, y: FloatArray, width: FloatArray, height: FloatArray) {
+    fun glyph(x: Float, baseline: Float, char: Char, font: Font, size: Float, color: Color): Float {
+        val glyph = font.glyph(char) ?: return 0f
+        val advance = glyph.advance.toFloat() * size
+        val bounds = glyph.planeBounds ?: return advance
+        val atlasWidth = font.atlas.width.toFloat()
+        val atlasHeight = font.atlas.height.toFloat()
+        val index = count
+        quads.append {
+            this.rect(
+                x + bounds.left.toFloat() * size,
+                baseline - bounds.top.toFloat() * size,
+                bounds.width.toFloat() * size,
+                bounds.height.toFloat() * size,
+            )
+            this.color(color)
+            val atlas = glyph.atlasBounds
+            if (atlas != null) this.atlasBounds(
+                atlas.left.toFloat() / atlasWidth,
+                1f - atlas.top.toFloat() / atlasHeight,
+                atlas.width.toFloat() / atlasWidth,
+                atlas.height.toFloat() / atlasHeight,
+            ) else this.atlasBounds(0f, 0f, 0f, 0f)
+            cornerRadius = 0f
+            borderWidth = 0f
+            this.borderColor.w = 0f
+        }
+        tag(index, anchor, fill = false)
+        return advance
+    }
+
+    /**
+     * Moves every quad to its anchor's final rect, and clips it to the anchor's clip rect, given as [layout]'s
+     * arrays indexed by anchor. Edits the quads in place, the only data copied is each anchor's position.
+     */
+    fun resolve(layout: Layout) {
         val count = count
+        val x = layout.x
+        val y = layout.y
+        val width = layout.width
+        val height = layout.height
         quads.edit { buffer ->
             for (i in 0 until count) {
                 val a = anchors[i]
-                val rect = buffer[i].rect
+                val quad = buffer[i]
+                val rect = quad.rect
                 if (fills[i]) {
                     rect(x[a], y[a], width[a], height[a])
                 } else {
                     rect.x += x[a]
                     rect.y += y[a]
                 }
+                quad.clip(layout.clipX0[a], layout.clipY0[a], layout.clipX1[a], layout.clipY1[a])
             }
         }
     }

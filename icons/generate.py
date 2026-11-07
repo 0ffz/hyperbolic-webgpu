@@ -7,26 +7,52 @@ Usage (from anywhere):
     python3 icons/generate.py
 
 To update Lucide, replace icons/lucide-font/ with the contents of a newer lucide-static `font/` directory
-(needs lucide.ttf and info.json) and re-run. Outputs go to icons/out/:
-    atlas.png, atlas.json     - combined MSDF atlas; atlas.json lists one entry in `variants` per font,
+(needs lucide.ttf and info.json) and re-run. Outputs are written directly into the project:
+    composeResources/files/atlas.png, atlas.json
+                              - combined MSDF atlas; atlas.json lists one entry in `variants` per font,
                                 in TEXT_FONTS order followed by Lucide
-    LucideIcons.kt            - `Lucide.ArrowDown` etc., each a LucideIcon wrapping the glyph's codepoint
+    engine/ui/LucideIcons.kt  - `Lucide.ArrowDown` etc., each a LucideIcon wrapping the glyph's codepoint
 """
 import json
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+PROJECT = ROOT.parent
 FONT_DIR = ROOT / "lucide-font"
-OUT_DIR = ROOT / "out"
 MSDF_ATLAS_GEN = ROOT / "msdf-atlas-gen/build/linux-rel/bin/msdf-atlas-gen"
 
+COMMON_MAIN = PROJECT / "shared/src/commonMain"
+ATLAS_OUT_DIR = COMMON_MAIN / "composeResources/files"
+KOTLIN_OUT = COMMON_MAIN / "kotlin/me/dvyy/engine/ui/LucideIcons.kt"
+
+# msdf-atlas-gen charset syntax: comma separated codepoints and inclusive [start, end] ranges.
+ASCII_CHARSET = "[0x20, 0x7e]"
+# Glyphs useful for writing hyperbolic geometry, codepoints missing from the font are skipped by msdf-atlas-gen.
+MATH_CHARSET = ", ".join([
+    ASCII_CHARSET,
+    "0xa0, 0xac, 0xb0, 0xb1, 0xb2, 0xb3, 0xb7, 0xb9, 0xd7, 0xf7",  # nbsp ¬ ° ± ² ³ · ¹ × ÷
+    "[0x391, 0x3a9], [0x3b1, 0x3c9]",  # Greek capitals and lowercase
+    "0x3d1, 0x3d5, 0x3d6, 0x3f0, 0x3f1, 0x3f5",  # ϑ ϕ ϖ ϰ ϱ ϵ
+    "[0x2032, 0x2034]",  # primes ′ ″ ‴
+    "[0x2070, 0x209c]",  # superscripts and subscripts
+    "[0x2100, 0x214f]",  # letterlike symbols (ℂ ℍ ℕ ℝ ℓ ℎ ...)
+    "[0x2190, 0x21ff]",  # arrows
+    "[0x2200, 0x22ff]",  # mathematical operators
+    "[0x2308, 0x230b]",  # ceiling / floor
+    "[0x27e8, 0x27e9]",  # angle brackets ⟨ ⟩
+    "[0x1d434, 0x1d467]",  # mathematical italic latin
+    "[0x1d6e2, 0x1d71b]",  # mathematical italic greek
+])
+
+LIBERTINUS_MATH = ROOT / "msdf-atlas-gen/fonts/LibertinusMath-Regular.ttf"
 FIRA_DIR = ROOT / "msdf-atlas-gen/fonts/Fira_Sans_OTF_4301/Normal/Roman"
-# Font name -> font file. Each gets the ASCII charset.
+# Font name -> (font file, charset).
 TEXT_FONTS = {
-    "FiraSans-Regular": FIRA_DIR / "FiraSans-Regular.otf",
-    "LibertinusMath-Regular": "/var/home/offz/projects/test/hello-cube-master/icons/msdf-atlas-gen/fonts/LibertinusMath-Regular.ttf",
+    "FiraSans-Regular": (FIRA_DIR / "FiraSans-Regular.otf", ASCII_CHARSET),
+    "LibertinusMath-Regular": (LIBERTINUS_MATH, MATH_CHARSET),
 }
 
 KOTLIN_PACKAGE = "me.dvyy.engine.ui.icons"
@@ -45,24 +71,26 @@ def kotlin_name(icon: str) -> str:
     return f"`{name}`" if name[0].isdigit() else name
 
 
-def generate_atlas(icons: dict[str, int]):
-    charset = OUT_DIR / "charset.txt"
-    charset.write_text(", ".join(f"0x{cp:x}" for cp in sorted(set(icons.values()))) + "\n")
+def generate_atlas(icons: dict[str, int], tmp: Path):
+    charsets = {name: charset for name, (_, charset) in TEXT_FONTS.items()}
+    charsets["Lucide"] = ", ".join(f"0x{cp:x}" for cp in sorted(set(icons.values())))
+    paths = {name: path for name, (path, _) in TEXT_FONTS.items()} | {"Lucide": FONT_DIR / "lucide.ttf"}
     # Each input needs its own charset, otherwise it inherits one from a neighbouring input
     inputs = []
-    for name, path in TEXT_FONTS.items():
-        inputs += ["-font", str(path), "-fontname", name, "-chars", "[0x20, 0x7e]", "-and"]
-    inputs += ["-font", str(FONT_DIR / "lucide.ttf"), "-fontname", "Lucide", "-charset", str(charset)]
+    for name, path in paths.items():
+        charset = tmp / f"{name}.charset.txt"
+        charset.write_text(charsets[name] + "\n")
+        inputs += ["-and", "-font", str(path), "-fontname", name, "-charset", str(charset)]
     subprocess.run([
         str(MSDF_ATLAS_GEN),
-        *inputs,
+        *inputs[1:],  # drop the leading -and
         "-type", "msdf",
         "-format", "png",
         "-size", str(EM_SIZE_PX),
         "-pxrange", str(PX_RANGE),
         "-yorigin", "bottom",
-        "-imageout", str(OUT_DIR / "atlas.png"),
-        "-json", str(OUT_DIR / "atlas.json"),
+        "-imageout", str(ATLAS_OUT_DIR / "atlas.png"),
+        "-json", str(ATLAS_OUT_DIR / "atlas.json"),
     ], check=True)
 
 
@@ -72,7 +100,7 @@ def generate_kotlin(icons: dict[str, int]):
     for name, cp in icons.items():
         names.setdefault(kotlin_name(name), cp)
     props = "\n".join(f"    val {name} get() = LucideIcon(0x{cp:x})" for name, cp in names.items())
-    (OUT_DIR / "LucideIcons.kt").write_text(f"""\
+    KOTLIN_OUT.write_text(f"""\
 // Generated by icons/generate.py from lucide-font/info.json, do not edit.
 package {KOTLIN_PACKAGE}
 
@@ -96,11 +124,13 @@ object Lucide {{
 
 
 def main():
-    OUT_DIR.mkdir(exist_ok=True)
     icons = load_icons()
-    generate_atlas(icons)
+    with tempfile.TemporaryDirectory() as tmp:
+        generate_atlas(icons, Path(tmp))
     generate_kotlin(icons)
-    print(f"Generated {len(icons)} icon names ({len(set(icons.values()))} unique glyphs) in {OUT_DIR}")
+    print(f"Generated {len(icons)} icon names ({len(set(icons.values()))} unique glyphs)")
+    print(f"  {ATLAS_OUT_DIR.relative_to(PROJECT)}/atlas.{{png,json}}")
+    print(f"  {KOTLIN_OUT.relative_to(PROJECT)}")
 
 
 if __name__ == "__main__":
