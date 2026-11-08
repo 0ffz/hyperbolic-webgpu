@@ -26,6 +26,7 @@ freely, subject to the following restrictions:
  */
 package me.dvyy.engine.ui
 
+import androidx.collection.MutableIntIntMap
 import kotlin.jvm.JvmInline
 import kotlin.math.max
 import kotlin.math.min
@@ -87,6 +88,41 @@ value class Sizing @PublishedApi internal constructor(@PublishedApi internal val
 }
 
 /**
+ * Space between a node's edges and its children on each side, like Clay's `Clay_Padding` (`{ left, right, top, bottom }`).
+ * Packed into an Int like [Sizing], so each side is a whole number of pixels from 0 to 255 (Clay's are uint16).
+ */
+@JvmInline
+value class Padding @PublishedApi internal constructor(@PublishedApi internal val packed: Int) {
+    val left: Float get() = (packed and 0xff).toFloat()
+    val right: Float get() = (packed ushr 8 and 0xff).toFloat()
+    val top: Float get() = (packed ushr 16 and 0xff).toFloat()
+    val bottom: Float get() = (packed ushr 24 and 0xff).toFloat()
+
+    override fun toString() = "Padding(left = $left, right = $right, top = $top, bottom = $bottom)"
+
+    companion object {
+        val None = Padding(0)
+
+        /** Same padding on every side, like `CLAY_PADDING_ALL`. */
+        fun all(padding: Float) = Padding(padding, padding, padding, padding)
+
+        /** [x] on the left and right, [y] on the top and bottom. */
+        fun xy(x: Float, y: Float) = Padding(x, x, y, y)
+
+        @PublishedApi
+        internal fun side(value: Float): Int {
+            val px = round(value).toInt()
+            require(px in 0..255) { "Padding must be between 0 and 255 px, got $value" }
+            return px
+        }
+    }
+}
+
+fun Padding(left: Float = 0f, right: Float = 0f, top: Float = 0f, bottom: Float = 0f) = Padding(
+    Padding.side(left) or (Padding.side(right) shl 8) or (Padding.side(top) shl 16) or (Padding.side(bottom) shl 24),
+)
+
+/**
  * A tree of layout nodes rebuilt every frame, sized and positioned in a few passes like [Clay](https://github.com/nicbarker/clay):
  *
  * 1. Fit widths, bottom-up: computed in [close], when all of a node's children have their widths.
@@ -98,7 +134,11 @@ value class Sizing @PublishedApi internal constructor(@PublishedApi internal val
  *
  * Nodes are stored as parallel arrays (struct-of-arrays) indexed by node, reused between frames,
  * so building the tree doesn't allocate once the arrays have grown big enough. Nodes are numbered in the
- * order they're opened, so a parent always comes before its children, and later nodes are drawn on top.
+ * order they're opened, so a parent always comes before its children.
+ *
+ * Like Clay, the root and every floating node start their own tree: each tree is drawn on top of the trees before
+ * it, ordered by [zIndex][open] and then by when it was opened. Within a tree, later nodes are drawn on top. [rank] gives
+ * each node its tree's place in that order.
  */
 class Layout {
     /** Number of nodes this frame. */
@@ -123,8 +163,7 @@ class Layout {
     private var wrap = BooleanArray(capacity)
     private var widthSizing = IntArray(capacity)
     private var heightSizing = IntArray(capacity)
-    private var padX = FloatArray(capacity)
-    private var padY = FloatArray(capacity)
+    private var padding = IntArray(capacity)
     private var gap = FloatArray(capacity)
     private var alignX = FloatArray(capacity)
     private var alignY = FloatArray(capacity)
@@ -140,6 +179,26 @@ class Layout {
      */
     private var floatAlignX = FloatArray(capacity)
     private var floatAlignY = FloatArray(capacity)
+
+    /** Draw order of a floating node's tree among the others, like Clay's `zIndex`. */
+    private var zIndex = IntArray(capacity)
+
+    /** Root of the tree each node is in: ROOT, or the floating node it's (inside of). */
+    private var root = IntArray(capacity)
+
+    /** Place of each node's tree in draw order, valid after [end]. Higher is drawn on top. */
+    var rank = IntArray(capacity)
+        private set
+    private var roots = IntArray(8)
+
+    /**
+     * Id that ids declared inside each node are scoped by: its own, or else its parent's scope. Like the seed of
+     * Clay's `CLAY_ID_LOCAL`, except Clay seeds from the open element even if it has no id (and so only a generated one).
+     */
+    private var scope = IntArray(capacity)
+
+    /** Id -> node, like Clay's element hash map. */
+    private val byId = MutableIntIntMap()
 
     /**
      * Nodes that hide whatever of their children falls outside them, like Clay's `clip`. Their children don't
@@ -181,32 +240,54 @@ class Layout {
     var lastClosed = NONE
         private set
 
+    /** Id that ids declared now should be scoped by, see [scope]. */
+    val currentScope: Int get() = scope[current]
+
+    /** Node with [id] this frame, or NONE. */
+    fun find(id: Int): Int = byId.getOrDefault(id, NONE)
+
+    /** Whether ([px], [py]) is on the visible (unclipped) part of node [n]. */
+    fun contains(n: Int, px: Float, py: Float): Boolean =
+        px >= max(x[n], clipX0[n]) && px <= min(x[n] + width[n], clipX1[n]) &&
+            py >= max(y[n], clipY0[n]) && py <= min(y[n] + height[n], clipY1[n])
+
     /** Starts a new frame, with a root column sized [rootWidth] x [rootHeight] (fitting its content if 0). */
     fun begin(rootWidth: Float, rootHeight: Float, gap: Float) {
         count = 0
         depth = 0
         lastClosed = NONE
+        byId.clear()
         open(
             id = 0,
             width = if (rootWidth > 0f) Sizing.Fixed(rootWidth) else Sizing.Fit,
             height = if (rootHeight > 0f) Sizing.Fixed(rootHeight) else Sizing.Fit,
-            horizontal = false, padX = 0f, padY = 0f, gap = gap, alignX = Align.Start, alignY = Align.Start,
+            horizontal = false, padding = Padding.None, gap = gap, alignX = Align.Start, alignY = Align.Start,
         )
         x[ROOT] = 0f
         y[ROOT] = 0f
     }
 
+    /**
+     * Opens a node as a child of the current one. A [floatAttach] other than NONE makes it floating: positioned
+     * relative to that node (or its parent for [PARENT]) instead of in the flow, and drawn on top as its own tree.
+     */
     fun open(
         id: Int, width: Sizing, height: Sizing, horizontal: Boolean,
-        padX: Float, padY: Float, gap: Float, alignX: Align, alignY: Align,
+        padding: Padding, gap: Float, alignX: Align, alignY: Align,
         floatAttach: Int = NONE, floatX: Float = 0f, floatY: Float = 0f,
         wrap: Boolean = false, floatAlignX: Float = 0f, floatAlignY: Float = 0f,
         clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
+        zIndex: Int = 0,
     ): Int {
         if (count == capacity) growArrays()
         val n = count++
         val parent = if (depth == 0) NONE else current
+        val floatAttach = if (floatAttach == PARENT) parent else floatAttach
         this.parent[n] = parent
+        root[n] = if (parent == NONE || floatAttach != NONE) n else root[parent]
+        scope[n] = if (id != 0 || parent == NONE) id else scope[parent]
+        if (id != 0) byId[id] = n
+        this.zIndex[n] = zIndex
         firstChild[n] = NONE
         lastChild[n] = NONE
         nextSibling[n] = NONE
@@ -219,8 +300,7 @@ class Layout {
         this.wrap[n] = wrap && horizontal
         widthSizing[n] = width.packed
         heightSizing[n] = height.packed
-        this.padX[n] = padX
-        this.padY[n] = padY
+        this.padding[n] = padding.packed
         this.gap[n] = gap
         this.alignX[n] = alignX.factor
         this.alignY[n] = alignY.factor
@@ -250,6 +330,7 @@ class Layout {
     /** Gives node [n] an id after it's been opened, e.g. to make the last widget a drag source. */
     fun setId(n: Int, id: Int) {
         this.id[n] = id
+        if (id != 0) byId[id] = n
     }
 
     /** Closes the root and runs the top-down passes, after which [x], [y], [width], [height] are final. */
@@ -261,6 +342,28 @@ class Layout {
         grow(ROOT, alongX = false)
         setClip(ROOT, NONE)
         place(ROOT)
+        rankTrees()
+    }
+
+    /** Orders the trees by z-index, then by when they were opened (like Clay's stable sort of its tree roots). */
+    private fun rankTrees() {
+        var rootCount = 0
+        for (n in 0 until count) if (root[n] == n) {
+            if (rootCount == roots.size) roots = roots.copyOf(rootCount * 2)
+            roots[rootCount++] = n
+        }
+        // Insertion sort, since there are only ever a few trees and it's stable
+        for (i in 1 until rootCount) {
+            val r = roots[i]
+            var j = i - 1
+            while (j >= 0 && zIndex[roots[j]] > zIndex[r]) {
+                roots[j + 1] = roots[j]
+                j--
+            }
+            roots[j + 1] = r
+        }
+        for (i in 0 until rootCount) rank[roots[i]] = i
+        for (n in 0 until count) rank[n] = rank[root[n]]
     }
 
     private inline fun forEachChild(n: Int, block: (Int) -> Unit) {
@@ -277,7 +380,10 @@ class Layout {
         if (alongX) width[n] = value else height[n] = value
     }
 
-    private fun pad(n: Int, alongX: Boolean) = if (alongX) padX[n] else padY[n]
+    /** Padding before (left/top) and in total along an axis. */
+    private fun padStart(n: Int, alongX: Boolean) = Padding(padding[n]).let { if (alongX) it.left else it.top }
+    private fun padTotal(n: Int, alongX: Boolean) =
+        Padding(padding[n]).let { if (alongX) it.left + it.right else it.top + it.bottom }
     private fun sizing(n: Int, alongX: Boolean) = Sizing(if (alongX) widthSizing[n] else heightSizing[n])
     private fun isMainAxis(n: Int, alongX: Boolean) = horizontal[n] == alongX
 
@@ -290,7 +396,7 @@ class Layout {
      * and always at least one. Sets [lineWidth]/[lineHeight] and returns the child starting the next line (or NONE).
      */
     private fun nextLine(n: Int, first: Int): Int {
-        val inner = width[n] - 2 * padX[n]
+        val inner = width[n] - padTotal(n, alongX = true)
         lineWidth = 0f
         lineHeight = 0f
         var children = 0
@@ -338,7 +444,7 @@ class Layout {
     }
 
     private fun fitSize(n: Int, sizing: Sizing, alongX: Boolean): Float {
-        val fit = (if (clip[n]) 0f else contentSize(n, alongX)) + 2 * pad(n, alongX)
+        val fit = (if (clip[n]) 0f else contentSize(n, alongX)) + padTotal(n, alongX)
         return when (sizing.kind) {
             Sizing.FIXED -> sizing.value
             Sizing.FIT -> max(fit, sizing.value)
@@ -350,9 +456,10 @@ class Layout {
     /**
      * Pass 2: hands out [n]'s leftover space to its Grow/Percent children, then recurses so they can do the same.
      * Clay grows the smallest children first so siblings even out, splitting equally is simpler and fine for us.
+     * Floating children Grow to (or take a percentage of) whatever they're attached to, like in Clay.
      */
     private fun grow(n: Int, alongX: Boolean) {
-        val inner = size(n, alongX) - 2 * pad(n, alongX)
+        val inner = size(n, alongX) - padTotal(n, alongX)
         if (wrap[n]) {
             // Lines aren't known until widths are, so only percentages (of the whole width) make sense here
             if (alongX) forEachChild(n) { c ->
@@ -388,6 +495,16 @@ class Layout {
                 Sizing.PERCENT -> setSize(c, alongX, inner * sizing.value)
             }
         }
+        // Whatever they're attached to was opened earlier, so its size along this axis is already final
+        forEachChild(n) { c ->
+            if (!isFloating(c)) return@forEachChild
+            val sizing = sizing(c, alongX)
+            val attached = size(floatAttach[c], alongX)
+            when (sizing.kind) {
+                Sizing.GROW -> setSize(c, alongX, attached)
+                Sizing.PERCENT -> setSize(c, alongX, attached * sizing.value)
+            }
+        }
         forEachChild(n) { grow(it, alongX) }
     }
 
@@ -397,8 +514,8 @@ class Layout {
      */
     private fun place(n: Int) {
         val horizontal = horizontal[n]
-        val innerW = width[n] - 2 * padX[n]
-        val innerH = height[n] - 2 * padY[n]
+        val innerW = width[n] - padTotal(n, alongX = true)
+        val innerH = height[n] - padTotal(n, alongX = false)
         if (wrap[n]) placeLines(n, innerW, innerH) else placeInFlow(n, horizontal, innerW, innerH)
         forEachChild(n) { c ->
             if (!isFloating(c)) return@forEachChild
@@ -431,8 +548,8 @@ class Layout {
         var cursor = leftover * (if (horizontal) alignX[n] else alignY[n])
         forEachChild(n) { c ->
             if (isFloating(c)) return@forEachChild
-            val originX = x[n] + padX[n] - scrollX[n]
-            val originY = y[n] + padY[n] - scrollY[n]
+            val originX = x[n] + padStart(n, alongX = true) - scrollX[n]
+            val originY = y[n] + padStart(n, alongX = false) - scrollY[n]
             if (horizontal) {
                 x[c] = round(originX + cursor)
                 y[c] = round(originY + max(0f, innerH - height[c]) * alignY[n])
@@ -459,8 +576,8 @@ class Layout {
             var c = lineStart
             while (c != lineEnd) {
                 if (!isFloating(c)) {
-                    x[c] = round(x[n] + padX[n] - scrollX[n] + cursor)
-                    y[c] = round(y[n] + padY[n] - scrollY[n] + lineY + (lineHeight - height[c]) * alignY[n])
+                    x[c] = round(x[n] + padStart(n, alongX = true) - scrollX[n] + cursor)
+                    y[c] = round(y[n] + padStart(n, alongX = false) - scrollY[n] + lineY + (lineHeight - height[c]) * alignY[n])
                     cursor += width[c] + gap[n]
                     setClip(c, n)
                     place(c)
@@ -483,8 +600,11 @@ class Layout {
         wrap = wrap.copyOf(capacity)
         widthSizing = widthSizing.copyOf(capacity)
         heightSizing = heightSizing.copyOf(capacity)
-        padX = padX.copyOf(capacity)
-        padY = padY.copyOf(capacity)
+        padding = padding.copyOf(capacity)
+        zIndex = zIndex.copyOf(capacity)
+        root = root.copyOf(capacity)
+        rank = rank.copyOf(capacity)
+        scope = scope.copyOf(capacity)
         gap = gap.copyOf(capacity)
         alignX = alignX.copyOf(capacity)
         alignY = alignY.copyOf(capacity)
@@ -509,6 +629,9 @@ class Layout {
     companion object {
         const val NONE = -1
         const val ROOT = 0
+
+        /** Attaches a floating node to its parent, like Clay's `CLAY_ATTACH_TO_PARENT`. */
+        const val PARENT = -2
 
         /** Clip rect bounds of nodes that aren't clipped. Big, but not infinite so the GPU doesn't have to deal with inf. */
         const val NO_CLIP = 1e6f

@@ -53,7 +53,6 @@ package me.dvyy.engine.ui
 
 import androidx.collection.MutableIntFloatMap
 import androidx.collection.MutableIntIntMap
-import androidx.collection.MutableIntList
 import androidx.collection.MutableObjectList
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.Time
@@ -84,12 +83,17 @@ import kotlin.math.round
 class TinyGUI(val res: UiResources, val inputState: InputState) {
     val canvas = Canvas(res.primitiveQuadData)
 
+    /** This frame's layout, and last frame's (finished) one for hit-testing, swapped each frame. */
     @PublishedApi
-    internal val layout = Layout()
+    internal var layout = Layout()
+    private var lastLayout = Layout()
 
     /** Space between a framed widget's edge and its contents. */
     var padX = 4f
     var padY = 4f
+
+    /** [padX]/[padY] as a [Padding]. */
+    val framePadding get() = Padding.xy(padX, padY)
 
     /** Default gap between children of [row]s, [column]s and panels. */
     var itemSpacing = 4f
@@ -197,51 +201,36 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Height of widgets with a frame around a line of text, e.g. buttons and drag fields. */
     val frameHeight get() = lineHeight + 2 * padY
 
-    // ---- Widget identity ----
-
-    @PublishedApi
-    internal val idStack = MutableIntList().apply { add(0) }
+    // ---- Element identity, like Clay's CLAY_ID macros ----
 
     @PublishedApi
     internal val idCounts = MutableIntIntMap()
 
     /**
-     * Identifies a widget as hash(enclosing scopes, [label]). If the same id comes up twice in one frame
-     * (e.g. two "x" drag fields in the same scope) the repeats get an occurrence number appended.
+     * Id for an element or widget named [label], like Clay's `CLAY_SID_LOCAL`: hashed with the id of the closest
+     * enclosing box that has one (see [box]'s `id`), so e.g. two panels can each have an "x" field.
+     * Clay seeds with the open element's id even when it only has a generated one (from its index among its siblings),
+     * so we skip those to keep ids from shifting when siblings come and go.
      *
-     * NOTE: the occurrence number depends on call order, so if widgets in a scope appear/disappear while one
-     * of them is being dragged, the ids after it shift and the drag can drop or jump to a neighbour. Wrap items
-     * of dynamic lists in [withId] to avoid this. If that turns out to be too easy to forget or too limiting,
-     * we may want something more robust (e.g. required explicit keys, or caller-owned widget state).
+     * Clay reports two elements with the same id as an error, we instead number the repeats, like `CLAY_SIDI_LOCAL`.
+     * The number depends on call order though, so give items of dynamic lists their own id, e.g.
+     * `row(id = idFor(item.name)) { dragFloat("x", ...) }`, or the widgets after one that disappears take over its state.
      */
     fun idFor(label: String): Int {
-        val base = 31 * idStack.last() + label.hashCode()
-        val n = idCounts.getOrDefault(base, 0) + 1
-        idCounts[base] = n
-        val id = if (n == 1) base else 31 * base + n
-        // 0 means "no id"
-        return if (id == 0) 1 else id
+        val scope = layout.currentScope
+        val base = ElementIds.hashString(label, scope)
+        val n = idCounts.getOrDefault(base, 0)
+        idCounts[base] = n + 1
+        return if (n == 0) base else ElementIds.hashStringWithOffset(label, n, scope)
     }
 
-    /** Scopes the ids of widgets in [block] under [key], e.g. `withId(point) { dragFloat("x", ...) }`. */
-    inline fun withId(key: Any, block: () -> Unit) {
-        idStack.add(31 * idStack.last() + key.hashCode())
-        try {
-            block()
-        } finally {
-            idStack.removeAt(idStack.lastIndex)
-        }
-    }
+    /** Id for the [index]-th of several elements named [label], like Clay's `CLAY_SIDI_LOCAL`. Not numbered on repeats. */
+    fun idFor(label: String, index: Int): Int = ElementIds.hashStringWithOffset(label, index, layout.currentScope)
+
+    /** Id for the [index]-th child of element [parent] that has no name of its own, like Clay's generated ids. */
+    fun childId(parent: Int, index: Int): Int = ElementIds.hashNumber(index, parent)
 
     // ---- Interaction, against the previous frame's layout ----
-
-    /** Rects of nodes with an id from the last frame, in draw order. */
-    private var hitCount = 0
-    private var hitIds = IntArray(64)
-    private var hitRects = FloatArray(64 * 4)
-
-    /** Id -> index in [hitIds], for looking up where a widget was last frame. */
-    private val hitIndex = MutableIntIntMap()
 
     /** Topmost widget under the cursor, regardless of [activeId]. 0 when none. */
     var hoveredId = 0
@@ -251,76 +240,53 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     @PublishedApi
     internal var clickedId = 0
 
+    /**
+     * Topmost node with an id under [pos] in the last frame's layout, like the first of Clay's `pointerOverIds`.
+     * Only the visible part of a node can be hit, e.g. not text scrolled out of a field.
+     */
     private fun hitTest(pos: Vec2<Px>): Int {
         val px = pos.x.toFloat()
         val py = pos.y.toFloat()
-        // Later nodes are drawn on top, so search backwards
-        for (i in hitCount - 1 downTo 0) {
-            val r = i * 4
-            if (px >= hitRects[r] && px <= hitRects[r] + hitRects[r + 2] &&
-                py >= hitRects[r + 1] && py <= hitRects[r + 1] + hitRects[r + 3]
-            ) return hitIds[i]
+        val l = lastLayout
+        var top = Layout.NONE
+        // Drawn on top: a higher ranked tree, or later in the same one
+        for (n in 0 until l.count) {
+            if (l.id[n] != 0 && l.contains(n, px, py) && (top == Layout.NONE || l.rank[n] >= l.rank[top])) top = n
         }
-        return 0
+        return if (top == Layout.NONE) 0 else l.id[top]
     }
 
-    private fun recordHitTargets() {
-        hitCount = 0
-        hitIndex.clear()
-        val ids = layout.id
-        for (n in 0 until layout.count) {
-            val id = ids[n]
-            if (id == 0) continue
-            if (hitCount == hitIds.size) {
-                hitIds = hitIds.copyOf(hitCount * 2)
-                hitRects = hitRects.copyOf(hitCount * 8)
-            }
-            // Only the visible part can be hit, e.g. not text scrolled out of a field
-            val x0 = max(layout.x[n], layout.clipX0[n])
-            val y0 = max(layout.y[n], layout.clipY0[n])
-            val x1 = min(layout.x[n] + layout.width[n], layout.clipX1[n])
-            val y1 = min(layout.y[n] + layout.height[n], layout.clipY1[n])
-            if (x1 <= x0 || y1 <= y0) continue
-            hitIds[hitCount] = id
-            val r = hitCount * 4
-            hitRects[r] = x0
-            hitRects[r + 1] = y0
-            hitRects[r + 2] = x1 - x0
-            hitRects[r + 3] = y1 - y0
-            hitIndex[id] = hitCount
-            hitCount++
-        }
-    }
-
-    /** Where widget [id] was last frame (0 if it wasn't drawn), for widgets that turn the mouse position into a value. */
-    fun lastX(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4] }
-    fun lastY(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4 + 1] }
-    fun lastWidth(id: Int): Float = hitIndex.getOrDefault(id, -1).let { if (it < 0) 0f else hitRects[it * 4 + 2] }
+    /**
+     * Where element [id] was last frame (0 if it wasn't drawn), like Clay's `Clay_GetElementData`.
+     * For widgets that turn the mouse position into a value, since this frame's layout isn't known yet.
+     */
+    fun lastX(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.x[it] }
+    fun lastY(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.y[it] }
+    fun lastWidth(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.width[it] }
 
     /** True if the mouse is over widget [id] (and nothing on top of it), and no other widget is being dragged. */
     fun isHovered(id: Int) = activeId == 0 && hoveredId == id
 
-    /** True once if this frame's click landed on widget [id], consuming the click so nothing else sees it. */
-    fun clicked(id: Int): Boolean {
-        if (activeId != 0 || clickPos == null || clickedId != id) return false
-        clickPos = null
-        return true
-    }
+    /**
+     * True if this frame's click landed on widget [id], like Clay's `Clay_Hovered()` with a `PRESSED_THIS_FRAME` pointer.
+     * Only the topmost widget is hit, so no other widget sees the same click.
+     */
+    fun clicked(id: Int): Boolean = activeId == 0 && clickPos != null && clickedId == id
 
     // ---- Layout ----
 
     @PublishedApi
     internal fun openNode(
         id: Int, width: Sizing, height: Sizing, direction: Direction,
-        padX: Float, padY: Float, gap: Float, alignX: Align, alignY: Align,
+        padding: Padding, gap: Float, alignX: Align, alignY: Align,
         color: Color, borderColor: Color, borderWidth: Float, radius: Float,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
         wrap: Boolean = false, floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start,
-        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
+        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f, zIndex: Int = 0,
     ): Int {
         val n = layout.open(
-            id, width, height, direction == Direction.HORIZONTAL, padX, padY, gap, alignX, alignY,
-            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor, clip, scrollX, scrollY,
+            id, width, height, direction == Direction.HORIZONTAL, padding, gap, alignX, alignY,
+            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor, clip, scrollX, scrollY, zIndex,
         )
         canvas.anchor = n
         // Drawn before the children, so it's their background
@@ -335,32 +301,42 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     /**
-     * Layout node containing [block], like Clay's `CLAY()` or Compose's `Box`/`Row`/`Column`.
-     * Children are laid out along [direction], [gap] apart, inside [padX]/[padY] of padding, and
-     * aligned by [alignX]/[alignY] in any leftover space. While in [block], drawing on [canvas] is relative to this box.
-     * Give it an [id] to make it hit-testable (it then blocks clicks to things underneath).
-     * Returns the node's index.
+     * Layout node containing [block], like Clay's `CLAY()` element or Compose's `Box`/`Row`/`Column`.
+     * Children are laid out along [direction], [gap] apart (Clay's `childGap`), inside [padding], and
+     * aligned by [alignX]/[alignY] in any leftover space (`childAlignment`). While in [block], drawing on [canvas]
+     * is relative to this box. Returns the node's index.
+     *
+     * Give it an [id] (see [idFor]) to make it hit-testable, which also blocks clicks to things underneath, and to
+     * scope the ids of widgets inside it.
      *
      * A horizontal box can [wrap] its children onto new lines (also [gap] apart) when they don't fit its width,
      * which only makes sense when that width comes from elsewhere, e.g. [Sizing.Grow]. Its children can't Grow.
      *
      * A box can [clip] whatever of its children falls outside it, and scroll them by [scrollX]/[scrollY]. Its
      * children then don't count towards its fit size, so give it a size from elsewhere.
+     *
+     * Like Clay's `floating`, a [floatAttach] other than [Layout.NONE] takes the box out of the flow and positions it
+     * relative to that node ([Layout.PARENT] for its parent, [Layout.ROOT] for the screen): [floatAlignX]/[floatAlignY]
+     * of the way across both, then moved by [floatX]/[floatY]. It's drawn on top of everything outside it (unless
+     * another floating box has a higher [zIndex]), isn't clipped by its parent, and its Grow sizes are those of the
+     * node it's attached to.
      */
     inline fun box(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit,
         direction: Direction = Direction.HORIZONTAL,
-        padX: Float = 0f, padY: Float = 0f, gap: Float = 0f,
+        padding: Padding = Padding.None, gap: Float = 0f,
         alignX: Align = Align.Start, alignY: Align = Align.Start,
         color: Color = Colors.transparent, borderColor: Color = Colors.transparent,
         borderWidth: Float = 0f, radius: Float = 4f,
         id: Int = 0, wrap: Boolean = false,
         clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
+        floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
+        floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start, zIndex: Int = 0,
         block: () -> Unit = {},
     ): Int {
         val n = openNode(
-            id, width, height, direction, padX, padY, gap, alignX, alignY, color, borderColor, borderWidth, radius,
-            wrap = wrap, clip = clip, scrollX = scrollX, scrollY = scrollY,
+            id, width, height, direction, padding, gap, alignX, alignY, color, borderColor, borderWidth, radius,
+            floatAttach, floatX, floatY, wrap, floatAlignX, floatAlignY, clip, scrollX, scrollY, zIndex,
         )
         try {
             block()
@@ -374,20 +350,20 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     inline fun row(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit, gap: Float = itemSpacing,
         alignX: Align = Align.Start, alignY: Align = Align.Center,
-        padX: Float = 0f, padY: Float = 0f, color: Color = Colors.transparent, id: Int = 0, wrap: Boolean = false,
+        padding: Padding = Padding.None, color: Color = Colors.transparent, id: Int = 0, wrap: Boolean = false,
         block: () -> Unit,
     ) = box(
-        width, height, Direction.HORIZONTAL, padX, padY, gap, alignX, alignY, color, id = id, wrap = wrap, block = block,
+        width, height, Direction.HORIZONTAL, padding, gap, alignX, alignY, color, id = id, wrap = wrap, block = block,
     )
 
     /** [box] laying children out top to bottom. */
     inline fun column(
         width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit, gap: Float = itemSpacing,
         alignX: Align = Align.Start, alignY: Align = Align.Start,
-        padX: Float = 0f, padY: Float = 0f, color: Color = Colors.transparent, id: Int = 0,
+        padding: Padding = Padding.None, color: Color = Colors.transparent, id: Int = 0,
         block: () -> Unit,
     ) = box(
-        width, height, Direction.VERTICAL, padX, padY, gap, alignX, alignY, color, id = id, block = block,
+        width, height, Direction.VERTICAL, padding, gap, alignX, alignY, color, id = id, block = block,
     )
 
     /** Takes up all leftover space, e.g. to push the widgets after it to the end of a row. */
@@ -412,7 +388,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val textWidth = textWidth(text)
         val width = if (minWidth > textWidth) minWidth else textWidth
         val n = openNode(
-            0, Sizing.Fixed(width), Sizing.Fixed(lineHeight), Direction.HORIZONTAL, 0f, 0f, 0f,
+            0, Sizing.Fixed(width), Sizing.Fixed(lineHeight), Direction.HORIZONTAL, Padding.None, 0f,
             Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
         )
         drawText((width - textWidth) * alignX.factor, 0f, text, textColor)
@@ -423,18 +399,21 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /**
      * Text broken onto new lines at spaces (or '\n') to fit [width], with each line aligned by [alignX].
      * A word wider than [width] gets a line to itself and makes the node wider.
+     * [width] has to be [Sizing.Fixed], since the lines are broken while declaring.
      *
      * The width has to be known up front since we draw while declaring. Clay instead wraps text after its width
      * pass, so text can wrap to fit a Grow box. That's worth trying if this gets limiting, but it would mean
      * placing glyphs after layout rather than while declaring.
      */
-    fun wrappedText(text: String, width: Float, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Int {
+    fun wrappedText(text: String, width: Sizing, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Int {
+        require(width.kind == Sizing.FIXED) { "wrappedText needs a Fixed width, got $width" }
+        val width = width.value
         // Measured first so the node's size is known when it's opened
         var widest = 0f
         val lines = forEachLine(text, width) { _, _, lineWidth -> if (lineWidth > widest) widest = lineWidth }
         val nodeWidth = if (widest > width) widest else width
         val n = openNode(
-            0, Sizing.Fixed(nodeWidth), Sizing.Fixed(lines * lineHeight), Direction.HORIZONTAL, 0f, 0f, 0f,
+            0, Sizing.Fixed(nodeWidth), Sizing.Fixed(lines * lineHeight), Direction.HORIZONTAL, Padding.None, 0f,
             Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
         )
         var y = 0f
@@ -491,7 +470,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         if (clicked(id)) onClick()
         val hovered = isHovered(id)
         box(
-            padX = padX, padY = padY, id = id,
+            padding = framePadding, id = id,
             color = color(if (hovered) Col.FieldHover else Col.Field),
             borderColor = color(Col.Border), borderWidth = if (hovered) 0f else 2f,
         ) { text(text) }
@@ -528,7 +507,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Collapsible header (ImGui's CollapsingHeader), [block] only runs while it's open. Returns whether it's open.
      * Sections are identified by [label], so two sections shouldn't share one.
      */
-    inline fun section(label: String, defaultOpen: Boolean = false, width: Float = 200f, block: () -> Unit): Boolean {
+    inline fun section(label: String, defaultOpen: Boolean = false, width: Sizing = Sizing.Fit(200f), block: () -> Unit): Boolean {
         val id = idFor(label)
         var open = sectionsOpen.getOrDefault(id, if (defaultOpen) 1 else 0) == 1
         if (clicked(id)) {
@@ -536,14 +515,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             sectionsOpen[id] = if (open) 1 else 0
         }
         box(
-            width = Sizing.Fit(width), padX = padX, padY = padY, id = id,
+            width = width, padding = framePadding, id = id,
             color = color(if (isHovered(id)) Col.FieldHover else Col.Field),
         ) { text((if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label) }
-        if (open) row(gap = 0f, alignY = Align.Start) {
-            // Indent
-            box(width = Sizing.Fixed(padX * 2))
-            column { withId(label, block) }
-        }
+        // Indented, with an id to scope the ids inside it by the section
+        if (open) column(padding = Padding(left = padX * 2), id = childId(id, 0), block = block)
         return open
     }
 
@@ -552,7 +528,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Widgets are identified by [label], so two sliders shouldn't share one.
      */
     inline fun slider(
-        label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f,
+        label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Sizing = Sizing.Fixed(200f),
         onValueChange: (Float) -> Unit,
     ) {
         val id = idFor(label)
@@ -570,17 +546,19 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         var newValue = value
         if (!dragX.isNaN()) {
-            // The slider is fixed width, so only its position comes from last frame
-            val t = ((dragX - lastX(id) - knobWidth / 2) / (width - knobWidth)).coerceIn(0f, 1f)
+            // This frame's position and width aren't known yet, so use last frame's
+            val t = ((dragX - lastX(id) - knobWidth / 2) / (lastWidth(id) - knobWidth)).coerceIn(0f, 1f)
             newValue = min + t * (max - min)
             onValueChange(newValue)
         }
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
         val highlighted = activeId == id || isHovered(id)
-        val height = frameHeight
-        box(Sizing.Fixed(width), Sizing.Fixed(height), color = color(Col.Field), id = id) {
-            drawRect(t * (width - knobWidth), 0f, knobWidth, height, color(if (highlighted) Col.AccentHover else Col.Accent))
+        // The knob sits after a spacer taking t of the width, minus the knob's own width, which the
+        // padding on the right takes out of the inner width (the knob then overlaps it at t = 1)
+        box(width, Sizing.Fixed(frameHeight), color = color(Col.Field), id = id, padding = Padding(right = knobWidth)) {
+            box(Sizing.Percent(t), Sizing.Grow)
+            box(Sizing.Fixed(knobWidth), Sizing.Grow, color = color(if (highlighted) Col.AccentHover else Col.Accent))
             drawText(padX, padY, "$label: ${round(newValue * 100) / 100}")
         }
     }
@@ -588,78 +566,54 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Combo whose list is currently open, kept across frames. Only one can be open at a time. 0 when none. */
     private var openCombo = 0
 
-    /** The open combo's list, declared in [finish] so it ends up on top of everything else. */
-    private var popupItems: List<String>? = null
-    private var popupCombo = 0
-    private var popupAnchor = 0
-    private var popupSelected = 0
-    private var popupWidth = 0f
-
-    private fun comboItemId(combo: Int, index: Int) = 31 * (31 * combo + 0x7f4a7c15) + index
-
     /**
      * Dropdown (ImGui's BeginCombo/Selectable), with [label] after the box: `combo("Projection", names, index) { index = it }`.
      * Widgets are identified by [label], so two combos shouldn't share one.
      *
-     * The list is declared in [finish], so it's drawn on top of (and takes clicks from) everything else.
+     * The list floats below the box, so it's drawn on top of (and takes clicks from) everything else.
      * Any click closes it, clicks outside it still reach whatever they landed on.
      */
-    fun combo(label: String, items: List<String>, selected: Int, width: Float = 200f, onSelect: (Int) -> Unit) {
+    fun combo(label: String, items: List<String>, selected: Int, width: Sizing = Sizing.Fixed(200f), onSelect: (Int) -> Unit) {
         val id = idFor(label)
+        val listId = childId(id, 0)
         if (openCombo == id) {
             if (clickPos != null && activeId == 0) {
-                for (i in items.indices) if (clickedId == comboItemId(id, i)) {
-                    onSelect(i)
-                    clickPos = null
-                }
-                if (clickedId == id) clickPos = null
+                for (i in items.indices) if (clickedId == childId(listId, i)) onSelect(i)
                 openCombo = 0
             }
         } else if (clicked(id)) openCombo = id
 
         val open = openCombo == id
+        val itemHeight = frameHeight
         row {
-            val anchor = box(
-                Sizing.Fixed(width), Sizing.Fixed(frameHeight), id = id,
+            box(
+                width, Sizing.Fixed(itemHeight), padding = framePadding, alignY = Align.Center, id = id,
                 color = color(if (isHovered(id) || open) Col.FieldHover else Col.Field),
                 borderColor = color(if (open) Col.BorderActive else Col.Border), borderWidth = 2f,
             ) {
-                drawText(padX, padY, items.getOrElse(selected) { "" })
-                val arrow = (if (open) Lucide.ChevronUp else Lucide.ChevronDown).toString()
-                drawText(width - textWidth(arrow) - padX, padY, arrow)
-            }
-            if (open) {
-                popupItems = items
-                popupCombo = id
-                popupAnchor = anchor
-                popupSelected = selected
-                popupWidth = width
+                text(items.getOrElse(selected) { "" })
+                spacer()
+                text((if (open) Lucide.ChevronUp else Lucide.ChevronDown).toString())
+                if (open) box(
+                    Sizing.Grow, direction = Direction.VERTICAL, id = listId,
+                    color = color(Col.Surface), borderColor = color(Col.BorderActive), borderWidth = 1f,
+                    floatAttach = Layout.PARENT, floatY = itemHeight, zIndex = Z_POPUP,
+                ) {
+                    for (i in items.indices) {
+                        val itemId = childId(listId, i)
+                        val fill = when {
+                            isHovered(itemId) -> color(Col.FieldHover)
+                            i == selected -> color(Col.Field)
+                            else -> Colors.transparent
+                        }
+                        box(Sizing.Grow, Sizing.Fixed(itemHeight), padding = framePadding, color = fill, id = itemId) {
+                            text(items[i])
+                        }
+                    }
+                }
             }
             if (label.isNotEmpty()) text(label)
         }
-    }
-
-    private fun declareComboPopup() {
-        val items = popupItems ?: return
-        popupItems = null
-        val itemHeight = frameHeight
-        openNode(
-            31 * popupCombo + 1, Sizing.Fixed(popupWidth), Sizing.Fit, Direction.VERTICAL, 0f, 0f, 0f,
-            Align.Start, Align.Start, color(Col.Surface), color(Col.BorderActive), 1f, 4f,
-            floatAttach = popupAnchor, floatY = itemHeight,
-        )
-        for (i in items.indices) {
-            val itemId = comboItemId(popupCombo, i)
-            val fill = when {
-                isHovered(itemId) -> color(Col.FieldHover)
-                i == popupSelected -> color(Col.Field)
-                else -> Colors.transparent
-            }
-            box(Sizing.Grow, Sizing.Fixed(itemHeight), padX = padX, padY = padY, color = fill, id = itemId) {
-                text(items[i])
-            }
-        }
-        closeNode()
     }
 
     @PublishedApi
@@ -670,13 +624,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     /**
      * Drag-able number box (ImGui's DragFloat): `dragFloat("X", x) { x = it }`.
-     * Drag left/right to change the value by [speed] per pixel. The box is [width] wide, or fits its text if
-     * [width] is 0 (so it resizes as the number gains digits), with [label] after it (if any).
+     * Drag left/right to change the value by [speed] per pixel. The box is [width] wide (use [Sizing.Fit] to resize
+     * as the number gains digits), with [label] after it (if any).
      * Widgets are identified by [label], so two drag fields shouldn't share one.
      */
     inline fun dragFloat(
         label: String, value: Float, speed: Float = 0.01f,
-        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Float = 80f,
+        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Sizing = Sizing.Fit,
         onValueChanged: (Float) -> Unit,
     ) {
         val id = idFor(label)
@@ -699,8 +653,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val highlighted = activeId == id || isHovered(id)
         row {
             box(
-                width = if (width > 0f) Sizing.Fixed(width) else Sizing.Fit,
-                padX = padX, padY = padY, alignX = Align.Center, id = id,
+                width = width,
+                padding = framePadding, alignX = Align.Center, id = id,
                 color = color(if (highlighted) Col.FieldHover else Col.Field),
                 borderColor = color(if (activeId == id) Col.BorderActive else Col.Border), borderWidth = 2f,
             ) { text((round(value * 100) / 100).toString()) }
@@ -721,7 +675,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun formattedText(text: String, formatter: TextFormatter, textColor: Color = color(Col.Text)): Int {
         val layout = layoutText(text, formatter)
         val n = openNode(
-            0, Sizing.Fixed(layout.width), Sizing.Fixed(layout.height), Direction.HORIZONTAL, 0f, 0f, 0f,
+            0, Sizing.Fixed(layout.width), Sizing.Fixed(layout.height), Direction.HORIZONTAL, Padding.None, 0f,
             Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
         )
         layout.draw(canvas, 0f, layout.ascent, textColor)
@@ -814,7 +768,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val contentHeight = max(lineHeight, layout.height)
         val baseline = layout.ascent + (contentHeight - layout.height) / 2
         box(
-            width, padX = padX, padY = padY, id = id,
+            width, padding = framePadding, id = id,
             color = color(if (focused || isHovered(id)) Col.FieldHover else Col.Field),
             borderColor = color(if (focused) Col.BorderActive else Col.Border), borderWidth = 2f,
         ) {
@@ -941,12 +895,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * A [resizable] panel has a grip in its bottom-right corner to change its width, but never gets narrower than
      * its contents, so it's mostly useful for contents that [wrap][box] or Grow.
      *
-     * NOTE: there's no z-order yet, so a panel declared later is always drawn on top.
+     * A dragged panel floats above panels in the layout. Among floating panels, one declared later is drawn on top.
      */
     inline fun panel(name: String, minWidth: Float = 220f, resizable: Boolean = false, block: () -> Unit) {
         val id = idFor(name)
-        val headerId = 31 * id + 1
-        val gripId = 31 * id + 2
+        val headerId = childId(id, 0)
+        val gripId = childId(id, 1)
         if (activeId == gripId) {
             if (inputState.isLeftClick) panelWidth[id] = inputState.cursorPos.x.toFloat() - panelGrabX - lastX(id)
             else activeId = 0
@@ -974,27 +928,28 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             panelGrabX = click.x.toFloat() - lastX(id) - lastWidth(id)
         }
         val floating = panelX.containsKey(id)
-        val panel = openNode(
-            id, Sizing.Fit(panelWidth.getOrDefault(id, minWidth).coerceAtLeast(0f)), Sizing.Fit, Direction.VERTICAL, 0f, 0f, 0f, Align.Start, Align.Start,
-            color(Col.Surface), color(Col.Border), 1f, 4f,
+        val z = if (floating) Z_PANEL else 0
+        openNode(
+            id, Sizing.Fit(panelWidth.getOrDefault(id, minWidth).coerceAtLeast(0f)), Sizing.Fit, Direction.VERTICAL,
+            Padding.None, 0f, Align.Start, Align.Start, color(Col.Surface), color(Col.Border), 1f, 4f,
             floatAttach = if (floating) Layout.ROOT else Layout.NONE,
-            floatX = panelX.getOrDefault(id, 0f), floatY = panelY.getOrDefault(id, 0f),
+            floatX = panelX.getOrDefault(id, 0f), floatY = panelY.getOrDefault(id, 0f), zIndex = z,
         )
         try {
             box(
-                width = Sizing.Grow, padX = padX, padY = padY, id = headerId,
+                width = Sizing.Grow, padding = framePadding, id = headerId,
                 color = color(if (activeId == id) Col.FieldActive else Col.Field),
             ) { text(name) }
-            box(width = Sizing.Grow, direction = Direction.VERTICAL, padX = padX, padY = padY, gap = itemSpacing) {
-                withId(name, block)
-            }
+            // The panel's id scopes the ids of widgets in it
+            box(width = Sizing.Grow, direction = Direction.VERTICAL, padding = framePadding, gap = itemSpacing, block = block)
             if (resizable) {
-                // Floats over the panel's bottom-right corner, without taking up space in it
+                // Floats over the panel's bottom-right corner, without taking up space in it. As its own tree,
+                // it's drawn above everything with the same z-index, so it gets the panel's to stay under later panels
                 val size = 12f
                 openNode(
-                    gripId, Sizing.Fixed(size), Sizing.Fixed(size), Direction.HORIZONTAL, 0f, 0f, 0f,
+                    gripId, Sizing.Fixed(size), Sizing.Fixed(size), Direction.HORIZONTAL, Padding.None, 0f,
                     Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
-                    floatAttach = panel, floatAlignX = Align.End, floatAlignY = Align.End,
+                    floatAttach = Layout.PARENT, floatAlignX = Align.End, floatAlignY = Align.End, zIndex = z,
                 )
                 val dot = color(if (activeId == gripId || isHovered(gripId)) Col.BorderActive else Col.Border)
                 // Three dots making a triangle in the corner
@@ -1069,12 +1024,14 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     fun begin(width: Float, height: Float) {
+        // Last frame's layout is kept for hit-testing, and the one before that is reused for this frame
+        val reused = lastLayout
+        lastLayout = layout
+        layout = reused
         canvas.begin()
         layout.begin(width, height, itemSpacing)
         canvas.anchor = Layout.ROOT
         theme.colors.copyInto(colors)
-        idStack.clear()
-        idStack.add(0)
         idCounts.clear()
         hoveredId = hitTest(inputState.cursorPos)
         val click = clickPos
@@ -1091,14 +1048,13 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         private set
 
     fun finish() {
-        // Overlays, declared last so they're on top
-        declareComboPopup()
         dragLabel?.let { label ->
             val cursor = inputState.cursorPos
             openNode(
-                0, Sizing.Fit, Sizing.Fit, Direction.HORIZONTAL, padX, padY, 0f, Align.Start, Align.Start,
+                0, Sizing.Fit, Sizing.Fit, Direction.HORIZONTAL, framePadding, 0f, Align.Start, Align.Start,
                 color(Col.FieldActive), color(Col.FieldActive), 0f, 4f,
                 floatAttach = Layout.ROOT, floatX = cursor.x.toFloat() + 12f, floatY = cursor.y.toFloat() + 12f,
+                zIndex = Z_DRAG,
             )
             text(label)
             closeNode()
@@ -1106,7 +1062,6 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         layout.end()
         canvas.resolve(layout)
-        recordHitTargets()
 
         // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
         unhandledClick = clickPos.takeIf { clickedId == 0 && activeId == 0 }
@@ -1127,5 +1082,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     companion object {
         const val CARET_WIDTH = 2f
+
+        /** z-indices of floating boxes, higher is drawn on top. Everything else is at 0. */
+        const val Z_PANEL = 1
+        const val Z_POPUP = 2
+        const val Z_DRAG = 3
     }
 }

@@ -9,6 +9,11 @@ import me.dvyy.engine.structs.x
 import me.dvyy.engine.structs.y
 import me.dvyy.engine.structs.z
 import me.dvyy.generated.shaders.*
+import me.dvyy.memorysegment.MemorySegment
+import me.dvyy.memorysegment.byteSize
+import me.dvyy.memorysegment.copy
+import me.dvyy.memorysegment.memorySegmentOf
+import kotlin.math.max
 import kotlin.math.round
 
 /**
@@ -18,7 +23,8 @@ import kotlin.math.round
  * Every quad is tagged with the current [anchor] and positioned relative to it. Anchors are placed later
  * (by [TinyGUI]'s layout), and [resolve] then moves every quad by its anchor's position, in place. That lets
  * widgets draw as soon as they're declared, before anyone knows where they'll end up. Anchor 0 sits at the
- * origin, so drawing with it is in screen coordinates.
+ * origin, so drawing with it is in screen coordinates. [resolve] also moves the quads of floating nodes' trees after
+ * everything below them (see [Layout.rank]), so a popup can be declared inside the widget that opens it.
  *
  * Positions take separate floats rather than vectors so drawing doesn't allocate.
  */
@@ -164,5 +170,36 @@ class Canvas(@PublishedApi internal val quads: StorageBuffer<UiQuad>) {
                 quad.clip(layout.clipX0[a], layout.clipY0[a], layout.clipX1[a], layout.clipY1[a])
             }
         }
+        sortByTree(layout)
+    }
+
+    private var scratch: MemorySegment? = null
+    private var rankStarts = IntArray(8)
+
+    /**
+     * Reorders quads so each layout tree (the root, then each floating node) is drawn after those below it, see
+     * [Layout.rank]. Stable, so quads within a tree keep their order. A counting sort into [scratch] and back,
+     * skipped when nothing floats, which is most frames.
+     */
+    private fun sortByTree(layout: Layout) {
+        val count = count
+        val rank = layout.rank
+        var maxRank = 0
+        for (i in 0 until count) maxRank = max(maxRank, rank[anchors[i]])
+        if (maxRank == 0) return
+
+        if (rankStarts.size < maxRank + 2) rankStarts = IntArray(maxRank + 2) else rankStarts.fill(0, 0, maxRank + 2)
+        for (i in 0 until count) rankStarts[rank[anchors[i]] + 1]++
+        for (r in 1..maxRank) rankStarts[r] += rankStarts[r - 1]
+
+        val src = quads.segment
+        val dst = scratch?.takeIf { it.byteSize == src.byteSize } ?: memorySegmentOf(src.byteSize.toInt()).also { scratch = it }
+        val size = quads.itemSize.toLong()
+        for (i in 0 until count) {
+            val to = rankStarts[rank[anchors[i]]]++
+            src.copy(i * size, dst, to * size, size)
+        }
+        dst.copy(0, src, 0, count * size)
+        quads.dirty = true
     }
 }

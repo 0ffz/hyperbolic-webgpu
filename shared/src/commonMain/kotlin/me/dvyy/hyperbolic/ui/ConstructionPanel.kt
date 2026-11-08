@@ -4,6 +4,7 @@ import me.dvyy.engine.ui.Align
 import me.dvyy.engine.ui.ButtonStyles
 import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.FieldStyles
+import me.dvyy.engine.ui.Padding
 import me.dvyy.engine.ui.Sizing
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
@@ -22,7 +23,8 @@ fun TinyGUI.constructionPanel(construction: Construction) {
         withFont(fonts.math, 32f) {
             construction.state.expressions.forEach { (handle, assignment) ->
                 val name = assignment.name
-                withId(name) {
+                // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
+                column(width = Sizing.Grow, id = idFor(name)) {
                     row(width = Sizing.Grow) {
                         val icon = when (assignment.expression.type) {
                             Expressions.geodesicThroughPoints -> Lucide.Spline
@@ -40,7 +42,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                                 arg.ifKind<Double> {
                                     when (it.atom) {
                                         is Literal -> withStyle(FieldStyles.inline) {
-                                            dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) }, width = 60f)
+                                            dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
                                         }
 
                                         is Var -> {}
@@ -132,7 +134,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
 
 /** Boxed point name that other points can be dragged onto to replace it. */
 private inline fun TinyGUI.pointSlot(construction: Construction, current: Var<HyperbolicPoint>, onChange: (Var<HyperbolicPoint>) -> Unit) {
-    box(padX = 1f, padY = padY) {
+    box(padding = Padding.xy(1f, padY)) {
         text(construction.nameOf(current))
     }
 //    drawRect(lastItemPos, lastItemSize, Colors.transparent, color(Col.Border), 2f)

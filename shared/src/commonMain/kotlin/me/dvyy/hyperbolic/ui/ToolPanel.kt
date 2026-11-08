@@ -3,6 +3,7 @@ package me.dvyy.hyperbolic.ui
 import me.dvyy.engine.ui.Align
 import me.dvyy.engine.ui.Col
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.Padding
 import me.dvyy.engine.ui.Sizing
 import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.hyperbolic.editor.tools.Tool
@@ -23,7 +24,7 @@ private inline fun TinyGUI.toolTile(tool: Tool, selected: Boolean, onClick: () -
     val hovered = isHovered(id)
     val contentColor = color(if (selected) Col.FieldActive else Col.Text)
     column(
-        width = Sizing.Fit(TILE_WIDTH), alignX = Align.Center, gap = 2f, padY = padY, id = id,
+        width = Sizing.Fit(TILE_WIDTH), alignX = Align.Center, gap = 2f, padding = Padding(top = padY, bottom = padY), id = id,
         color = when {
             selected -> color(Col.Field)
             hovered -> color(Col.FieldHover)
@@ -31,6 +32,6 @@ private inline fun TinyGUI.toolTile(tool: Tool, selected: Boolean, onClick: () -
         },
     ) {
         withFont(fonts.default, 32f) { text(tool.icon.toString(), textColor = contentColor) }
-        withFont(fonts.default, 15f) { wrappedText(tool.label, TILE_WIDTH - 2 * padX, Align.Center, contentColor) }
+        withFont(fonts.default, 15f) { wrappedText(tool.label, Sizing.Fixed(TILE_WIDTH - 2 * padX), Align.Center, contentColor) }
     }
 }

@@ -15,11 +15,12 @@ class LayoutTest {
         pad: Float = 0f, gap: Float = 0f, alignX: Align = Align.Start, alignY: Align = Align.Start,
         floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
         wrap: Boolean = false, floatAlign: Float = 0f, clip: Boolean = false, scrollX: Float = 0f,
+        padding: Padding = Padding.all(pad), zIndex: Int = 0, id: Int = 0,
         children: () -> Unit = {},
     ): Int {
         val n = layout.open(
-            0, width, height, horizontal, pad, pad, gap, alignX, alignY, floatAttach, floatX, floatY,
-            wrap, floatAlign, floatAlign, clip, scrollX,
+            id, width, height, horizontal, padding, gap, alignX, alignY, floatAttach, floatX, floatY,
+            wrap, floatAlign, floatAlign, clip, scrollX, zIndex = zIndex,
         )
         children()
         layout.close()
@@ -169,5 +170,63 @@ class LayoutTest {
         assertEquals(listOf(5f, 5f, 45f, 15f), listOf(layout.clipX0[content], layout.clipY0[content], layout.clipX1[content], layout.clipY1[content]))
         // Floating nodes aren't clipped by their parent
         assertEquals(Layout.NO_CLIP, layout.clipX1[popup])
+    }
+
+    @Test
+    fun paddingIsPerSide() {
+        layout.begin(0f, 0f, gap = 0f)
+        var child = 0
+        val box = node(padding = Padding(left = 1f, right = 2f, top = 3f, bottom = 4f)) {
+            child = node(Fixed(10f), Fixed(10f))
+        }
+        layout.end()
+        assertRect(box, 0f, 0f, 13f, 17f)
+        assertRect(child, 1f, 3f, 10f, 10f)
+    }
+
+    @Test
+    fun floatingGrowTakesSizeOfWhatItsAttachedTo() {
+        layout.begin(0f, 0f, gap = 0f)
+        var popup = 0
+        val anchor = node(Fixed(80f), Fixed(20f), pad = 5f) {
+            popup = node(Grow, Percent(0.5f), floatAttach = Layout.PARENT, floatY = 20f) {
+                node(Fixed(10f), Fixed(10f))
+            }
+        }
+        layout.end()
+        assertRect(popup, 0f, 20f, 80f, 10f)
+        assertEquals(20f, layout.height[anchor])
+    }
+
+    @Test
+    fun floatingTreesAreRankedByZIndexThenOrder() {
+        layout.begin(0f, 0f, gap = 0f)
+        var inRoot = 0; var high = 0; var low = 0; var inLow = 0
+        node {
+            inRoot = node(Fixed(10f), Fixed(10f))
+            high = node(Fixed(10f), Fixed(10f), floatAttach = Layout.ROOT, zIndex = 2)
+            low = node(Fixed(10f), Fixed(10f), floatAttach = Layout.ROOT, zIndex = 1) {
+                inLow = node(Fixed(10f), Fixed(10f))
+            }
+        }
+        val later = node(Fixed(10f), Fixed(10f), floatAttach = Layout.ROOT, zIndex = 1)
+        layout.end()
+        assertEquals(listOf(0, 3, 1, 1, 2), listOf(layout.rank[inRoot], layout.rank[high], layout.rank[low], layout.rank[inLow], layout.rank[later]))
+    }
+
+    @Test
+    fun findsNodesByIdAndScopesByClosestId() {
+        layout.begin(0f, 0f, gap = 0f)
+        var inner = 0; var scopeInside = 0
+        val outer = node(id = 42) {
+            inner = node {
+                scopeInside = layout.currentScope
+            }
+        }
+        layout.end()
+        assertEquals(42, scopeInside)
+        assertEquals(outer, layout.find(42))
+        assertEquals(Layout.NONE, layout.find(7))
+        assertEquals(0, layout.id[inner])
     }
 }
