@@ -13,15 +13,17 @@ Interestingly, this approach is sometimes used for rendering text with sharp edg
 
 #figure(diagrams.sdf-rectangle, caption: [The SDF of a rectangle, drawn as bands of equal distance: red outside (positive), blue inside (negative).])<fig:sdf-rectangle>
 
+== Deriving distances
+
 To work correctly across different projections we should calculate these in the same space as our choice of point storage, the Hyperboloid.
 
-== Distance between two points
+=== Distance between two points
 
 #definition(name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]])[Hyperbolic distance $d_H$ in Minkowski space is given by: $ cosh d_H(x,y) = lorentz(-x, y) $]
 
 So given two points $x,y$ we compute `acosh(-x dotM y)` and are done.
 
-== Distance to a geodesic
+=== Distance to a geodesic
 
 Working on the hyperboloid, any geodesic is defined by a plane normal $n$. Given a point $p$, first suppose our geodesic is exactly the x-axis and our point lies above it on the y-axis.
 
@@ -37,16 +39,23 @@ Now, for an arbitrary point and line, we can always shift such system to the ori
 
 Thus, our distance function is given by: `asinh(point dotM normal)`
 
-== Distance to a line segment
+=== Distance to a line segment
 
 Here extra care must be taken to ensure that beyond the endpoints of our segment, we measure distance to the endpoint rather than the full geodesic.
 
-== Distance to a hyperbolic triangle
+=== Distance to a hyperbolic triangle
 
 
 
-== Distance to a hyperbolic circle
+=== Distance to a hyperbolic circle
 
 Given a point $p$ and circle center $c$ with radius $r$, our distance to the circle boundary is just the distance of both points minus $r$, since by definition the boundary is defined as being $r$ away from the center in all directions.
 
 So we want $d_H(p, c) - r = cosh^(-1)(lorentz(-p,c)) - r$, or `acosh(-point dotM center) - r`. Notice this automatically gives us negative values when inside the circle as wanted.
+
+== Antialiasing
+
+== Further reading
+
+- #link("https://blog.pkh.me/p/44-perfecting-anti-aliasing-on-signed-distance-functions.html")[Perfecting anti-aliasing on signed distance functions] explains the main goal with antialiasing, stepping functions, and why taking a derivative of the distance function gives a good approximation of pixel size.
+- #link("https://www.redblobgames.com/articles/sdf-fonts/")[Guide to SDF+MSDF Fonts] for more info on SDFs in font rendering and tricks used there. We use this method for the UI too.
