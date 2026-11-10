@@ -1,6 +1,6 @@
 # slang-codegen
 
-Generates Kotlin `Struct`/`Ref` mirrors (see `shared/src/commonMain/kotlin/me/dvyy/engine/structs/Struct.kt`)
+Generates Kotlin `Struct`/`Ref` mirrors (see `engine/src/commonMain/kotlin/me/dvyy/engine/structs/Struct.kt`)
 and enums from slang shaders, so host-side buffer layouts can't drift from the shaders. It reads layouts
 through libslang's reflection API with Java FFM; nothing is parsed by hand.
 
@@ -10,7 +10,7 @@ she reviews against it.
 
 Typical requests:
 1. **"Generate X from the shader"**: mark the struct with `[HostStruct("<layout>")]` (see below), then run
-   `./gradlew :shared:generateShaderStructs`. If it uses an unsupported type, extend `SpecParser.typeSpec`.
+   `./gradlew :shaders:generateShaderStructs`. If it uses an unsupported type, extend `SpecParser.typeSpec`.
 2. **"Support type Y"**: add a `SlangTypeSpec` mapping and a test fixture. See "Shortcomings" for what's missing.
 3. **Material/bind group generation** (planned next): reuse `SlangNative`/`SlangReflectionParser`. The shader
    parameters (`ParameterBlock<Material>` etc.) are reachable through the same reflection objects.
@@ -29,14 +29,14 @@ Typical requests:
 | `Main.kt` | CLI used by the Gradle task: `<out dir> <package> <libslang> <search paths> <files...>`. |
 | `src/test/resources/fixtures/` | `layouts.slang` (supported cases), `invalid.slang` (each error once). |
 
-Gradle wiring lives in `shared/build.gradle.kts` (`generateShaderStructs`, a `JavaExec` on the
+Gradle wiring lives in `shaders/build.gradle.kts` (`generateShaderStructs`, a `JavaExec` on the
 `slangCodegen` configuration, output package `me.dvyy.generated.shaders`). libslang is located by
 `buildSrc/src/main/kotlin/SlangLibrary.kt`: the `slang.lib` property, otherwise `<slangc>/../lib/libslang-compiler.so`
 from the PATH. Slang comes from nix, so that path includes the version and also acts as the cache key.
 
 ## Slang side
 
-`shared/shaders/host.slang` defines the attribute. Modules import it with `import "host";` (or `"../host"`).
+`shaders/slang/host.slang` defines the attribute. Modules import it with `import "host";` (or `"../host"`).
 Imports aren't transitive, so each module that uses the attribute needs its own import.
 
 | Attribute | Use when the shader reads it via | Rules |
@@ -91,7 +91,7 @@ Things that are missing or rough, in rough priority order:
   but still exports. Moving to `ISession`/`IModule` means a few more COM vtable calls.
 - **Nothing is released.** Global sessions and modules are never `release()`d. That's fine for the
   short-lived `JavaExec` process, but tests share one parser, so watch memory use if fixtures grow.
-- **`compileSlangShaders`** (the WGSL → Kotlin string task in `shared/build.gradle.kts`) is still separate and
+- **`compileSlangShaders`** (the WGSL → Kotlin string task, `CompileSlangShaders` in `buildSrc`, wired in `shaders/build.gradle.kts`) is still separate and
   shells out to `slangc`. It could move into this module.
 - **Struct naming is the slang name as is.** There's no rename option, so a clash with a Kotlin type means
   renaming the slang struct.

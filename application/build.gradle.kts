@@ -21,7 +21,7 @@ kotlin {
 
         commonMain {
             dependencies {
-                implementation(projects.shared)
+                implementation(projects.hyperbolicApp)
             }
         }
     }

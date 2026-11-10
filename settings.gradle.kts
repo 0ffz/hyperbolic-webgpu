@@ -36,4 +36,4 @@ plugins {
 
 val useAndroid: String by settings
 
-include("shared", "application", "memorysegment", "slang-codegen")
+include("engine", "shaders", "ui", "hyperbolic-app", "application", "memorysegment", "slang-codegen")

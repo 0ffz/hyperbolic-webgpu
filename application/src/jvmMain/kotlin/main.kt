@@ -8,8 +8,8 @@ import korlibs.math.geom.vec2
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.*
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
-import me.dvyy.hyperbolic.model.geometry.Px
-import me.dvyy.hyperbolic.model.geometry.Vec2
+import me.dvyy.engine.math.Px
+import me.dvyy.engine.math.Vec2
 import org.lwjgl.glfw.GLFW.*
 
 // ~60 Frame per second

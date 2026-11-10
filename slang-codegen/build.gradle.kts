@@ -14,6 +14,7 @@ tasks.test {
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("slang.lib", slangLibrary.get())
-    systemProperty("slang.shaders", rootProject.file("shared/shaders").path)
-    inputs.dir(rootProject.file("shared/shaders")).withPathSensitivity(PathSensitivity.RELATIVE)
+    val slangDir = rootProject.layout.projectDirectory.dir("shaders/slang")
+    systemProperty("slang.shaders", slangDir.asFile.path)
+    inputs.dir(slangDir).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("slangShaders")
 }

@@ -7,7 +7,7 @@ import me.dvyy.slang.codegen.specs.SlangTypeSpec
 import me.dvyy.slang.codegen.specs.StructSpec
 
 /**
- * Generates a `Struct<T>` object for [struct] with a `Ref<T>` extension per field, see `Struct.kt` in shared for the format.
+ * Generates a `Struct<T>` object for [struct] with a `Ref<T>` extension per field, see `Struct.kt` in the engine module for the format.
  */
 fun generateStruct(packageName: String, struct: StructSpec) =
     KotlinCodeFile(packageName, struct.name, generatedHeader(struct.module)) {
