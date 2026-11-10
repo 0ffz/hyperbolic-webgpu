@@ -16,6 +16,7 @@ import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Tailwind
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
+import me.dvyy.hyperbolic.model.construction.Atom
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.geometry.Px
 import me.dvyy.hyperbolic.model.geometry.Vec2
@@ -29,7 +30,7 @@ class ConstructionRenderer(
     private val gpuResources: GPUResourceManager,
     override val resources: ResourceOwner,
 ) : ResourceScope {
-    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 128)
+    val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 4096)
     val primitiveData = gpuResources.byteAddressBuffer(4096)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
 
@@ -41,20 +42,31 @@ class ConstructionRenderer(
         data set primitiveData
     }
 
-    private var instanceCount = 0
-    val geometry get() = Geometry.FromBuffers(6, instanceCount)
+    val geometry get() = Geometry.FromBuffers(6, hyperbolicQuads.size)
 
     fun updateConstructionBuffers() {
         val proj = viewport.projection
         primitiveData.clear()
         hyperbolicQuads.clear()
         hyperbolicQuads.edit { buffer ->
-            construction.primitives.forEach { primitive ->
-                if (primitive is HyperbolicPoint) return@forEach
+            fun renderPrimitive(primitive: Primitive, handle: Atom<HyperbolicPoint>? = null) {
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
-                            // Points are rendered as overlay Euclidean circles, not in hyperbolic space
+                            type = ElementType.Point
+                            dataOffset = 0
+                            //TODO figure this out for hyperboloid model since it doesn't lay at z=0
+                            val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
+                            val size = Vec2<Px>(10f, 10f)
+                            val topLeft = viewport.pxToNdc(center.minus(size))
+                            val bottomRight = viewport.pxToNdc(center.plus(size))
+                            val sizeNDC = bottomRight - topLeft
+                            rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
+                            style {
+                                val selected = handle in construction.selectedPoints
+                                fill(if(selected) Tailwind.blue.s500 else Tailwind.zinc.s300)
+                                outline(Tailwind.zinc.s900)
+                            }
                         }
 
                         is Primitive.Triangle -> {
@@ -118,26 +130,22 @@ class ConstructionRenderer(
                     }
                 }
             }
+            // Render non hyperbolic points
+            construction.primitives.forEach {
+                if (it is HyperbolicPoint) return@forEach
+                renderPrimitive(it)
+            }
             // Render hyperbolic points as overlay
             construction.forEach<HyperbolicPoint> { handle, name, primitive ->
-                buffer.append {
-                    type = ElementType.Point
-                    dataOffset = 0
-                    //TODO figure this out for hyperboloid model since it doesn't lay at z=0
-                    val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
-                    val size = Vec2<Px>(10f, 10f)
-                    val topLeft = viewport.pxToNdc(center.minus(size))
-                    val bottomRight = viewport.pxToNdc(center.plus(size))
-                    val sizeNDC = bottomRight - topLeft
-                    rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
-                    style {
-                        val selected = handle in construction.selectedPoints
-                        fill(if(selected) Tailwind.blue.s500 else Tailwind.zinc.s300)
-                        outline(Tailwind.zinc.s900)
-                    }
-                }
+                renderPrimitive(primitive, handle)
             }
-            instanceCount = construction.primitives.size
+
+            //TODO render other elements
+//            for(x in -10..10) {
+//                for (y in -10..10) {
+//                    renderPrimitive(HyperbolicPoint(x.toDouble(), y.toDouble()))
+//                }
+//            }
         }
     }
 

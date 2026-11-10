@@ -34,8 +34,7 @@ fun TinyGUI.constructionPanel(construction: Construction) {
                             else -> Lucide.CircleQuestionMark
                         }
                         text("$icon")
-                        // Right-align names so the colons line up
-                        text("$name: ", minWidth = nameTextWidth + textWidth(": "), alignX = Align.End)
+                        textField(name, name, width = Sizing.Grow, onChange = {})
                         dragSource(name, handle)
                         context(construction) {
                             assignment.forEachArgument { arg ->
