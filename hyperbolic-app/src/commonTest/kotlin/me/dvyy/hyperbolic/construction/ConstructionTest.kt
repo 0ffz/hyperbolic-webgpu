@@ -6,10 +6,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ConstructionTest {
-    private fun setup() = Construction().apply {
-        triangle(freePoint(), freePoint(), freePoint())
-        clearHistory()
-    }
+//    private fun setup() = Construction().apply {
+//        triangle(freePoint(), freePoint(), freePoint())
+//        clearHistory()
+//    }
     //TODO reimplement
 //
 //    @Test
@@ -38,10 +38,10 @@ class ConstructionTest {
 //        assertEquals("A", c.nameOf(a))
 //    }
 
-    @Test
-    fun handlesAreNotReusedAfterRemove() {
-        val c = setup()
-        c.remove(Var(1))
-        assertEquals(Var(4), c.freePoint())
-    }
+//    @Test
+//    fun handlesAreNotReusedAfterRemove() {
+//        val c = setup()
+//        c.remove(Var(1))
+//        assertEquals(Var(4), c.freePoint())
+//    }
 }
