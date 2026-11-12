@@ -9,6 +9,15 @@ class Font(
 ) {
     fun glyph(char: Char) = glyphs[char.code] ?: glyphs['?'.code]
 
+    /** Width of the characters of [text] from [start] until [end] at [size], without making a substring. */
+    fun textWidth(text: String, size: Float, start: Int = 0, end: Int = text.length): Float {
+        var width = 0.0
+        for (i in start until end) width += glyph(text[i])?.advance ?: 0.0
+        return width.toFloat() * size
+    }
+
+    fun lineHeight(size: Float) = metrics.lineHeight.toFloat() * size
+
     /**
      * Returns a copy of this font that falls back to [other]'s glyphs for codepoints it doesn't have,
      * like ImGui's MergeMode. Used to inline icon fonts, whose glyphs sit in the private use area.

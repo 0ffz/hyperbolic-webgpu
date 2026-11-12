@@ -27,7 +27,6 @@ package me.dvyy.engine.ui
 
 import androidx.collection.MutableIntIntMap
 import androidx.collection.MutableIntObjectMap
-import androidx.collection.MutableObjectList
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.InputState
@@ -52,6 +51,12 @@ import kotlin.math.round
  * Overlapping things (panels, popups) are "windows". The window under the mouse is picked from last frame's
  * windows, and only widgets in that window can be hovered or clicked, like ImGui's HoveredWindow.
  *
+ * Input (clicks, scrolling, key presses, typed text) is read from [inputState], which collects it between frames.
+ *
+ * Widgets that take a lambda are `inline` so the lambda doesn't allocate, and do their work in a non-inline
+ * `...Impl` function that returns the new value. The wrapper then only calls the lambda when something changed,
+ * which keeps the state the widgets use private.
+ *
  * A lot of this code is recreating logic from the excellent [Dear ImGUI](https://github.com/ocornut/imgui/),
  * we just can't use it directly because it's hard to compile for Wasm or JS with Kotlin.
  * Thus, much of this code is written with the help of an LLM, with instructions to base it on ImGUI,
@@ -67,66 +72,73 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Default gap between things placed in a container. */
     var itemSpacing = 4f
 
+    // ---- Colors ----
+
     /** Base colors, which every frame starts from. */
     var theme = Theme.dark
-        set(value) {
-            field = value
-            value.colors.copyInto(colors)
-        }
 
     /** This frame's colors, changed in a scope with [withColor] and [withStyle]. */
-    @PublishedApi
-    internal val colors = Theme.dark.colors.copyOf()
+    private val colors = theme.colors.copyOf()
+
+    /** Colors from before each [withStyle] still in progress, all of [colors] per call. */
+    private val colorStack = ArrayList<Color>()
 
     fun color(slot: Col): Color = colors[slot.ordinal]
 
     /** Draws widgets in [block] with [slot] set to [color], like ImGui's PushStyleColor/PopStyleColor. */
     inline fun withColor(slot: Col, color: Color, block: () -> Unit) {
-        val prev = colors[slot.ordinal]
-        colors[slot.ordinal] = color
+        val prev = setColor(slot, color)
         try {
             block()
         } finally {
-            colors[slot.ordinal] = prev
+            setColor(slot, prev)
         }
+    }
+
+    /** Sets [slot] to [color] and returns what it was. */
+    @PublishedApi
+    internal fun setColor(slot: Col, color: Color): Color {
+        val prev = colors[slot.ordinal]
+        colors[slot.ordinal] = color
+        return prev
     }
 
     /** Like [withColor] for several slots at once. Define [style] once and reuse it. */
     inline fun withStyle(style: Style, block: () -> Unit) {
-        val prev = colors.copyOf()
-        style.applyTo(colors)
+        pushStyle(style)
         try {
             block()
         } finally {
-            prev.copyInto(colors)
+            popStyle()
         }
     }
 
-    // ---- Input, set by the scene between frames ----
+    @PublishedApi
+    internal fun pushStyle(style: Style) {
+        for (color in colors) colorStack.add(color)
+        style.applyTo(colors)
+    }
 
-    /** Click received since the last frame. */
+    @PublishedApi
+    internal fun popStyle() {
+        for (i in colors.lastIndex downTo 0) colors[i] = colorStack.removeAt(colorStack.lastIndex)
+    }
+
+    // ---- Input ----
+
+    /** This frame's left click ([InputState.leftPressPos]), null if there wasn't one. */
     var clickPos: Vec2<Px>? = null
+        private set
 
-    fun withClick(position: Vec2<Px>) {
-        clickPos = position
-    }
+    /** This frame's mouse wheel movement, until a [scroll] area uses it. */
+    private var scrollDelta = 0f
 
-    /** Mouse wheel movement since the last frame, until a [scroll] area uses it. */
-    var scrollDelta = 0f
-
-    fun withScroll(delta: Float) {
-        scrollDelta += delta
-    }
-
-    /** Key presses since the last frame, for the focused [textField]. */
-    private val keyPresses = MutableObjectList<KeyPress>()
-
-    fun withKeyPress(press: KeyPress) {
-        keyPresses += press
-    }
-
-    /** Widget currently being interacted with (e.g. a slider being dragged), kept across frames. 0 when none. */
+    /**
+     * Widget being held (e.g. a slider being dragged), which blocks every other widget. Set by [press], and released
+     * in [finish] once the left button is up. 0 when none.
+     */
     var activeId = 0
+        private set
 
     /** Text field being typed into, kept across frames. 0 when none. */
     var focusedId = 0
@@ -145,17 +157,16 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     lateinit var fonts: Fonts
         private set
 
-    /** Font and size used to measure and draw text, swapped with [withFont]. */
+    /** Font and size used to measure and draw text, swapped with [withFont]. Reset every frame. */
     lateinit var font: Font
     var fontSize = 20f
 
+    /** Size [fontSize] starts at every frame, in [fonts]' default font. */
+    var defaultFontSize = 20f
+
     /** Returns false while the font atlas is still loading, in which case nothing should be drawn. */
     fun prepare(): Boolean {
-        val loaded = res.fonts.getOrNull() ?: return false
-        if (!::fonts.isInitialized || loaded !== fonts) {
-            fonts = loaded
-            font = loaded.default
-        }
+        fonts = res.fonts.getOrNull() ?: return false
         return true
     }
 
@@ -173,8 +184,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
     }
 
-    fun textWidth(text: String) = canvas.textWidth(text, font, fontSize)
-    val lineHeight get() = canvas.lineHeight(font, fontSize)
+    fun textWidth(text: String) = font.textWidth(text, fontSize)
+    val lineHeight get() = font.lineHeight(fontSize)
 
     /** Height of widgets with a frame around a line of text, e.g. buttons and drag fields. */
     val frameHeight get() = lineHeight + 2 * padY
@@ -285,18 +296,19 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     /** Places children left to right. In a row, give it a [width], since it would otherwise take the rest. */
-    inline fun row(width: Float = Rest, height: Float = frameHeight, gap: Float = itemSpacing, block: () -> Unit) {
-        val r = place(width, height)
-        val bounds = r.copy()
-        within(r, Side.Left, gap, block)
-        item = bounds
-    }
+    inline fun row(width: Float = Rest, height: Float = frameHeight, gap: Float = itemSpacing, block: () -> Unit) =
+        container(width, height, Side.Left, gap, block)
 
     /** Places children top to bottom. In a column, give it a [height], since it would otherwise take the rest. */
-    inline fun column(width: Float = Rest, height: Float = Rest, gap: Float = itemSpacing, block: () -> Unit) {
+    inline fun column(width: Float = Rest, height: Float = Rest, gap: Float = itemSpacing, block: () -> Unit) =
+        container(width, height, Side.Top, gap, block)
+
+    /** Places a [width] x [height] slot and lays out [block] in it from [side], like [row] and [column]. */
+    inline fun container(width: Float, height: Float, side: Side, gap: Float = itemSpacing, block: () -> Unit) {
         val r = place(width, height)
         val bounds = r.copy()
-        within(r, Side.Top, gap, block)
+        within(r, side, gap, block)
+        // The container as a whole is the last item, rather than whatever was placed in it last
         item = bounds
     }
 
@@ -339,7 +351,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     // ---- Windows and interaction ----
 
-    /** Something that's hit-tested as a whole, so things under it can't be hovered or clicked. */
+    /**
+     * Something that's hit-tested as a whole, so things under it can't be hovered or clicked. Keeps [rect] itself
+     * rather than a copy, so a window that only knows its size at the end (a [Fit] panel) can shrink it in place.
+     */
     private class Window(val id: Int, val rect: Rect, val layer: Int)
 
     /** This frame's windows, and last frame's for hit-testing, swapped each frame. */
@@ -408,6 +423,31 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return activeId == 0 && currentWindow == clickedWindow && r.contains(x, y) && inClip(x, y)
     }
 
+    /**
+     * Makes [id] the [activeId] if this frame's click landed on [r], returning true if it did. It then stays active
+     * (see [held]) until the left button is released, like ImGui's ButtonBehavior. For things that are dragged.
+     */
+    fun press(id: Int, r: Rect): Boolean {
+        if (!clicked(r)) return false
+        activeId = id
+        return true
+    }
+
+    /**
+     * True while [id] is active and the left button is down, e.g. to keep dragging a slider after its [press].
+     * False on the frame it was pressed if the button was already released by then.
+     */
+    fun held(id: Int) = activeId == id && inputState.isLeftClick
+
+    /** Widget that hid the cursor with [captureCursor], shown again once it's released. 0 when none. */
+    private var captureId = 0
+
+    /** Hides and locks the cursor while the active widget is held, so dragging isn't stopped by the screen edges. */
+    fun captureCursor() {
+        captureId = activeId
+        inputState.captureCursor(true)
+    }
+
     // ---- Drawing ----
 
     fun drawText(x: Float, y: Float, text: String, textColor: Color = color(Col.Text)) =
@@ -422,6 +462,15 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             round(r.x0 + (r.width - textWidth(text)) * alignX.factor), r.y0 + (r.height - lineHeight) / 2,
             text, textColor,
         )
+
+    /**
+     * Background of an interactive widget (ImGui's RenderFrame): [Col.Field], or [Col.FieldHover] while [hovered]
+     * or [active], with a border that turns [Col.BorderActive] while [active] (focused, open or dragged).
+     */
+    fun drawFrame(r: Rect, hovered: Boolean, active: Boolean = false) = canvas.rect(
+        r, color(if (hovered || active) Col.FieldHover else Col.Field),
+        borderColor = color(if (active) Col.BorderActive else Col.Border), borderWidth = 2f,
+    )
 
     // ---- Widgets ----
 
@@ -461,7 +510,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         while (true) {
             var wordEnd = wordStart
             while (wordEnd < text.length && text[wordEnd] != ' ' && text[wordEnd] != '\n') wordEnd++
-            val wordWidth = canvas.textWidth(text, wordStart, wordEnd, font, fontSize)
+            val wordWidth = font.textWidth(text, fontSize, wordStart, wordEnd)
             if (empty) {
                 lineStart = wordStart
                 lineWidth = wordWidth
@@ -490,23 +539,32 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         canvas.rect(place(thickness, thickness), lineColor, radius = 0f)
     }
 
+    /** Button with [text] on it: `button("Undo") { construction.undo() }`. */
     inline fun button(text: String, width: Float = textWidth(text) + 2 * padX, onClick: () -> Unit) {
+        if (buttonImpl(text, width)) onClick()
+    }
+
+    /** Draws a button, returning whether it was clicked. */
+    @PublishedApi
+    internal fun buttonImpl(text: String, width: Float): Boolean {
         val r = place(width, frameHeight)
-        if (clicked(r)) onClick()
-        val hovered = isHovered(r)
-        canvas.rect(
-            r, color(if (hovered) Col.FieldHover else Col.Field),
-            borderColor = color(Col.Border), borderWidth = if (hovered) 0f else 2f,
-        )
+        drawFrame(r, isHovered(r))
         drawText(r, text, Align.Center)
+        return clicked(r)
     }
 
     /** Checkbox followed by its label (both clickable): `checkbox("Enabled", enabled) { enabled = it }`. */
     inline fun checkbox(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+        if (checkboxImpl(label, checked)) onCheckedChange(!checked)
+    }
+
+    /** Draws a checkbox, returning whether it was clicked, which toggles it. */
+    @PublishedApi
+    internal fun checkboxImpl(label: String, checked: Boolean): Boolean {
         val side = lineHeight
         val r = place(side + padX + textWidth(label), frameHeight)
-        val newChecked = if (clicked(r)) !checked else checked
-        if (newChecked != checked) onCheckedChange(newChecked)
+        val toggled = clicked(r)
+        val newChecked = checked != toggled
         val hovered = isHovered(r)
         val box = Rect(r.x0, r.y0 + (r.height - side) / 2, r.x0 + side, r.y0 + (r.height + side) / 2)
         canvas.rect(box, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 2f)
@@ -517,17 +575,25 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
         canvas.rect(box.inset(padX, padY), mark)
         drawText(r.copy(x0 = box.x1 + padX), label)
+        return toggled
     }
 
     /** Open/closed state of [section]s (1 or 0), keyed by id since it has to survive between frames. */
-    @PublishedApi
-    internal val sectionsOpen = MutableIntIntMap()
+    private val sectionsOpen = MutableIntIntMap()
 
     /**
      * Collapsible header (ImGui's CollapsingHeader), [block] runs indented below it while it's open, in the same
      * container. Returns whether it's open. Sections are identified by [label], so two shouldn't share one.
      */
     inline fun section(label: String, defaultOpen: Boolean = false, width: Float = Rest, block: () -> Unit): Boolean {
+        val id = sectionHeader(label, defaultOpen, width)
+        if (id != 0) withId(id) { indent(block = block) }
+        return id != 0
+    }
+
+    /** Draws a [section]'s header, returning the section's id while it's open, or 0 while it's closed. */
+    @PublishedApi
+    internal fun sectionHeader(label: String, defaultOpen: Boolean, width: Float): Int {
         val id = idFor(label)
         var open = sectionsOpen.getOrDefault(id, if (defaultOpen) 1 else 0) == 1
         val r = place(width, frameHeight)
@@ -535,10 +601,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             open = !open
             sectionsOpen[id] = if (open) 1 else 0
         }
-        canvas.rect(r, color(if (isHovered(r)) Col.FieldHover else Col.Field))
+        drawFrame(r, isHovered(r))
         drawText(r.inset(padX, 0f), (if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label)
-        if (open) withId(id) { indent(block = block) }
-        return open
+        return if (open) id else 0
     }
 
     /** Places a [width] wide field with [label] after it (if any), and returns the field's rect. */
@@ -557,33 +622,35 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f,
         onValueChange: (Float) -> Unit,
     ) {
+        val newValue = sliderImpl(label, value, min, max, width)
+        if (newValue != value) onValueChange(newValue)
+    }
+
+    /** Handles input for and draws a slider, returning its new value. */
+    @PublishedApi
+    internal fun sliderImpl(label: String, value: Float, min: Float, max: Float, width: Float): Float {
         val id = idFor(label)
         val r = place(width, frameHeight)
         val knobWidth = 12f
-        var dragX = Float.NaN
         val click = clickPos
-        if (click != null && clicked(r)) {
-            activeId = id
-            dragX = click.x.toFloat()
-        } else if (activeId == id && inputState.isLeftClick) {
-            dragX = inputState.cursorPos.x.toFloat()
+        val pressed = click != null && press(id, r)
+        val dragX = when {
+            held(id) -> inputState.cursorPos.x.toFloat()
+            // Pressed and released since the last frame, so it still jumps to the click
+            pressed && click != null -> click.x.toFloat()
+            else -> Float.NaN
         }
-        // Press and release can land in the same frame, so release only after applying the click
-        if (activeId == id && !inputState.isLeftClick) activeId = 0
-
-        var newValue = value
-        if (!dragX.isNaN()) {
-            val t = ((dragX - r.x0 - knobWidth / 2) / (r.width - knobWidth)).coerceIn(0f, 1f)
-            newValue = min + t * (max - min)
-            onValueChange(newValue)
-        }
+        val newValue =
+            if (dragX.isNaN()) value
+            else min + ((dragX - r.x0 - knobWidth / 2) / (r.width - knobWidth)).coerceIn(0f, 1f) * (max - min)
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
         val highlighted = activeId == id || isHovered(r)
         canvas.rect(r, color(Col.Field))
         val knobX = r.x0 + t * (r.width - knobWidth)
         canvas.rect(knobX, r.y0, knobWidth, r.height, color(if (highlighted) Col.AccentHover else Col.Accent))
-        drawText(r.inset(padX, 0f), "$label: ${round(newValue * 100) / 100}")
+        drawText(r.inset(padX, 0f), "$label: ${formatNumber(newValue)}")
+        return newValue
     }
 
     /** Combo whose list is currently open, kept across frames. Only one can be open at a time. 0 when none. */
@@ -596,21 +663,26 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * The list is a window below the box, so it's drawn on top of (and takes clicks from) everything else.
      * Any click closes it, clicks outside it still reach whatever they landed on.
      */
-    fun combo(label: String, items: List<String>, selected: Int, width: Float = 200f, onSelect: (Int) -> Unit) {
+    inline fun combo(label: String, items: List<String>, selected: Int, width: Float = 200f, onSelect: (Int) -> Unit) {
+        val newSelected = comboImpl(label, items, selected, width)
+        if (newSelected != selected) onSelect(newSelected)
+    }
+
+    /** Handles input for and draws a combo, returning the newly selected index ([selected] if unchanged). */
+    @PublishedApi
+    internal fun comboImpl(label: String, items: List<String>, selected: Int, width: Float): Int {
         val id = idFor(label)
         val r = placeWithLabel(width, label)
         val wasOpen = openCombo == id
         if (!wasOpen && clicked(r)) openCombo = id
         val open = openCombo == id
 
-        canvas.rect(
-            r, color(if (open || isHovered(r)) Col.FieldHover else Col.Field),
-            borderColor = color(if (open) Col.BorderActive else Col.Border), borderWidth = 2f,
-        )
+        drawFrame(r, isHovered(r), active = open)
         val inner = r.inset(padX, 0f)
         drawText(inner, items.getOrElse(selected) { "" })
         drawText(inner, (if (open) Lucide.ChevronUp else Lucide.ChevronDown).toString(), Align.End)
 
+        var newSelected = selected
         if (open) {
             val itemHeight = frameHeight
             val list = Rect(r.x0, r.y1, r.x1, r.y1 + items.size * itemHeight)
@@ -618,7 +690,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 canvas.rect(list, color(Col.Surface), borderColor = color(Col.BorderActive), borderWidth = 1f)
                 for (i in items.indices) {
                     val itemRect = place(Rest, itemHeight)
-                    if (clicked(itemRect)) onSelect(i)
+                    if (clicked(itemRect)) newSelected = i
                     val fill = when {
                         isHovered(itemRect) -> color(Col.FieldHover)
                         i == selected -> color(Col.Field)
@@ -631,13 +703,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
         // Closed after handling the list, so a click on an item selects it first
         if (wasOpen && clickPos != null && activeId == 0) openCombo = 0
+        return newSelected
     }
 
-    @PublishedApi
-    internal var dragStartX = 0.0
-
-    @PublishedApi
-    internal var dragStartValue = 0.0
+    /** Where the [dragFloat] being dragged was pressed, and its value then. */
+    private var dragStartX = 0.0
+    private var dragStartValue = 0.0
 
     fun formatNumber(value: Float) = (round(value * 100) / 100).toString()
 
@@ -652,30 +723,28 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         width: Float = textWidth(formatNumber(value)) + 2 * padX,
         onValueChanged: (Float) -> Unit,
     ) {
+        val newValue = dragFloatImpl(label, value, speed, min, max, width)
+        if (newValue != value) onValueChanged(newValue)
+    }
+
+    /** Handles input for and draws a drag field, returning its new value. */
+    @PublishedApi
+    internal fun dragFloatImpl(label: String, value: Float, speed: Float, min: Float, max: Float, width: Float): Float {
         val id = idFor(label)
         val r = placeWithLabel(width, label)
         val click = clickPos
-        if (click != null && clicked(r)) {
-            activeId = id
+        if (click != null && press(id, r)) {
             dragStartX = click.x
             dragStartValue = value.toDouble()
-            // Lock the cursor so dragging isn't stopped by the screen edges
-            inputState.captureCursor(true)
+            captureCursor()
         }
-        if (activeId == id && inputState.isLeftClick) {
-            onValueChanged((dragStartValue + (inputState.cursorPos.x - dragStartX) * speed).toFloat().coerceIn(min, max))
-        }
-        if (activeId == id && !inputState.isLeftClick) {
-            activeId = 0
-            inputState.captureCursor(false)
-        }
+        val newValue =
+            if (held(id)) (dragStartValue + (inputState.cursorPos.x - dragStartX) * speed).toFloat().coerceIn(min, max)
+            else value
 
-        val highlighted = activeId == id || isHovered(r)
-        canvas.rect(
-            r, color(if (highlighted) Col.FieldHover else Col.Field),
-            borderColor = color(if (activeId == id) Col.BorderActive else Col.Border), borderWidth = 2f,
-        )
-        drawText(r, formatNumber(value), Align.Center)
+        drawFrame(r, isHovered(r), active = activeId == id)
+        drawText(r, formatNumber(newValue), Align.Center)
+        return newValue
     }
 
     // ---- Scrolling ----
@@ -753,8 +822,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Whether the focused field was declared this frame, so it can lose focus when it stops being drawn. */
     private var fieldSeen = false
 
-    @PublishedApi
-    internal var fieldSubmitted = false
+    /** Whether Enter was pressed in the focused field, until [takeSubmit] reads it. */
+    private var fieldSubmitted = false
 
     /**
      * Single-line text input: `textField("Expression", text) { text = it }`. Text that doesn't fit scrolls with the
@@ -768,17 +837,23 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         onSubmit: () -> Unit = {},
         onChange: (String) -> Unit,
     ) {
-        val edited = textFieldImpl(idFor(label), value, width, formatter, placeholder)
+        val edited = textFieldImpl(label, value, width, formatter, placeholder)
         if (edited !== value) onChange(edited)
-        if (fieldSubmitted) {
-            fieldSubmitted = false
-            onSubmit()
-        }
+        if (takeSubmit()) onSubmit()
+    }
+
+    /** True once after Enter was pressed in the focused field. */
+    @PublishedApi
+    internal fun takeSubmit(): Boolean {
+        val submitted = fieldSubmitted
+        fieldSubmitted = false
+        return submitted
     }
 
     /** Handles input for and draws a text field, returning the edited text ([value] itself if unchanged). */
     @PublishedApi
-    internal fun textFieldImpl(id: Int, value: String, width: Float, formatter: TextFormatter, placeholder: String): String {
+    internal fun textFieldImpl(label: String, value: String, width: Float, formatter: TextFormatter, placeholder: String): String {
+        val id = idFor(label)
         var text = value
         var layout = layoutText(text, formatter)
         // Grows with tall glyphs (e.g. big brackets), but never shorter than a line of plain text
@@ -789,24 +864,20 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val textX = inner.x0 - (if (focusedId == id) fieldScroll else 0f)
 
         val click = clickPos
-        if (click != null && clicked(r)) {
+        if (click != null && press(id, r)) {
             if (focusedId != id) {
                 focusedId = id
                 fieldScroll = 0f
             }
             fieldCursor = layout.indexAt(click.x.toFloat() - textX)
             fieldAnchor = fieldCursor
-            // Held to select by dragging
-            activeId = id
             fieldBlinkStart = Time.gameTime
         } else if (click != null && focusedId == id) {
             // Clicking anywhere else unfocuses
             focusedId = 0
         }
-        if (activeId == id) {
-            if (inputState.isLeftClick) fieldCursor = layout.indexAt(inputState.cursorPos.x.toFloat() - textX)
-            else activeId = 0
-        }
+        // Held to select by dragging
+        if (held(id)) fieldCursor = layout.indexAt(inputState.cursorPos.x.toFloat() - textX)
 
         val focused = focusedId == id
         if (focused) {
@@ -814,8 +885,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             // The text can change from elsewhere while focused
             fieldCursor = fieldCursor.coerceIn(0, text.length)
             fieldAnchor = fieldAnchor.coerceIn(0, text.length)
-            for (i in 0 until keyPresses.size) {
-                val edited = handleFieldKey(text, layout, keyPresses[i])
+            val presses = inputState.keyPresses
+            for (i in 0 until presses.size) {
+                val edited = handleFieldKey(text, layout, presses[i])
                 if (edited !== text) {
                     text = edited
                     layout = layoutText(text, formatter)
@@ -827,14 +899,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 text = replaceSelection(text, typed.toString())
                 layout = layoutText(text, formatter)
             }
-            if (keyPresses.isNotEmpty() || typed.isNotEmpty()) fieldBlinkStart = Time.gameTime
+            if (presses.isNotEmpty() || typed.isNotEmpty()) fieldBlinkStart = Time.gameTime
             scrollToCaret(layout, inner.width)
         }
 
-        canvas.rect(
-            r, color(if (focused || isHovered(r)) Col.FieldHover else Col.Field),
-            borderColor = color(if (focused) Col.BorderActive else Col.Border), borderWidth = 2f,
-        )
+        drawFrame(r, isHovered(r), active = focused)
         withClip(inner) {
             val x = inner.x0 - (if (focused) fieldScroll else 0f)
             // Centered, since in a row the field is as tall as the row
@@ -935,7 +1004,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     // ---- Panels ----
 
-    /** A panel's state across frames, plus what [endPanel] needs from [beginPanel]. */
+    /** A panel's position and size, kept across frames. */
     @PublishedApi
     internal class PanelState(val id: Int, val gripId: Int) {
         /** Set once it's been dragged out of the layout by its header, from then on it's at ([x], [y]). */
@@ -949,15 +1018,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         // This frame
         var rect = Rect(0f, 0f, 0f, 0f)
-        var body = rect
-        var bodyTop = 0f
         var fit = false
-        var resizable = false
         var background = -1
-        var prevWindow = 0
-        var prevLayer = 0
-        var prevClip = Canvas.NO_CLIP
-        var prevScope = 0
     }
 
     private val panels = MutableIntObjectMap<PanelState>()
@@ -975,35 +1037,37 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * it keeps the size it was dragged to. Contents are clipped to the panel.
      */
     inline fun panel(name: String, width: Float = 220f, height: Float = Fit, resizable: Boolean = true, block: () -> Unit) {
-        val panel = beginPanel(name, width, height, resizable)
-        try {
-            block()
-        } finally {
-            endPanel(panel)
+        val p = beginPanel(name, width, height)
+        val rect = p.rect
+        window(p.id, rect, if (p.floating) Z_PANEL else canvas.layer, gap = 0f) {
+            val body = panelHeader(p, name)
+            val bodyTop = body.y0
+            withId(p.id) { within(body, block = block) }
+            // Cuts moved the body's top down to below the last thing in it
+            endPanel(p, bodyTop, contentBottom = body.y0, resizable)
         }
+        // Takes up its room in the container only now, since a Fit panel's height wasn't known before
+        if (!p.floating) place(rect.width, rect.height)
     }
 
+    /** Moves or resizes panel [name] while it's being dragged, and works out its rect for this frame. */
     @PublishedApi
-    internal fun beginPanel(name: String, width: Float, height: Float, resizable: Boolean): PanelState {
+    internal fun beginPanel(name: String, width: Float, height: Float): PanelState {
         val id = idFor(name)
         val p = panels.getOrPut(id) { PanelState(id, childId(id, 0)) }
         val cursorX = inputState.cursorPos.x.toFloat()
         val cursorY = inputState.cursorPos.y.toFloat()
         // Moved before laying out so the panel doesn't lag a frame behind the mouse
-        if (activeId == id) {
-            if (inputState.isLeftClick) {
-                p.x = cursorX - grabX
-                p.y = cursorY - grabY
-            } else activeId = 0
+        if (held(id)) {
+            p.x = cursorX - grabX
+            p.y = cursorY - grabY
         }
         val space = space
         val x0 = if (p.floating) p.x else space.x0
         val y0 = if (p.floating) p.y else space.y0
-        if (activeId == p.gripId) {
-            if (inputState.isLeftClick) {
-                p.width = max(MIN_PANEL_SIZE, cursorX - grabX - x0)
-                p.height = max(MIN_PANEL_SIZE, cursorY - grabY - y0)
-            } else activeId = 0
+        if (held(p.gripId)) {
+            p.width = max(MIN_PANEL_SIZE, cursorX - grabX - x0)
+            p.height = max(MIN_PANEL_SIZE, cursorY - grabY - y0)
         }
 
         val w = if (p.width.isNaN()) width else p.width
@@ -1013,77 +1077,60 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val maxX = if (p.floating) x0 + w else space.x1
         val maxY = if (p.floating) y0 + screen.height else space.y1
         p.rect = Rect(x0, y0, min(x0 + w, maxX), if (p.fit) maxY else min(y0 + h, maxY))
-        p.resizable = resizable
-
-        p.prevWindow = currentWindow
-        p.prevLayer = canvas.layer
-        p.prevClip = canvas.clip
-        p.prevScope = scope
-        beginWindow(id, p.rect, if (p.floating) Z_PANEL else canvas.layer)
-        scope = id
-
-        // Drawn now so it's behind the contents, and resized in endPanel once a Fit panel knows its height
-        p.background = canvas.rect(p.rect, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 1f)
-        val inner = p.rect.copy()
-        val header = inner.cut(Side.Top, frameHeight)
-        val click = clickPos
-        if (click != null && clicked(header)) {
-            activeId = id
-            grabX = click.x.toFloat() - x0
-            grabY = click.y.toFloat() - y0
-            p.floating = true
-            p.x = x0
-            p.y = y0
-            p.width = p.rect.width
-            if (!p.fit) p.height = p.rect.height
-        }
-        canvas.rect(header, color(if (activeId == id) Col.FieldActive else Col.Field))
-        drawText(header.inset(padX, 0f), name)
-
-        p.body = inner.inset(padX, padY)
-        p.bodyTop = p.body.y0
-        // Like within(): contents that don't fit are cut off at the body's edge
-        canvas.clip = canvas.clip.intersect(p.body)
-        pushContainer(p.body, Side.Top, itemSpacing)
         return p
     }
 
+    /** Draws a panel's background and its header (which drags it), and returns the rect left for its contents. */
     @PublishedApi
-    internal fun endPanel(p: PanelState) {
-        popContainer()
+    internal fun panelHeader(p: PanelState, name: String): Rect {
+        val rect = p.rect
+        // Drawn now so it's behind the contents, and resized in endPanel once a Fit panel knows its height
+        p.background = canvas.rect(rect, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 1f)
+        val header = place(Rest, frameHeight)
+        val click = clickPos
+        if (click != null && press(p.id, header)) {
+            grabX = click.x.toFloat() - rect.x0
+            grabY = click.y.toFloat() - rect.y0
+            p.floating = true
+            p.x = rect.x0
+            p.y = rect.y0
+            p.width = rect.width
+            if (!p.fit) p.height = rect.height
+        }
+        canvas.rect(header, color(if (activeId == p.id) Col.FieldActive else Col.Field))
+        drawText(header.inset(padX, 0f), name)
+        return space.inset(padX, padY)
+    }
+
+    /**
+     * Fits a [Fit] panel's height to its contents, which went from [bodyTop] to [contentBottom] (plus a gap),
+     * and draws the resize grip.
+     */
+    @PublishedApi
+    internal fun endPanel(p: PanelState, bodyTop: Float, contentBottom: Float, resizable: Boolean) {
         val rect = p.rect
         if (p.fit) {
-            // How far the contents' cuts got, minus the gap after the last one
-            val contentBottom = if (p.body.y0 > p.bodyTop) p.body.y0 - itemSpacing else p.bodyTop
-            rect.y1 = contentBottom + padY
+            // Minus the gap after the last thing placed, if anything was
+            val bottom = if (contentBottom > bodyTop) contentBottom - itemSpacing else bodyTop
+            // Also shrinks the window registered for this panel, which hit-tests with this same rect
+            rect.y1 = bottom + padY
         }
         canvas.setRect(p.background, rect)
-        // Back to the whole panel, since the grip sits outside the body
-        canvas.clip = rect
+        if (!resizable) return
 
-        if (p.resizable) {
-            val size = 12f
-            val grip = Rect(rect.x1 - size, rect.y1 - size, rect.x1, rect.y1)
-            val click = clickPos
-            if (click != null && clicked(grip)) {
-                activeId = p.gripId
-                // Offset from the corner, so the corner doesn't jump to the mouse
-                grabX = click.x.toFloat() - rect.x1
-                grabY = click.y.toFloat() - rect.y1
-            }
-            val dot = color(if (activeId == p.gripId || isHovered(grip)) Col.BorderActive else Col.Border)
-            // Three dots making a triangle in the corner
-            canvas.circle(rect.x1 - 3f, rect.y1 - 3f, 1.5f, dot)
-            canvas.circle(rect.x1 - 7f, rect.y1 - 3f, 1.5f, dot)
-            canvas.circle(rect.x1 - 3f, rect.y1 - 7f, 1.5f, dot)
+        val size = 12f
+        val grip = Rect(rect.x1 - size, rect.y1 - size, rect.x1, rect.y1)
+        val click = clickPos
+        if (click != null && press(p.gripId, grip)) {
+            // Offset from the corner, so the corner doesn't jump to the mouse
+            grabX = click.x.toFloat() - rect.x1
+            grabY = click.y.toFloat() - rect.y1
         }
-
-        currentWindow = p.prevWindow
-        canvas.layer = p.prevLayer
-        canvas.clip = p.prevClip
-        scope = p.prevScope
-        // Takes up its room in the container only now, since a Fit panel's height wasn't known before
-        if (!p.floating) place(rect.width, rect.height)
+        val dot = color(if (activeId == p.gripId || isHovered(grip)) Col.BorderActive else Col.Border)
+        // Three dots making a triangle in the corner
+        canvas.circle(rect.x1 - 3f, rect.y1 - 3f, 1.5f, dot)
+        canvas.circle(rect.x1 - 7f, rect.y1 - 3f, 1.5f, dot)
+        canvas.circle(rect.x1 - 3f, rect.y1 - 7f, 1.5f, dot)
     }
 
     // ---- Drag and drop: act on the last item, like ImGui's BeginDragDropSource/Target ----
@@ -1098,9 +1145,8 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * `text(name); dragSource(name, handle)`.
      */
     fun dragSource(label: String, payload: Any) {
-        if (clicked(item)) {
-            // Being active blocks hover and clicks on other widgets, and makes the scene ignore the mouse
-            activeId = idFor(label)
+        // Being active blocks hover and clicks on other widgets, and makes the scene ignore the mouse
+        if (press(idFor(label), item)) {
             dragPayload = payload
             dragLabel = label
         }
@@ -1135,11 +1181,17 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun begin(width: Float, height: Float) {
         canvas.begin()
         theme.colors.copyInto(colors)
+        colorStack.clear()
+        font = fonts.default
+        fontSize = defaultFontSize
         idCounts.clear()
         scope = 0
         screen = Rect(0f, 0f, width, height)
         containers.clear()
         pushContainer(screen.copy(), Side.Top, itemSpacing)
+
+        clickPos = inputState.leftPressPos
+        scrollDelta = inputState.frameScroll.y.toFloat()
 
         // Last frame's windows are kept for hit-testing, and the list from the one before is reused
         val reused = lastWindows
@@ -1175,18 +1227,20 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         unhandledClick = clickPos.takeIf { clickedWindow == 0 && activeId == 0 }
         clickPos = null
         scrollDelta = 0f
-        // Released here rather than in dragSource so drop targets see the payload on the release frame
-        // regardless of draw order, and a source that stopped being drawn can't leave the drag stuck
-        if (dragPayload != null && !inputState.isLeftClick) {
+        // Whatever was held is released here rather than by each widget, so drop targets see the payload on the
+        // release frame regardless of draw order, and a widget that stopped being drawn can't stay active
+        if (!inputState.isLeftClick) {
+            activeId = 0
             dragPayload = null
             dragLabel = null
-            activeId = 0
+        }
+        if (captureId != 0 && activeId != captureId) {
+            inputState.captureCursor(false)
+            captureId = 0
         }
         wantsMouse = hoveredWindow != 0 || activeId != 0
         if (!fieldSeen) focusedId = 0
         fieldSeen = false
-        keyPresses.clear()
-        inputState.textInput.clear()
     }
 
     companion object {

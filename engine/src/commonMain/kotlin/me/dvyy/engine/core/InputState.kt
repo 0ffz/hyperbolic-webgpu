@@ -10,22 +10,36 @@ abstract class InputState {
         protected set
     var cursorDelta: Vec2<Px> = Vec2()
         protected set
+    /** Wheel movement of the latest scroll event. */
     var cursorScroll: Vec2<Px> = Vec2()
+        protected set(value) {
+            field = value
+            frameScroll += value
+        }
     var isLeftClick: Boolean = false
-        protected set
+        protected set(value) {
+            if (value && !field) leftPressPos = cursorPos
+            field = value
+        }
     var isRightClick: Boolean = false
         protected set
     var isMiddleClick: Boolean = false
         protected set
 
-    //    var released: Boolean = true
-//        protected set
-//    var started: Boolean = true
-//        protected set
-    val events = MutableObjectList<InputEvent>()
+    // ---- Accumulated since the last frame, cleared by endFrame() once the frame's update has read them ----
 
-    /** Key presses (including held-key repeats) since the last [Engine.processEvents]. */
+    /** Where the left button was last pressed since the last frame, null if it wasn't. */
+    var leftPressPos: Vec2<Px>? = null
+        private set
+
+    /** Total wheel movement since the last frame. */
+    var frameScroll: Vec2<Px> = Vec2()
+        private set
+
+    /** Key presses (including held-key repeats) since the last frame. */
     val keyPresses = MutableObjectList<KeyPress>()
+
+    val events = MutableObjectList<InputEvent>()
 
     /**
      * Hides and locks the cursor while true, so [cursorPos] keeps changing past the window edges (e.g. while
@@ -43,9 +57,17 @@ abstract class InputState {
 
     /**
      * Text typed since the last frame, as characters rather than keys (so Shift+9 is "(" on a US layout).
-     * Read by whatever has keyboard focus, then cleared by the UI each frame.
+     * Read by whatever has keyboard focus.
      */
     val textInput = StringBuilder()
+
+    /** Clears what was accumulated since the last frame, called by [Engine.update] after the frame's update. */
+    fun endFrame() {
+        leftPressPos = null
+        frameScroll = Vec2()
+        keyPresses.clear()
+        textInput.clear()
+    }
 
     /** Adds a typed Unicode [codepoint] to [textInput], ignoring control characters. */
     fun receiveText(codepoint: Int) {

@@ -1,7 +1,6 @@
 package me.dvyy.hyperbolic.model.construction
 
 import me.dvyy.engine.core.Scene
-import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.construction.Expressions.invoke
@@ -14,7 +13,6 @@ import me.dvyy.hyperbolic.model.primitive.Primitive
 import kotlin.math.abs
 
 class Tools(
-    val gui: TinyGUI,
     val viewport: Viewport,
     val construction: Construction,
 ) {
@@ -37,9 +35,10 @@ class Tools(
         return closest
     }
 
+    /** Applies the current tool to [click], a click this frame that the GUI didn't take, if any. */
     context(scene: Scene)
-    fun update() {
-        gui.unhandledClick?.let { click ->
+    fun update(click: Vec2<Px>?) {
+        if (click != null) run {
             fun pick(count: Int, onSelected: (List<Var<HyperbolicPoint>>) -> Unit) {
                 val nearby = pointNear(click) ?: return
                 construction.select(nearby)
@@ -51,8 +50,8 @@ class Tools(
             when (currentTool) {
                 // Dragging the new point right away lets press-and-drag place it where the mouse is released
                 Tool.Move -> {
-                    val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@let
-                    val clickHyp = viewport.pxToHyperbolic(click) ?: return@let
+                    val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@run
+                    val clickHyp = viewport.pxToHyperbolic(click) ?: return@run
                     var handle: Var<*>? = pointNear(click)
                     var minDist = Double.MAX_VALUE
                     // Point near always takes priority, if none were found then find closest SDF
@@ -64,7 +63,7 @@ class Tools(
                         }
                     }
                     //TODO handle drag of entire plane when no shape found
-                    if (handle == null) return@let
+                    if (handle == null) return@run
                     val originalState = construction.state
                     dragCallback = callback@{ pos ->
                         val transformation = LorentzMatrix.translation(dragStartLocation, pos)
@@ -73,7 +72,7 @@ class Tools(
                 }
 
                 Tool.Point -> {
-                    val pt = viewport.pxToHyperbolic(click) ?: return@let
+                    val pt = viewport.pxToHyperbolic(click) ?: return@run
                     construction.freePoint(pt)
                 }
 
@@ -91,7 +90,7 @@ class Tools(
                     construction.forEach<Primitive.Triangle> { h, name, constructed ->
                         triangle = h
                     }
-                    triangle ?: return@let
+                    triangle ?: return@run
 
                     construction.add("ccw", Expressions.transform(0f.lit))
                 }

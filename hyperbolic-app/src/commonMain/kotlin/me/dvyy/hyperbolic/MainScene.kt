@@ -50,7 +50,7 @@ fun Scene.hyperbolicGeometryScene() {
     uiRenderer.setupUiRenderPass()
 
     val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
-    val tools = Tools(gui, viewport, construction)
+    val tools = Tools(viewport, construction)
 
     onUpdate {
         viewport.update(windowSize)
@@ -81,7 +81,7 @@ fun Scene.hyperbolicGeometryScene() {
                 constructionPanel(construction)
             }
 
-            tools.update()
+            tools.update(gui.unhandledClick)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.
             if (!engine.inputState.isLeftClick) construction.commit()
@@ -103,19 +103,15 @@ fun Scene.hyperbolicGeometryScene() {
         }
     }
     input {
+        // The GUI reads clicks, scrolling and key presses from the input state itself
         onKeyPress { press ->
-            gui.withKeyPress(press)
             if (gui.wantsKeyboard) return@onKeyPress
             // undo/redo
             if (press.primary && press.key == "z") {
                 if (press.shift) construction.redo() else construction.undo()
             }
         }
-        onCursorClick {
-            if (isLeftClick) gui.withClick(cursorPos)
-        }
         onScroll {
-            gui.withScroll(cursorScroll.y.toFloat())
             if (gui.wantsMouse) return@onScroll
             viewport.zoom(-cursorScroll.y)
         }

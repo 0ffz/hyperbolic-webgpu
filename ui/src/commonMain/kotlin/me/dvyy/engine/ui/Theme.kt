@@ -26,7 +26,6 @@ enum class Col {
 
 /** A partial set of [Col] overrides, applied with [TinyGUI.withStyle]. Define once, not per frame. */
 class Style internal constructor(private val overrides: Array<Color?>) {
-    @PublishedApi
     internal fun applyTo(colors: Array<Color>) {
         for (i in overrides.indices) overrides[i]?.let { colors[i] = it }
     }

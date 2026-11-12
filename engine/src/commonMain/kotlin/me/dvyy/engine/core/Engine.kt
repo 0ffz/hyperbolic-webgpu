@@ -65,15 +65,19 @@ class Engine(
         windowSize = size
     }
 
+    /** Number of [InputState.keyPresses] already sent to scenes, since they're kept until the end of the frame. */
+    private var dispatchedKeyPresses = 0
+
     fun processEvents() {
         inputState.events.forEach { event ->
             scenes.forEach { it.onInput[event]?.invoke(inputState) }
         }
         inputState.events.clear()
-        inputState.keyPresses.forEach { press ->
-            scenes.forEach { it.onKeyPress?.invoke(inputState, press) }
+        val presses = inputState.keyPresses
+        for (i in dispatchedKeyPresses until presses.size) {
+            scenes.forEach { it.onKeyPress?.invoke(inputState, presses[i]) }
         }
-        inputState.keyPresses.clear()
+        dispatchedKeyPresses = presses.size
     }
 
     fun update(currentTimeMillis: Long) {
@@ -84,6 +88,8 @@ class Engine(
         scenes.forEach {
             it.onUpdate.forEach { it(updateContext) }
         }
+        inputState.endFrame()
+        dispatchedKeyPresses = 0
         AppDispatchers.Sync.executeDispatchedTasks()
         AppDispatchers.Backend.executeDispatchedTasks()
         with(RenderStage(wgpuContext.device)) {

@@ -87,17 +87,6 @@ class Canvas(@PublishedApi internal val quads: StorageBuffer<UiQuad>) {
         layers[index] = layer
     }
 
-    fun textWidth(text: String, font: Font, size: Float) = textWidth(text, 0, text.length, font, size)
-
-    /** Width of the characters of [text] from [start] until [end], without making a substring. */
-    fun textWidth(text: String, start: Int, end: Int, font: Font, size: Float): Float {
-        var width = 0.0
-        for (i in start until end) width += font.glyph(text[i])?.advance ?: 0.0
-        return width.toFloat() * size
-    }
-
-    fun lineHeight(font: Font, size: Float) = font.metrics.lineHeight.toFloat() * size
-
     /** Draws [text] with its top-left at ([x], [y]), one quad per visible glyph. */
     fun text(x: Float, y: Float, text: String, font: Font, size: Float, color: Color) =
         text(x, y, text, 0, text.length, font, size, color)
