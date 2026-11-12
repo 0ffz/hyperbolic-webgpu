@@ -9,7 +9,6 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.resources.load
 import me.dvyy.engine.ui.text.MSDFAtlas
 import me.dvyy.generated.shaders.UiQuad
-import me.dvyy.ui.generated.resources.Res
 
 class UiResources(
     val gpu: GPUResourceManager,
@@ -17,10 +16,10 @@ class UiResources(
 ) : ResourceScope {
     private val json = Json { ignoreUnknownKeys = true }
     val fonts = load {
-        val data = Res.readBytes("files/atlas.json")
+        val data = readResource("ui/atlas.json")
         Fonts(json.decodeFromString(MSDFAtlas.serializer(), data.decodeToString()))
     }
-    val texture = gpu.texture("files/atlas.png", Res::readBytes)
+    val texture = gpu.texture("ui/atlas.png", ::readResource)
     val sampler = gpu.sampler(SamplerDescriptor(minFilter = GPUFilterMode.Linear, magFilter = GPUFilterMode.Linear))
 
     val primitiveQuadData = gpu.storageBuffer(UiQuad, 16384)
