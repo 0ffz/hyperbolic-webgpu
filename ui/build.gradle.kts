@@ -1,7 +1,6 @@
 plugins {
     id("kmp-library")
     alias(miaLibs.plugins.kotlinx.serialization)
-    alias(libs.plugins.kotlin.compose)
 }
 
 kotlin {

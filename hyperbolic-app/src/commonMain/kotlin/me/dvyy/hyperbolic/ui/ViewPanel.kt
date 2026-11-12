@@ -14,7 +14,7 @@ import me.dvyy.hyperbolic.editor.Viewport
 private var sampleText = "pi times a long piece of text"
 
 fun TinyGUI.viewPanel(viewport: Viewport) {
-    panel("View", resizable = true) {
+    panel("View") {
         val projections = viewport.projections
         combo(
             "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),

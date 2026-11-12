@@ -23,45 +23,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
  */
-/*
-This file is a derivative work of Clay (https://github.com/nicbarker/clay) and inherits its license:
-
-zlib/libpng license
-
-Copyright (c) 2024 Nic Barker
-
-This software is provided 'as-is', without any express or implied warranty.
-In no event will the authors be held liable for any damages arising from the
-use of this software.
-
-Permission is granted to anyone to use this software for any purpose,
-including commercial applications, and to alter it and redistribute it
-freely, subject to the following restrictions:
-
-    1. The origin of this software must not be misrepresented; you must not
-    claim that you wrote the original software. If you use this software in a
-    product, an acknowledgment in the product documentation would be
-    appreciated but is not required.
-
-    2. Altered source versions must be plainly marked as such, and must not
-    be misrepresented as being the original software.
-
-    3. This notice may not be removed or altered from any source
-    distribution.
- */
 package me.dvyy.engine.ui
 
-import androidx.collection.MutableIntFloatMap
 import androidx.collection.MutableIntIntMap
+import androidx.collection.MutableIntObjectMap
 import androidx.collection.MutableObjectList
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.InputState
 import me.dvyy.engine.core.KeyPress
-import me.dvyy.engine.ui.text.Font
-import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
+import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.engine.ui.text.Font
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
@@ -70,10 +44,13 @@ import kotlin.math.round
  * A very simple immediate-mode UI system that emits directly to [UiQuad][me.dvyy.generated.shaders.UiQuad]s.
  * The full UI is evaluated every frame to avoid needing to track changes.
  *
- * Layout works like [Clay](https://github.com/nicbarker/clay): widgets declare a tree of [box]es with [Sizing]
- * rules, which [Layout] sizes and positions once the frame's tree is complete. Widgets still draw right away,
- * relative to their box, and [Canvas] moves the quads into place afterwards. Since a widget's final rect isn't
- * known while it's being declared, hovering and clicks are hit-tested against the previous frame's layout.
+ * Layout is [RectCut](https://halt.software/p/rectcut-for-dead-simple-ui-layouts): the current container is a
+ * [Rect] plus a [Side], and each widget [place]s itself by cutting its size off that side. A widget's rect is
+ * known the moment it's declared, so it handles input and draws right away, against this frame's positions.
+ * Sizes flow down only: a container never asks its children how big they are.
+ *
+ * Overlapping things (panels, popups) are "windows". The window under the mouse is picked from last frame's
+ * windows, and only widgets in that window can be hovered or clicked, like ImGui's HoveredWindow.
  *
  * A lot of this code is recreating logic from the excellent [Dear ImGUI](https://github.com/ocornut/imgui/),
  * we just can't use it directly because it's hard to compile for Wasm or JS with Kotlin.
@@ -83,19 +60,11 @@ import kotlin.math.round
 class TinyGUI(val res: UiResources, val inputState: InputState) {
     val canvas = Canvas(res.primitiveQuadData)
 
-    /** This frame's layout, and last frame's (finished) one for hit-testing, swapped each frame. */
-    @PublishedApi
-    internal var layout = Layout()
-    private var lastLayout = Layout()
-
     /** Space between a framed widget's edge and its contents. */
     var padX = 4f
     var padY = 4f
 
-    /** [padX]/[padY] as a [Padding]. */
-    val framePadding get() = Padding.xy(padX, padY)
-
-    /** Default gap between children of [row]s, [column]s and panels. */
+    /** Default gap between things placed in a container. */
     var itemSpacing = 4f
 
     /** Base colors, which every frame starts from. */
@@ -133,19 +102,21 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         }
     }
 
-    /** Click received since the last frame, until a widget consumes it. */
+    // ---- Input, set by the scene between frames ----
+
+    /** Click received since the last frame. */
     var clickPos: Vec2<Px>? = null
 
     fun withClick(position: Vec2<Px>) {
         clickPos = position
     }
 
-    /** Widget currently being interacted with (e.g. a slider being dragged), kept across frames. 0 when none. */
-    var activeId = 0
+    /** Mouse wheel movement since the last frame, until a [scroll] area uses it. */
+    var scrollDelta = 0f
 
-    /** True when the last frame's GUI was hovered or is being dragged, so the scene should ignore the mouse. */
-    var wantsMouse = false
-        private set
+    fun withScroll(delta: Float) {
+        scrollDelta += delta
+    }
 
     /** Key presses since the last frame, for the focused [textField]. */
     private val keyPresses = MutableObjectList<KeyPress>()
@@ -154,8 +125,15 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         keyPresses += press
     }
 
+    /** Widget currently being interacted with (e.g. a slider being dragged), kept across frames. 0 when none. */
+    var activeId = 0
+
     /** Text field being typed into, kept across frames. 0 when none. */
     var focusedId = 0
+        private set
+
+    /** True when the last frame's GUI was hovered or is being dragged, so the scene should ignore the mouse. */
+    var wantsMouse = false
         private set
 
     /** True while a text field is focused, so the scene should ignore key presses (ImGui's WantCaptureKeyboard). */
@@ -201,179 +179,236 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     /** Height of widgets with a frame around a line of text, e.g. buttons and drag fields. */
     val frameHeight get() = lineHeight + 2 * padY
 
-    // ---- Element identity, like Clay's CLAY_ID macros ----
+    // ---- Ids, for widgets that keep state between frames ----
 
+    /** Id that [idFor] hashes labels with, so e.g. two panels can each have an "x" field. Set with [withId]. */
     @PublishedApi
-    internal val idCounts = MutableIntIntMap()
+    internal var scope = 0
+    private val idCounts = MutableIntIntMap()
 
     /**
-     * Id for an element or widget named [label], like Clay's `CLAY_SID_LOCAL`: hashed with the id of the closest
-     * enclosing box that has one (see [box]'s `id`), so e.g. two panels can each have an "x" field.
-     * Clay seeds with the open element's id even when it only has a generated one (from its index among its siblings),
-     * so we skip those to keep ids from shifting when siblings come and go.
-     *
-     * Clay reports two elements with the same id as an error, we instead number the repeats, like `CLAY_SIDI_LOCAL`.
-     * The number depends on call order though, so give items of dynamic lists their own id, e.g.
-     * `row(id = idFor(item.name)) { dragFloat("x", ...) }`, or the widgets after one that disappears take over its state.
+     * Id for a widget named [label] in the current [scope]. Repeats of a label get numbered, but that depends on
+     * call order, so give items of dynamic lists their own scope: `withId(item.name) { dragFloat("x", ...) }`.
+     * Only widgets with state (focus, dragging, open/closed) need ids, plain buttons don't.
      */
     fun idFor(label: String): Int {
-        val scope = layout.currentScope
-        val base = ElementIds.hashString(label, scope)
-        val n = idCounts.getOrDefault(base, 0)
-        idCounts[base] = n + 1
-        return if (n == 0) base else ElementIds.hashStringWithOffset(label, n, scope)
+        // FNV-1a
+        var hash = scope xor -0x7ee3623b
+        for (char in label) hash = (hash xor char.code) * 16777619
+        val n = idCounts.getOrDefault(hash, 0)
+        idCounts[hash] = n + 1
+        return if (n == 0) nonZero(hash) else childId(hash, n)
     }
 
-    /** Id for the [index]-th of several elements named [label], like Clay's `CLAY_SIDI_LOCAL`. Not numbered on repeats. */
-    fun idFor(label: String, index: Int): Int = ElementIds.hashStringWithOffset(label, index, layout.currentScope)
+    /** Id for the [index]-th part of widget [parent], e.g. a panel's resize grip. */
+    fun childId(parent: Int, index: Int): Int {
+        var hash = (parent * 31 + index) * -0x61c88647
+        hash = hash xor (hash ushr 15)
+        return nonZero(hash)
+    }
 
-    /** Id for the [index]-th child of element [parent] that has no name of its own, like Clay's generated ids. */
-    fun childId(parent: Int, index: Int): Int = ElementIds.hashNumber(index, parent)
+    private fun nonZero(hash: Int) = if (hash == 0) 1 else hash
 
-    // ---- Interaction, against the previous frame's layout ----
-
-    /** Topmost widget under the cursor, regardless of [activeId]. 0 when none. */
-    var hoveredId = 0
-        private set
-
-    /** Topmost widget under this frame's [clickPos]. 0 when none. */
-    @PublishedApi
-    internal var clickedId = 0
-
-    /**
-     * Topmost node with an id under [pos] in the last frame's layout, like the first of Clay's `pointerOverIds`.
-     * Only the visible part of a node can be hit, e.g. not text scrolled out of a field.
-     */
-    private fun hitTest(pos: Vec2<Px>): Int {
-        val px = pos.x.toFloat()
-        val py = pos.y.toFloat()
-        val l = lastLayout
-        var top = Layout.NONE
-        // Drawn on top: a higher ranked tree, or later in the same one
-        for (n in 0 until l.count) {
-            if (l.id[n] != 0 && l.contains(n, px, py) && (top == Layout.NONE || l.rank[n] >= l.rank[top])) top = n
+    /** Scopes the ids of widgets in [block] by [id], like ImGui's PushID/PopID. */
+    inline fun withId(id: Int, block: () -> Unit) {
+        val prev = scope
+        scope = id
+        try {
+            block()
+        } finally {
+            scope = prev
         }
-        return if (top == Layout.NONE) 0 else l.id[top]
     }
 
-    /**
-     * Where element [id] was last frame (0 if it wasn't drawn), like Clay's `Clay_GetElementData`.
-     * For widgets that turn the mouse position into a value, since this frame's layout isn't known yet.
-     */
-    fun lastX(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.x[it] }
-    fun lastY(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.y[it] }
-    fun lastWidth(id: Int): Float = lastLayout.find(id).let { if (it == Layout.NONE) 0f else lastLayout.width[it] }
-
-    /** True if the mouse is over widget [id] (and nothing on top of it), and no other widget is being dragged. */
-    fun isHovered(id: Int) = activeId == 0 && hoveredId == id
-
-    /**
-     * True if this frame's click landed on widget [id], like Clay's `Clay_Hovered()` with a `PRESSED_THIS_FRAME` pointer.
-     * Only the topmost widget is hit, so no other widget sees the same click.
-     */
-    fun clicked(id: Int): Boolean = activeId == 0 && clickPos != null && clickedId == id
+    inline fun withId(label: String, block: () -> Unit) = withId(idFor(label), block)
 
     // ---- Layout ----
 
     @PublishedApi
-    internal fun openNode(
-        id: Int, width: Sizing, height: Sizing, direction: Direction,
-        padding: Padding, gap: Float, alignX: Align, alignY: Align,
-        color: Color, borderColor: Color, borderWidth: Float, radius: Float,
-        floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
-        wrap: Boolean = false, floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start,
-        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f, zIndex: Int = 0,
-    ): Int {
-        val n = layout.open(
-            id, width, height, direction == Direction.HORIZONTAL, padding, gap, alignX, alignY,
-            floatAttach, floatX, floatY, wrap, floatAlignX.factor, floatAlignY.factor, clip, scrollX, scrollY, zIndex,
-        )
-        canvas.anchor = n
-        // Drawn before the children, so it's their background
-        canvas.fill(n, color, radius, borderColor, borderWidth)
-        return n
+    internal class Container(val rect: Rect, var side: Side, val gap: Float)
+
+    @PublishedApi
+    internal val containers = ArrayList<Container>()
+
+    @PublishedApi
+    internal fun pushContainer(rect: Rect, side: Side, gap: Float) {
+        containers += Container(rect, side, gap)
     }
 
     @PublishedApi
-    internal fun closeNode() {
-        layout.close()
-        canvas.anchor = layout.current
+    internal fun popContainer() {
+        containers.removeAt(containers.lastIndex)
+    }
+
+    /** Whole screen, the root container's rect at the start of the frame. */
+    var screen = Rect(0f, 0f, 0f, 0f)
+        private set
+
+    /** Space left in the current container, e.g. to wrap text to its width. */
+    val space: Rect get() = containers.last().rect
+
+    /** Rect of the last thing [place]d (or row/column), e.g. for [dragSource]. Like ImGui's last item. */
+    var item = Rect(0f, 0f, 0f, 0f)
+
+    /**
+     * Cuts a [width] x [height] slot off the current container's side and returns it. Only the size along that
+     * side is used: across it, the slot takes the container's whole extent. [Rest] takes whatever is left.
+     * A slot that doesn't fit keeps its size and sticks out of the container, which clips it (see [within]).
+     */
+    fun place(width: Float, height: Float): Rect {
+        val c = containers.last()
+        val size = if (c.side.horizontal) width else height
+        // Rounded so text and edges stay on whole pixels
+        val r = c.rect.cut(c.side, round(size))
+        c.rect.cut(c.side, c.gap)
+        check(r.width.isFinite() && r.height.isFinite()) { "Rest has no size inside a scroll area, give it a size" }
+        item = r
+        return r
     }
 
     /**
-     * Layout node containing [block], like Clay's `CLAY()` element or Compose's `Box`/`Row`/`Column`.
-     * Children are laid out along [direction], [gap] apart (Clay's `childGap`), inside [padding], and
-     * aligned by [alignX]/[alignY] in any leftover space (`childAlignment`). While in [block], drawing on [canvas]
-     * is relative to this box. Returns the node's index.
+     * Lays out [block] inside [rect], placing things from [side] [gap] apart. Cuts shrink [rect], which is how
+     * callers like [scroll] tell how much of it was used. Also the escape hatch for laying out inside any rect.
      *
-     * Give it an [id] (see [idFor]) to make it hit-testable, which also blocks clicks to things underneath, and to
-     * scope the ids of widgets inside it.
-     *
-     * A horizontal box can [wrap] its children onto new lines (also [gap] apart) when they don't fit its width,
-     * which only makes sense when that width comes from elsewhere, e.g. [Sizing.Grow]. Its children can't Grow.
-     *
-     * A box can [clip] whatever of its children falls outside it, and scroll them by [scrollX]/[scrollY]. Its
-     * children then don't count towards its fit size, so give it a size from elsewhere.
-     *
-     * Like Clay's `floating`, a [floatAttach] other than [Layout.NONE] takes the box out of the flow and positions it
-     * relative to that node ([Layout.PARENT] for its parent, [Layout.ROOT] for the screen): [floatAlignX]/[floatAlignY]
-     * of the way across both, then moved by [floatX]/[floatY]. It's drawn on top of everything outside it (unless
-     * another floating box has a higher [zIndex]), isn't clipped by its parent, and its Grow sizes are those of the
-     * node it's attached to.
+     * Whatever doesn't fit in [rect] is clipped, so it's cut off at the edge rather than drawn over its neighbours.
      */
-    inline fun box(
-        width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit,
-        direction: Direction = Direction.HORIZONTAL,
-        padding: Padding = Padding.None, gap: Float = 0f,
-        alignX: Align = Align.Start, alignY: Align = Align.Start,
-        color: Color = Colors.transparent, borderColor: Color = Colors.transparent,
-        borderWidth: Float = 0f, radius: Float = 4f,
-        id: Int = 0, wrap: Boolean = false,
-        clip: Boolean = false, scrollX: Float = 0f, scrollY: Float = 0f,
-        floatAttach: Int = Layout.NONE, floatX: Float = 0f, floatY: Float = 0f,
-        floatAlignX: Align = Align.Start, floatAlignY: Align = Align.Start, zIndex: Int = 0,
-        block: () -> Unit = {},
-    ): Int {
-        val n = openNode(
-            id, width, height, direction, padding, gap, alignX, alignY, color, borderColor, borderWidth, radius,
-            floatAttach, floatX, floatY, wrap, floatAlignX, floatAlignY, clip, scrollX, scrollY, zIndex,
-        )
+    inline fun within(rect: Rect, side: Side = Side.Top, gap: Float = itemSpacing, block: () -> Unit) {
+        // Copied first, since cutting shrinks rect
+        withClip(rect.copy()) {
+            pushContainer(rect, side, gap)
+            try {
+                block()
+            } finally {
+                popContainer()
+            }
+        }
+    }
+
+    /** Places children left to right. In a row, give it a [width], since it would otherwise take the rest. */
+    inline fun row(width: Float = Rest, height: Float = frameHeight, gap: Float = itemSpacing, block: () -> Unit) {
+        val r = place(width, height)
+        val bounds = r.copy()
+        within(r, Side.Left, gap, block)
+        item = bounds
+    }
+
+    /** Places children top to bottom. In a column, give it a [height], since it would otherwise take the rest. */
+    inline fun column(width: Float = Rest, height: Float = Rest, gap: Float = itemSpacing, block: () -> Unit) {
+        val r = place(width, height)
+        val bounds = r.copy()
+        within(r, Side.Top, gap, block)
+        item = bounds
+    }
+
+    /**
+     * Places [block]'s widgets from the far side of the current container: the right of a row, the bottom of a column.
+     * The first one placed is outermost. Place these before anything sized [Rest], which would take their space.
+     */
+    inline fun end(block: () -> Unit) {
+        val c = containers.last()
+        val side = c.side
+        c.side = side.opposite
         try {
             block()
         } finally {
-            closeNode()
+            c.side = side
         }
-        return n
     }
 
-    /** [box] laying children out left to right, vertically centered by default. */
-    inline fun row(
-        width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit, gap: Float = itemSpacing,
-        alignX: Align = Align.Start, alignY: Align = Align.Center,
-        padding: Padding = Padding.None, color: Color = Colors.transparent, id: Int = 0, wrap: Boolean = false,
-        block: () -> Unit,
-    ) = box(
-        width, height, Direction.HORIZONTAL, padding, gap, alignX, alignY, color, id = id, wrap = wrap, block = block,
-    )
-
-    /** [box] laying children out top to bottom. */
-    inline fun column(
-        width: Sizing = Sizing.Fit, height: Sizing = Sizing.Fit, gap: Float = itemSpacing,
-        alignX: Align = Align.Start, alignY: Align = Align.Start,
-        padding: Padding = Padding.None, color: Color = Colors.transparent, id: Int = 0,
-        block: () -> Unit,
-    ) = box(
-        width, height, Direction.VERTICAL, padding, gap, alignX, alignY, color, id = id, block = block,
-    )
-
-    /** Takes up all leftover space, e.g. to push the widgets after it to the end of a row. */
-    fun spacer() = box(Sizing.Grow, Sizing.Grow)
-
-    // ---- Drawing, relative to the current box ----
-
-    fun drawRect(x: Float, y: Float, width: Float, height: Float, color: Color, borderColor: Color = color, borderWidth: Float = 0f) {
-        canvas.rect(x, y, width, height, color, borderColor = borderColor, borderWidth = borderWidth)
+    /** Moves the left edge of the current container in by [amount] for [block], like ImGui's Indent. */
+    inline fun indent(amount: Float = 2 * padX, block: () -> Unit) {
+        val rect = containers.last().rect
+        rect.x0 += amount
+        try {
+            block()
+        } finally {
+            rect.x0 -= amount
+        }
     }
+
+    /** Cuts quads drawn in [block] (and hit-testing) off outside [rect], within the current clip. */
+    inline fun withClip(rect: Rect, block: () -> Unit) {
+        val prev = canvas.clip
+        canvas.clip = prev.intersect(rect)
+        try {
+            block()
+        } finally {
+            canvas.clip = prev
+        }
+    }
+
+    // ---- Windows and interaction ----
+
+    /** Something that's hit-tested as a whole, so things under it can't be hovered or clicked. */
+    private class Window(val id: Int, val rect: Rect, val layer: Int)
+
+    /** This frame's windows, and last frame's for hit-testing, swapped each frame. */
+    private var windows = ArrayList<Window>()
+    private var lastWindows = ArrayList<Window>()
+
+    /** Window being declared, 0 for the screen itself. */
+    @PublishedApi
+    internal var currentWindow = 0
+
+    /** Topmost window under the cursor / this frame's click, 0 when none. */
+    private var hoveredWindow = 0
+    private var clickedWindow = 0
+
+    /** Topmost of last frame's windows at ([x], [y]): the highest layer, then the one declared last. */
+    private fun windowAt(x: Float, y: Float): Int {
+        var top: Window? = null
+        for (w in lastWindows) if (w.rect.contains(x, y) && (top == null || w.layer >= top.layer)) top = w
+        return top?.id ?: 0
+    }
+
+    @PublishedApi
+    internal fun beginWindow(id: Int, rect: Rect, layer: Int) {
+        windows += Window(id, rect, layer)
+        currentWindow = id
+        canvas.layer = layer
+        // Windows aren't clipped by whatever they're declared in, so a popup isn't cut off by its panel
+        canvas.clip = rect
+    }
+
+    /**
+     * Lays out [block] in [rect] as window [id]: drawn on [layer] and on top of earlier windows on the same layer,
+     * and blocking the mouse from what's below it. For popups, see [combo].
+     */
+    inline fun window(id: Int, rect: Rect, layer: Int, gap: Float = itemSpacing, block: () -> Unit) {
+        val prevWindow = currentWindow
+        val prevLayer = canvas.layer
+        val prevClip = canvas.clip
+        beginWindow(id, rect, layer)
+        try {
+            within(rect.copy(), Side.Top, gap, block)
+        } finally {
+            currentWindow = prevWindow
+            canvas.layer = prevLayer
+            canvas.clip = prevClip
+        }
+    }
+
+    private fun inClip(x: Float, y: Float) = canvas.clip.contains(x, y)
+
+    /** True if the mouse is over [r] in the current window, even while something is active (e.g. for drop targets). */
+    fun mouseOver(r: Rect): Boolean {
+        val x = inputState.cursorPos.x.toFloat()
+        val y = inputState.cursorPos.y.toFloat()
+        return currentWindow == hoveredWindow && r.contains(x, y) && inClip(x, y)
+    }
+
+    /** True if the mouse is over [r] and no widget is being dragged. */
+    fun isHovered(r: Rect) = activeId == 0 && mouseOver(r)
+
+    /** True if this frame's click landed on [r] in the current window, and no widget is being dragged. */
+    fun clicked(r: Rect): Boolean {
+        val click = clickPos ?: return false
+        val x = click.x.toFloat()
+        val y = click.y.toFloat()
+        return activeId == 0 && currentWindow == clickedWindow && r.contains(x, y) && inClip(x, y)
+    }
+
+    // ---- Drawing ----
 
     fun drawText(x: Float, y: Float, text: String, textColor: Color = color(Col.Text)) =
         canvas.text(x, y, text, font, fontSize, textColor)
@@ -381,49 +416,38 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     fun drawText(pos: Vec2<Px>, text: String, textColor: Color = color(Col.Text)) =
         drawText(pos.x.toFloat(), pos.y.toFloat(), text, textColor)
 
+    /** Draws a line of [text] vertically centered in [r] and aligned in it by [alignX]. */
+    fun drawText(r: Rect, text: String, alignX: Align = Align.Start, textColor: Color = color(Col.Text)) =
+        drawText(
+            round(r.x0 + (r.width - textWidth(text)) * alignX.factor), r.y0 + (r.height - lineHeight) / 2,
+            text, textColor,
+        )
+
     // ---- Widgets ----
 
-    /** A line of text, at least [minWidth] wide and aligned within that by [alignX]. */
-    fun text(text: String, minWidth: Float = 0f, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Int {
-        val textWidth = textWidth(text)
-        val width = if (minWidth > textWidth) minWidth else textWidth
-        val n = openNode(
-            0, Sizing.Fixed(width), Sizing.Fixed(lineHeight), Direction.HORIZONTAL, Padding.None, 0f,
-            Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
-        )
-        drawText((width - textWidth) * alignX.factor, 0f, text, textColor)
-        closeNode()
-        return n
+    /** A line of text, in a slot [width] wide and aligned within that by [alignX]. */
+    fun text(text: String, width: Float = textWidth(text), alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Rect {
+        val r = place(width, lineHeight)
+        drawText(r, text, alignX, textColor)
+        return r
     }
 
     /**
      * Text broken onto new lines at spaces (or '\n') to fit [width], with each line aligned by [alignX].
-     * A word wider than [width] gets a line to itself and makes the node wider.
-     * [width] has to be [Sizing.Fixed], since the lines are broken while declaring.
-     *
-     * The width has to be known up front since we draw while declaring. Clay instead wraps text after its width
-     * pass, so text can wrap to fit a Grow box. That's worth trying if this gets limiting, but it would mean
-     * placing glyphs after layout rather than while declaring.
+     * A word wider than [width] gets a line to itself and overflows.
      */
-    fun wrappedText(text: String, width: Sizing, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Int {
-        require(width.kind == Sizing.FIXED) { "wrappedText needs a Fixed width, got $width" }
-        val width = width.value
-        // Measured first so the node's size is known when it's opened
-        var widest = 0f
-        val lines = forEachLine(text, width) { _, _, lineWidth -> if (lineWidth > widest) widest = lineWidth }
-        val nodeWidth = if (widest > width) widest else width
-        val n = openNode(
-            0, Sizing.Fixed(nodeWidth), Sizing.Fixed(lines * lineHeight), Direction.HORIZONTAL, Padding.None, 0f,
-            Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
-        )
-        var y = 0f
+    fun wrappedText(text: String, width: Float = space.width, alignX: Align = Align.Start, textColor: Color = color(Col.Text)): Rect {
+        val r = place(width, wrappedTextHeight(text, width))
+        var y = r.y0
         forEachLine(text, width) { start, end, lineWidth ->
-            canvas.text((nodeWidth - lineWidth) * alignX.factor, y, text, start, end, font, fontSize, textColor)
+            canvas.text(round(r.x0 + (r.width - lineWidth) * alignX.factor), y, text, start, end, font, fontSize, textColor)
             y += lineHeight
         }
-        closeNode()
-        return n
+        return r
     }
+
+    /** Height [wrappedText] takes for [text] at [width], to size a container for it up front. */
+    fun wrappedTextHeight(text: String, width: Float) = forEachLine(text, width) { _, _, _ -> } * lineHeight
 
     /** Greedy word wrap: calls [block] with each line's range in [text] and width, and returns the number of lines. */
     private inline fun forEachLine(text: String, maxWidth: Float, block: (start: Int, end: Int, width: Float) -> Unit): Int {
@@ -461,42 +485,38 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return lines + 1
     }
 
-    /** A plain filled rect, e.g. `rect(color(Col.Border), Sizing.Grow, Sizing.Fixed(2f))` as a divider. */
-    fun rect(color: Color, width: Sizing, height: Sizing, borderColor: Color = color, borderWidth: Float = 0f) =
-        box(width, height, color = color, borderColor = borderColor, borderWidth = borderWidth)
+    /** Thin line across the container, e.g. between list items. */
+    fun divider(thickness: Float = 2f, lineColor: Color = color(Col.Border)) {
+        canvas.rect(place(thickness, thickness), lineColor, radius = 0f)
+    }
 
-    inline fun button(text: String, onClick: () -> Unit) {
-        val id = idFor(text)
-        if (clicked(id)) onClick()
-        val hovered = isHovered(id)
-        box(
-            padding = framePadding, id = id,
-            color = color(if (hovered) Col.FieldHover else Col.Field),
+    inline fun button(text: String, width: Float = textWidth(text) + 2 * padX, onClick: () -> Unit) {
+        val r = place(width, frameHeight)
+        if (clicked(r)) onClick()
+        val hovered = isHovered(r)
+        canvas.rect(
+            r, color(if (hovered) Col.FieldHover else Col.Field),
             borderColor = color(Col.Border), borderWidth = if (hovered) 0f else 2f,
-        ) { text(text) }
+        )
+        drawText(r, text, Align.Center)
     }
 
     /** Checkbox followed by its label (both clickable): `checkbox("Enabled", enabled) { enabled = it }`. */
     inline fun checkbox(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-        val id = idFor(label)
-        val newChecked = if (clicked(id)) !checked else checked
-        if (newChecked != checked) onCheckedChange(newChecked)
-        val hovered = isHovered(id)
         val side = lineHeight
-        row(gap = padX, id = id) {
-            box(
-                Sizing.Fixed(side), Sizing.Fixed(side),
-                color = color(Col.Surface), borderColor = color(Col.Border), borderWidth = 2f,
-            ) {
-                val mark = when {
-                    newChecked -> color(if (hovered) Col.AccentHover else Col.Accent)
-                    hovered -> color(Col.Field)
-                    else -> Colors.transparent
-                }
-                drawRect(padX, padY, side - 2 * padX, side - 2 * padY, mark)
-            }
-            text(label)
+        val r = place(side + padX + textWidth(label), frameHeight)
+        val newChecked = if (clicked(r)) !checked else checked
+        if (newChecked != checked) onCheckedChange(newChecked)
+        val hovered = isHovered(r)
+        val box = Rect(r.x0, r.y0 + (r.height - side) / 2, r.x0 + side, r.y0 + (r.height + side) / 2)
+        canvas.rect(box, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 2f)
+        val mark = when {
+            newChecked -> color(if (hovered) Col.AccentHover else Col.Accent)
+            hovered -> color(Col.Field)
+            else -> Colors.transparent
         }
+        canvas.rect(box.inset(padX, padY), mark)
+        drawText(r.copy(x0 = box.x1 + padX), label)
     }
 
     /** Open/closed state of [section]s (1 or 0), keyed by id since it has to survive between frames. */
@@ -504,23 +524,29 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     internal val sectionsOpen = MutableIntIntMap()
 
     /**
-     * Collapsible header (ImGui's CollapsingHeader), [block] only runs while it's open. Returns whether it's open.
-     * Sections are identified by [label], so two sections shouldn't share one.
+     * Collapsible header (ImGui's CollapsingHeader), [block] runs indented below it while it's open, in the same
+     * container. Returns whether it's open. Sections are identified by [label], so two shouldn't share one.
      */
-    inline fun section(label: String, defaultOpen: Boolean = false, width: Sizing = Sizing.Fit(200f), block: () -> Unit): Boolean {
+    inline fun section(label: String, defaultOpen: Boolean = false, width: Float = Rest, block: () -> Unit): Boolean {
         val id = idFor(label)
         var open = sectionsOpen.getOrDefault(id, if (defaultOpen) 1 else 0) == 1
-        if (clicked(id)) {
+        val r = place(width, frameHeight)
+        if (clicked(r)) {
             open = !open
             sectionsOpen[id] = if (open) 1 else 0
         }
-        box(
-            width = width, padding = framePadding, id = id,
-            color = color(if (isHovered(id)) Col.FieldHover else Col.Field),
-        ) { text((if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label) }
-        // Indented, with an id to scope the ids inside it by the section
-        if (open) column(padding = Padding(left = padX * 2), id = childId(id, 0), block = block)
+        canvas.rect(r, color(if (isHovered(r)) Col.FieldHover else Col.Field))
+        drawText(r.inset(padX, 0f), (if (open) "${Lucide.ChevronDown} " else "${Lucide.ChevronRight} ") + label)
+        if (open) withId(id) { indent(block = block) }
         return open
+    }
+
+    /** Places a [width] wide field with [label] after it (if any), and returns the field's rect. */
+    fun placeWithLabel(width: Float, label: String): Rect {
+        val labelWidth = if (label.isEmpty()) 0f else itemSpacing + textWidth(label)
+        val slot = place(width + labelWidth, frameHeight)
+        if (label.isNotEmpty()) drawText(slot.copy(x0 = slot.x0 + width + itemSpacing), label)
+        return slot.copy(x1 = slot.x0 + width)
     }
 
     /**
@@ -528,14 +554,15 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Widgets are identified by [label], so two sliders shouldn't share one.
      */
     inline fun slider(
-        label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Sizing = Sizing.Fixed(200f),
+        label: String, value: Float, min: Float = 0f, max: Float = 1f, width: Float = 200f,
         onValueChange: (Float) -> Unit,
     ) {
         val id = idFor(label)
+        val r = place(width, frameHeight)
         val knobWidth = 12f
         var dragX = Float.NaN
         val click = clickPos
-        if (click != null && clicked(id)) {
+        if (click != null && clicked(r)) {
             activeId = id
             dragX = click.x.toFloat()
         } else if (activeId == id && inputState.isLeftClick) {
@@ -546,21 +573,17 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
         var newValue = value
         if (!dragX.isNaN()) {
-            // This frame's position and width aren't known yet, so use last frame's
-            val t = ((dragX - lastX(id) - knobWidth / 2) / (lastWidth(id) - knobWidth)).coerceIn(0f, 1f)
+            val t = ((dragX - r.x0 - knobWidth / 2) / (r.width - knobWidth)).coerceIn(0f, 1f)
             newValue = min + t * (max - min)
             onValueChange(newValue)
         }
 
         val t = ((newValue - min) / (max - min)).coerceIn(0f, 1f)
-        val highlighted = activeId == id || isHovered(id)
-        // The knob sits after a spacer taking t of the width, minus the knob's own width, which the
-        // padding on the right takes out of the inner width (the knob then overlaps it at t = 1)
-        box(width, Sizing.Fixed(frameHeight), color = color(Col.Field), id = id, padding = Padding(right = knobWidth)) {
-            box(Sizing.Percent(t), Sizing.Grow)
-            box(Sizing.Fixed(knobWidth), Sizing.Grow, color = color(if (highlighted) Col.AccentHover else Col.Accent))
-            drawText(padX, padY, "$label: ${round(newValue * 100) / 100}")
-        }
+        val highlighted = activeId == id || isHovered(r)
+        canvas.rect(r, color(Col.Field))
+        val knobX = r.x0 + t * (r.width - knobWidth)
+        canvas.rect(knobX, r.y0, knobWidth, r.height, color(if (highlighted) Col.AccentHover else Col.Accent))
+        drawText(r.inset(padX, 0f), "$label: ${round(newValue * 100) / 100}")
     }
 
     /** Combo whose list is currently open, kept across frames. Only one can be open at a time. 0 when none. */
@@ -570,50 +593,44 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Dropdown (ImGui's BeginCombo/Selectable), with [label] after the box: `combo("Projection", names, index) { index = it }`.
      * Widgets are identified by [label], so two combos shouldn't share one.
      *
-     * The list floats below the box, so it's drawn on top of (and takes clicks from) everything else.
+     * The list is a window below the box, so it's drawn on top of (and takes clicks from) everything else.
      * Any click closes it, clicks outside it still reach whatever they landed on.
      */
-    fun combo(label: String, items: List<String>, selected: Int, width: Sizing = Sizing.Fixed(200f), onSelect: (Int) -> Unit) {
+    fun combo(label: String, items: List<String>, selected: Int, width: Float = 200f, onSelect: (Int) -> Unit) {
         val id = idFor(label)
-        val listId = childId(id, 0)
-        if (openCombo == id) {
-            if (clickPos != null && activeId == 0) {
-                for (i in items.indices) if (clickedId == childId(listId, i)) onSelect(i)
-                openCombo = 0
-            }
-        } else if (clicked(id)) openCombo = id
-
+        val r = placeWithLabel(width, label)
+        val wasOpen = openCombo == id
+        if (!wasOpen && clicked(r)) openCombo = id
         val open = openCombo == id
-        val itemHeight = frameHeight
-        row {
-            box(
-                width, Sizing.Fixed(itemHeight), padding = framePadding, alignY = Align.Center, id = id,
-                color = color(if (isHovered(id) || open) Col.FieldHover else Col.Field),
-                borderColor = color(if (open) Col.BorderActive else Col.Border), borderWidth = 2f,
-            ) {
-                text(items.getOrElse(selected) { "" })
-                spacer()
-                text((if (open) Lucide.ChevronUp else Lucide.ChevronDown).toString())
-                if (open) box(
-                    Sizing.Grow, direction = Direction.VERTICAL, id = listId,
-                    color = color(Col.Surface), borderColor = color(Col.BorderActive), borderWidth = 1f,
-                    floatAttach = Layout.PARENT, floatY = itemHeight, zIndex = Z_POPUP,
-                ) {
-                    for (i in items.indices) {
-                        val itemId = childId(listId, i)
-                        val fill = when {
-                            isHovered(itemId) -> color(Col.FieldHover)
-                            i == selected -> color(Col.Field)
-                            else -> Colors.transparent
-                        }
-                        box(Sizing.Grow, Sizing.Fixed(itemHeight), padding = framePadding, color = fill, id = itemId) {
-                            text(items[i])
-                        }
+
+        canvas.rect(
+            r, color(if (open || isHovered(r)) Col.FieldHover else Col.Field),
+            borderColor = color(if (open) Col.BorderActive else Col.Border), borderWidth = 2f,
+        )
+        val inner = r.inset(padX, 0f)
+        drawText(inner, items.getOrElse(selected) { "" })
+        drawText(inner, (if (open) Lucide.ChevronUp else Lucide.ChevronDown).toString(), Align.End)
+
+        if (open) {
+            val itemHeight = frameHeight
+            val list = Rect(r.x0, r.y1, r.x1, r.y1 + items.size * itemHeight)
+            window(childId(id, 0), list, Z_POPUP, gap = 0f) {
+                canvas.rect(list, color(Col.Surface), borderColor = color(Col.BorderActive), borderWidth = 1f)
+                for (i in items.indices) {
+                    val itemRect = place(Rest, itemHeight)
+                    if (clicked(itemRect)) onSelect(i)
+                    val fill = when {
+                        isHovered(itemRect) -> color(Col.FieldHover)
+                        i == selected -> color(Col.Field)
+                        else -> Colors.transparent
                     }
+                    canvas.rect(itemRect, fill)
+                    drawText(itemRect.inset(padX, 0f), items[i])
                 }
             }
-            if (label.isNotEmpty()) text(label)
         }
+        // Closed after handling the list, so a click on an item selects it first
+        if (wasOpen && clickPos != null && activeId == 0) openCombo = 0
     }
 
     @PublishedApi
@@ -622,20 +639,23 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     @PublishedApi
     internal var dragStartValue = 0.0
 
+    fun formatNumber(value: Float) = (round(value * 100) / 100).toString()
+
     /**
      * Drag-able number box (ImGui's DragFloat): `dragFloat("X", x) { x = it }`.
-     * Drag left/right to change the value by [speed] per pixel. The box is [width] wide (use [Sizing.Fit] to resize
-     * as the number gains digits), with [label] after it (if any).
-     * Widgets are identified by [label], so two drag fields shouldn't share one.
+     * Drag left/right to change the value by [speed] per pixel. The box is [width] wide (by default fitting the
+     * number), with [label] after it (if any). Widgets are identified by [label], so two shouldn't share one.
      */
     inline fun dragFloat(
         label: String, value: Float, speed: Float = 0.01f,
-        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY, width: Sizing = Sizing.Fit,
+        min: Float = Float.NEGATIVE_INFINITY, max: Float = Float.POSITIVE_INFINITY,
+        width: Float = textWidth(formatNumber(value)) + 2 * padX,
         onValueChanged: (Float) -> Unit,
     ) {
         val id = idFor(label)
+        val r = placeWithLabel(width, label)
         val click = clickPos
-        if (click != null && clicked(id)) {
+        if (click != null && clicked(r)) {
             activeId = id
             dragStartX = click.x
             dragStartValue = value.toDouble()
@@ -650,16 +670,60 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             inputState.captureCursor(false)
         }
 
-        val highlighted = activeId == id || isHovered(id)
-        row {
-            box(
-                width = width,
-                padding = framePadding, alignX = Align.Center, id = id,
-                color = color(if (highlighted) Col.FieldHover else Col.Field),
-                borderColor = color(if (activeId == id) Col.BorderActive else Col.Border), borderWidth = 2f,
-            ) { text((round(value * 100) / 100).toString()) }
-            if (label.isNotEmpty()) text(label)
+        val highlighted = activeId == id || isHovered(r)
+        canvas.rect(
+            r, color(if (highlighted) Col.FieldHover else Col.Field),
+            borderColor = color(if (activeId == id) Col.BorderActive else Col.Border), borderWidth = 2f,
+        )
+        drawText(r, formatNumber(value), Align.Center)
+    }
+
+    // ---- Scrolling ----
+
+    @PublishedApi
+    internal class ScrollState {
+        var offset = 0f
+
+        /** Furthest it could scroll last frame, to clamp to before this frame's content is known. */
+        var max = 0f
+    }
+
+    private val scrolls = MutableIntObjectMap<ScrollState>()
+
+    /**
+     * Column of [height] whose contents scroll vertically with the mouse wheel, clipped to it.
+     * Inside, there's no bottom to the space, so nothing in it can be sized [Rest] along the column.
+     */
+    inline fun scroll(label: String, height: Float = Rest, block: () -> Unit) {
+        val id = idFor(label)
+        val area = place(Rest, height)
+        val state = beginScroll(id, area)
+        val content = Rect(area.x0, area.y0 - state.offset, area.x1 - SCROLLBAR_WIDTH - itemSpacing, Float.POSITIVE_INFINITY)
+        val top = content.y0
+        withClip(area) { within(content, Side.Top, block = block) }
+        // However far the cuts got is the content's height, no need to measure it beforehand
+        endScroll(state, area, contentHeight = max(0f, content.y0 - top - itemSpacing))
+    }
+
+    @PublishedApi
+    internal fun beginScroll(id: Int, area: Rect): ScrollState {
+        val state = scrolls.getOrPut(id) { ScrollState() }
+        if (scrollDelta != 0f && mouseOver(area)) {
+            state.offset -= scrollDelta * SCROLL_SPEED
+            scrollDelta = 0f
         }
+        state.offset = round(state.offset.coerceIn(0f, state.max))
+        return state
+    }
+
+    @PublishedApi
+    internal fun endScroll(state: ScrollState, area: Rect, contentHeight: Float) {
+        state.max = max(0f, contentHeight - area.height)
+        state.offset = state.offset.coerceIn(0f, state.max)
+        if (state.max == 0f) return
+        val thumbHeight = area.height * area.height / contentHeight
+        val thumbY = area.y0 + (area.height - thumbHeight) * state.offset / state.max
+        canvas.rect(area.x1 - SCROLLBAR_WIDTH, thumbY, SCROLLBAR_WIDTH, thumbHeight, color(Col.Border), radius = SCROLLBAR_WIDTH / 2)
     }
 
     // ---- Formatted text and text fields ----
@@ -672,15 +736,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         textLayout.layout(text, formatter, font, fontSize)
 
     /** Read-only line of text formatted by [formatter], e.g. a parsed expression. */
-    fun formattedText(text: String, formatter: TextFormatter, textColor: Color = color(Col.Text)): Int {
+    fun formattedText(text: String, formatter: TextFormatter, textColor: Color = color(Col.Text)): Rect {
         val layout = layoutText(text, formatter)
-        val n = openNode(
-            0, Sizing.Fixed(layout.width), Sizing.Fixed(layout.height), Direction.HORIZONTAL, Padding.None, 0f,
-            Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
-        )
-        layout.draw(canvas, 0f, layout.ascent, textColor)
-        closeNode()
-        return n
+        val r = place(layout.width, layout.height)
+        layout.draw(canvas, r.x0, r.y0 + (r.height - layout.height) / 2 + layout.ascent, textColor)
+        return r
     }
 
     // State of the focused text field. Only one can be focused, so it's kept here rather than per field (like
@@ -703,7 +763,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * Enter calls [onSubmit]. Widgets are identified by [label], so two fields shouldn't share one.
      */
     inline fun textField(
-        label: String, value: String, width: Sizing = Sizing.Grow,
+        label: String, value: String, width: Float = Rest,
         formatter: TextFormatter = PlainText, placeholder: String = "",
         onSubmit: () -> Unit = {},
         onChange: (String) -> Unit,
@@ -718,14 +778,18 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     /** Handles input for and draws a text field, returning the edited text ([value] itself if unchanged). */
     @PublishedApi
-    internal fun textFieldImpl(id: Int, value: String, width: Sizing, formatter: TextFormatter, placeholder: String): String {
+    internal fun textFieldImpl(id: Int, value: String, width: Float, formatter: TextFormatter, placeholder: String): String {
         var text = value
         var layout = layoutText(text, formatter)
-        // Mouse x as a caret position, against last frame's position since this frame's isn't known yet
-        val textX = lastX(id) + padX - (if (focusedId == id) fieldScroll else 0f)
+        // Grows with tall glyphs (e.g. big brackets), but never shorter than a line of plain text
+        val contentHeight = max(lineHeight, layout.height)
+        val r = place(width, contentHeight + 2 * padY)
+        val inner = r.inset(padX, padY)
+        // Mouse x as a caret position
+        val textX = inner.x0 - (if (focusedId == id) fieldScroll else 0f)
 
         val click = clickPos
-        if (click != null && clicked(id)) {
+        if (click != null && clicked(r)) {
             if (focusedId != id) {
                 focusedId = id
                 fieldScroll = 0f
@@ -735,6 +799,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             // Held to select by dragging
             activeId = id
             fieldBlinkStart = Time.gameTime
+        } else if (click != null && focusedId == id) {
+            // Clicking anywhere else unfocuses
+            focusedId = 0
         }
         if (activeId == id) {
             if (inputState.isLeftClick) fieldCursor = layout.indexAt(inputState.cursorPos.x.toFloat() - textX)
@@ -761,38 +828,34 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
                 layout = layoutText(text, formatter)
             }
             if (keyPresses.isNotEmpty() || typed.isNotEmpty()) fieldBlinkStart = Time.gameTime
-            scrollToCaret(layout, lastWidth(id) - 2 * padX)
+            scrollToCaret(layout, inner.width)
         }
 
-        // Grows with tall glyphs (e.g. big brackets), but never shorter than a line of plain text
-        val contentHeight = max(lineHeight, layout.height)
-        val baseline = layout.ascent + (contentHeight - layout.height) / 2
-        box(
-            width, padding = framePadding, id = id,
-            color = color(if (focused || isHovered(id)) Col.FieldHover else Col.Field),
+        canvas.rect(
+            r, color(if (focused || isHovered(r)) Col.FieldHover else Col.Field),
             borderColor = color(if (focused) Col.BorderActive else Col.Border), borderWidth = 2f,
-        ) {
-            box(Sizing.Grow, Sizing.Fixed(contentHeight), clip = true, scrollX = if (focused) fieldScroll else 0f) {
-                box(Sizing.Fixed(layout.width + CARET_WIDTH), Sizing.Fixed(contentHeight)) {
-                    if (focused && fieldCursor != fieldAnchor) {
-                        val from = layout.caretX[min(fieldCursor, fieldAnchor)]
-                        val to = layout.caretX[max(fieldCursor, fieldAnchor)]
-                        canvas.rect(from, 0f, to - from, contentHeight, color(Col.Selection), radius = 2f)
-                    }
-                    if (text.isEmpty() && !focused) drawText(0f, (contentHeight - lineHeight) / 2, placeholder, color(Col.Border))
-                    else layout.draw(canvas, 0f, baseline, color(Col.Text))
-                    // Blinks, but stays visible for a moment after any input
-                    val blink = (Time.gameTime - fieldBlinkStart) % 1.0
-                    if (focused && blink < 0.5) {
-                        canvas.rect(layout.caretX[fieldCursor], 0f, CARET_WIDTH, contentHeight, color(Col.Text), radius = 0f)
-                    }
-                }
+        )
+        withClip(inner) {
+            val x = inner.x0 - (if (focused) fieldScroll else 0f)
+            // Centered, since in a row the field is as tall as the row
+            val y = round(inner.y0 + (inner.height - contentHeight) / 2)
+            if (focused && fieldCursor != fieldAnchor) {
+                val from = layout.caretX[min(fieldCursor, fieldAnchor)]
+                val to = layout.caretX[max(fieldCursor, fieldAnchor)]
+                canvas.rect(x + from, y, to - from, contentHeight, color(Col.Selection), radius = 2f)
+            }
+            if (text.isEmpty() && !focused) drawText(x, y + (contentHeight - lineHeight) / 2, placeholder, color(Col.Border))
+            else layout.draw(canvas, x, y + layout.ascent + (contentHeight - layout.height) / 2, color(Col.Text))
+            // Blinks, but stays visible for a moment after any input
+            val blink = (Time.gameTime - fieldBlinkStart) % 1.0
+            if (focused && blink < 0.5) {
+                canvas.rect(x + layout.caretX[fieldCursor], y, CARET_WIDTH, contentHeight, color(Col.Text), radius = 0f)
             }
         }
         return text
     }
 
-    /** Scrolls the focused field so its caret is within [visibleWidth] (unknown, and so skipped, the first frame). */
+    /** Scrolls the focused field so its caret is within [visibleWidth]. */
     private fun scrollToCaret(layout: TextLayout, visibleWidth: Float) {
         if (visibleWidth <= 0f) return
         val caret = layout.caretX[fieldCursor]
@@ -870,150 +933,196 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return i
     }
 
-    /** Positions of panels that have been dragged out of the layout by their header, kept across frames. */
-    @PublishedApi
-    internal val panelX = MutableIntFloatMap()
+    // ---- Panels ----
 
+    /** A panel's state across frames, plus what [endPanel] needs from [beginPanel]. */
     @PublishedApi
-    internal val panelY = MutableIntFloatMap()
+    internal class PanelState(val id: Int, val gripId: Int) {
+        /** Set once it's been dragged out of the layout by its header, from then on it's at ([x], [y]). */
+        var floating = false
+        var x = 0f
+        var y = 0f
 
-    /** Where in the header a dragged panel was grabbed, so it doesn't jump to the mouse. */
-    @PublishedApi
-    internal var panelGrabX = 0f
+        /** Size the user resized it to, NaN until then. */
+        var width = Float.NaN
+        var height = Float.NaN
 
-    @PublishedApi
-    internal var panelGrabY = 0f
+        // This frame
+        var rect = Rect(0f, 0f, 0f, 0f)
+        var body = rect
+        var bodyTop = 0f
+        var fit = false
+        var resizable = false
+        var background = -1
+        var prevWindow = 0
+        var prevLayer = 0
+        var prevClip = Canvas.NO_CLIP
+        var prevScope = 0
+    }
 
-    /** Widths of panels that have been resized, kept across frames. */
-    @PublishedApi
-    internal val panelWidth = MutableIntFloatMap()
+    private val panels = MutableIntObjectMap<PanelState>()
+
+    /** Where in the header (or from the bottom-right corner) a panel was grabbed, so it doesn't jump to the mouse. */
+    private var grabX = 0f
+    private var grabY = 0f
 
     /**
-     * Titled panel laid out with the other children of its parent, until it's dragged by its header.
-     * From then on it floats at the dragged position and no longer takes up space in the layout.
+     * Titled panel, placed in the current container like any widget until it's dragged by its header.
+     * From then on it floats at the dragged position on top of the rest, and no longer takes up space.
      *
-     * A [resizable] panel has a grip in its bottom-right corner to change its width, but never gets narrower than
-     * its contents, so it's mostly useful for contents that [wrap][box] or Grow.
-     *
-     * A dragged panel floats above panels in the layout. Among floating panels, one declared later is drawn on top.
+     * [height] can be [Fit], to be as tall as its contents: those are laid out first, and the panel takes
+     * however much room they used. A [resizable] panel has a grip in its bottom-right corner, after which
+     * it keeps the size it was dragged to. Contents are clipped to the panel.
      */
-    inline fun panel(name: String, minWidth: Float = 220f, resizable: Boolean = false, block: () -> Unit) {
-        val id = idFor(name)
-        val headerId = childId(id, 0)
-        val gripId = childId(id, 1)
-        if (activeId == gripId) {
-            if (inputState.isLeftClick) panelWidth[id] = inputState.cursorPos.x.toFloat() - panelGrabX - lastX(id)
-            else activeId = 0
-        }
-        // Moved before declaring so the panel doesn't lag a frame behind the mouse
-        if (activeId == id) {
-            if (inputState.isLeftClick) {
-                panelX[id] = inputState.cursorPos.x.toFloat() - panelGrabX
-                panelY[id] = inputState.cursorPos.y.toFloat() - panelGrabY
-            } else activeId = 0
-        }
-        val click = clickPos
-        if (click != null && clicked(headerId)) {
-            activeId = id
-            val x = lastX(id)
-            val y = lastY(id)
-            panelGrabX = click.x.toFloat() - x
-            panelGrabY = click.y.toFloat() - y
-            panelX[id] = x
-            panelY[id] = y
-        }
-        if (click != null && clicked(gripId)) {
-            activeId = gripId
-            // Offset from the right edge, so the edge doesn't jump to the mouse
-            panelGrabX = click.x.toFloat() - lastX(id) - lastWidth(id)
-        }
-        val floating = panelX.containsKey(id)
-        val z = if (floating) Z_PANEL else 0
-        openNode(
-            id, Sizing.Fit(panelWidth.getOrDefault(id, minWidth).coerceAtLeast(0f)), Sizing.Fit, Direction.VERTICAL,
-            Padding.None, 0f, Align.Start, Align.Start, color(Col.Surface), color(Col.Border), 1f, 4f,
-            floatAttach = if (floating) Layout.ROOT else Layout.NONE,
-            floatX = panelX.getOrDefault(id, 0f), floatY = panelY.getOrDefault(id, 0f), zIndex = z,
-        )
+    inline fun panel(name: String, width: Float = 220f, height: Float = Fit, resizable: Boolean = true, block: () -> Unit) {
+        val panel = beginPanel(name, width, height, resizable)
         try {
-            box(
-                width = Sizing.Grow, padding = framePadding, id = headerId,
-                color = color(if (activeId == id) Col.FieldActive else Col.Field),
-            ) { text(name) }
-            // The panel's id scopes the ids of widgets in it
-            box(width = Sizing.Grow, direction = Direction.VERTICAL, padding = framePadding, gap = itemSpacing, block = block)
-            if (resizable) {
-                // Floats over the panel's bottom-right corner, without taking up space in it. As its own tree,
-                // it's drawn above everything with the same z-index, so it gets the panel's to stay under later panels
-                val size = 12f
-                openNode(
-                    gripId, Sizing.Fixed(size), Sizing.Fixed(size), Direction.HORIZONTAL, Padding.None, 0f,
-                    Align.Start, Align.Start, Colors.transparent, Colors.transparent, 0f, 0f,
-                    floatAttach = Layout.PARENT, floatAlignX = Align.End, floatAlignY = Align.End, zIndex = z,
-                )
-                val dot = color(if (activeId == gripId || isHovered(gripId)) Col.BorderActive else Col.Border)
-                // Three dots making a triangle in the corner
-                canvas.circle(size - 3f, size - 3f, 1.5f, dot)
-                canvas.circle(size - 7f, size - 3f, 1.5f, dot)
-                canvas.circle(size - 3f, size - 7f, 1.5f, dot)
-                closeNode()
-            }
+            block()
         } finally {
-            closeNode()
+            endPanel(panel)
         }
     }
 
-    // ---- Drag and drop: act on the last widget, like ImGui's BeginDragDropSource/Target ----
+    @PublishedApi
+    internal fun beginPanel(name: String, width: Float, height: Float, resizable: Boolean): PanelState {
+        val id = idFor(name)
+        val p = panels.getOrPut(id) { PanelState(id, childId(id, 0)) }
+        val cursorX = inputState.cursorPos.x.toFloat()
+        val cursorY = inputState.cursorPos.y.toFloat()
+        // Moved before laying out so the panel doesn't lag a frame behind the mouse
+        if (activeId == id) {
+            if (inputState.isLeftClick) {
+                p.x = cursorX - grabX
+                p.y = cursorY - grabY
+            } else activeId = 0
+        }
+        val space = space
+        val x0 = if (p.floating) p.x else space.x0
+        val y0 = if (p.floating) p.y else space.y0
+        if (activeId == p.gripId) {
+            if (inputState.isLeftClick) {
+                p.width = max(MIN_PANEL_SIZE, cursorX - grabX - x0)
+                p.height = max(MIN_PANEL_SIZE, cursorY - grabY - y0)
+            } else activeId = 0
+        }
+
+        val w = if (p.width.isNaN()) width else p.width
+        val h = if (p.height.isNaN()) height else p.height
+        p.fit = h.isNaN()
+        // Docked panels stay in their container, floating ones can go anywhere
+        val maxX = if (p.floating) x0 + w else space.x1
+        val maxY = if (p.floating) y0 + screen.height else space.y1
+        p.rect = Rect(x0, y0, min(x0 + w, maxX), if (p.fit) maxY else min(y0 + h, maxY))
+        p.resizable = resizable
+
+        p.prevWindow = currentWindow
+        p.prevLayer = canvas.layer
+        p.prevClip = canvas.clip
+        p.prevScope = scope
+        beginWindow(id, p.rect, if (p.floating) Z_PANEL else canvas.layer)
+        scope = id
+
+        // Drawn now so it's behind the contents, and resized in endPanel once a Fit panel knows its height
+        p.background = canvas.rect(p.rect, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 1f)
+        val inner = p.rect.copy()
+        val header = inner.cut(Side.Top, frameHeight)
+        val click = clickPos
+        if (click != null && clicked(header)) {
+            activeId = id
+            grabX = click.x.toFloat() - x0
+            grabY = click.y.toFloat() - y0
+            p.floating = true
+            p.x = x0
+            p.y = y0
+            p.width = p.rect.width
+            if (!p.fit) p.height = p.rect.height
+        }
+        canvas.rect(header, color(if (activeId == id) Col.FieldActive else Col.Field))
+        drawText(header.inset(padX, 0f), name)
+
+        p.body = inner.inset(padX, padY)
+        p.bodyTop = p.body.y0
+        // Like within(): contents that don't fit are cut off at the body's edge
+        canvas.clip = canvas.clip.intersect(p.body)
+        pushContainer(p.body, Side.Top, itemSpacing)
+        return p
+    }
+
+    @PublishedApi
+    internal fun endPanel(p: PanelState) {
+        popContainer()
+        val rect = p.rect
+        if (p.fit) {
+            // How far the contents' cuts got, minus the gap after the last one
+            val contentBottom = if (p.body.y0 > p.bodyTop) p.body.y0 - itemSpacing else p.bodyTop
+            rect.y1 = contentBottom + padY
+        }
+        canvas.setRect(p.background, rect)
+        // Back to the whole panel, since the grip sits outside the body
+        canvas.clip = rect
+
+        if (p.resizable) {
+            val size = 12f
+            val grip = Rect(rect.x1 - size, rect.y1 - size, rect.x1, rect.y1)
+            val click = clickPos
+            if (click != null && clicked(grip)) {
+                activeId = p.gripId
+                // Offset from the corner, so the corner doesn't jump to the mouse
+                grabX = click.x.toFloat() - rect.x1
+                grabY = click.y.toFloat() - rect.y1
+            }
+            val dot = color(if (activeId == p.gripId || isHovered(grip)) Col.BorderActive else Col.Border)
+            // Three dots making a triangle in the corner
+            canvas.circle(rect.x1 - 3f, rect.y1 - 3f, 1.5f, dot)
+            canvas.circle(rect.x1 - 7f, rect.y1 - 3f, 1.5f, dot)
+            canvas.circle(rect.x1 - 3f, rect.y1 - 7f, 1.5f, dot)
+        }
+
+        currentWindow = p.prevWindow
+        canvas.layer = p.prevLayer
+        canvas.clip = p.prevClip
+        scope = p.prevScope
+        // Takes up its room in the container only now, since a Fit panel's height wasn't known before
+        if (!p.floating) place(rect.width, rect.height)
+    }
+
+    // ---- Drag and drop: act on the last item, like ImGui's BeginDragDropSource/Target ----
 
     /** Payload currently being dragged, kept until the mouse is released (cleared in [finish]). */
     var dragPayload: Any? = null
         private set
     private var dragLabel: String? = null
 
-    /** Gives the last widget an id (if it doesn't have one) so it can be hit-tested, and returns it. */
-    @PublishedApi
-    internal fun lastItemId(label: String): Int {
-        val n = layout.lastClosed
-        val existing = layout.id[n]
-        if (existing != 0) return existing
-        val id = idFor(label)
-        layout.setId(n, id)
-        return id
-    }
-
     /**
-     * Makes the last widget draggable, carrying [payload] and showing [label] next to the cursor:
+     * Makes the last [item] draggable, carrying [payload] and showing [label] next to the cursor:
      * `text(name); dragSource(name, handle)`.
      */
     fun dragSource(label: String, payload: Any) {
-        val id = lastItemId(label)
-        if (clicked(id)) {
+        if (clicked(item)) {
             // Being active blocks hover and clicks on other widgets, and makes the scene ignore the mouse
-            activeId = id
+            activeId = idFor(label)
             dragPayload = payload
             dragLabel = label
         }
     }
 
     /**
-     * Makes the last widget accept dragged payloads of type [T], highlighting it while one hovers over it
+     * Makes the last [item] accept dragged payloads of type [T], highlighting it while one hovers over it
      * and calling [onDrop] when it's released there: `text(slot); dropTarget<ShapeHandle> { slot = it }`.
      */
     inline fun <reified T : Any> dropTarget(onDrop: (T) -> Unit) {
-        val n = layout.lastClosed
-        val id = lastItemId("##dropTarget")
         val payload = dragPayload as? T ?: return
+        val r = item
         // Not isHovered(), which is false while anything is active
-        if (hoveredId != id) return
-        // Drawn after the widget, so it's an outline on top
-        canvas.fill(n, Colors.transparent, borderColor = color(Col.BorderActive), borderWidth = 2f)
+        if (!mouseOver(r)) return
+        canvas.rect(r, Colors.transparent, borderColor = color(Col.BorderActive), borderWidth = 2f)
         if (!inputState.isLeftClick) onDrop(payload)
     }
 
     // ---- Frame ----
 
-    /** Builds this frame's GUI in [block], laid out in a root column of [width] x [height] (fitting its content if 0). */
-    inline fun use(width: Float = 0f, height: Float = 0f, block: TinyGUI.() -> Unit) {
+    /** Builds this frame's GUI in [block], laid out in a root column of [width] x [height]. */
+    inline fun use(width: Float, height: Float, block: TinyGUI.() -> Unit) {
         if (!prepare()) {
             canvas.begin()
             return
@@ -1024,20 +1133,23 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     }
 
     fun begin(width: Float, height: Float) {
-        // Last frame's layout is kept for hit-testing, and the one before that is reused for this frame
-        val reused = lastLayout
-        lastLayout = layout
-        layout = reused
         canvas.begin()
-        layout.begin(width, height, itemSpacing)
-        canvas.anchor = Layout.ROOT
         theme.colors.copyInto(colors)
         idCounts.clear()
-        hoveredId = hitTest(inputState.cursorPos)
+        scope = 0
+        screen = Rect(0f, 0f, width, height)
+        containers.clear()
+        pushContainer(screen.copy(), Side.Top, itemSpacing)
+
+        // Last frame's windows are kept for hit-testing, and the list from the one before is reused
+        val reused = lastWindows
+        lastWindows = windows
+        windows = reused
+        windows.clear()
+        currentWindow = 0
+        hoveredWindow = windowAt(inputState.cursorPos.x.toFloat(), inputState.cursorPos.y.toFloat())
         val click = clickPos
-        clickedId = if (click != null) hitTest(click) else 0
-        // Clicking anywhere but the focused field unfocuses it
-        if (click != null && clickedId != focusedId) focusedId = 0
+        clickedWindow = if (click != null) windowAt(click.x.toFloat(), click.y.toFloat()) else 0
     }
 
     /**
@@ -1049,23 +1161,20 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     fun finish() {
         dragLabel?.let { label ->
-            val cursor = inputState.cursorPos
-            openNode(
-                0, Sizing.Fit, Sizing.Fit, Direction.HORIZONTAL, framePadding, 0f, Align.Start, Align.Start,
-                color(Col.FieldActive), color(Col.FieldActive), 0f, 4f,
-                floatAttach = Layout.ROOT, floatX = cursor.x.toFloat() + 12f, floatY = cursor.y.toFloat() + 12f,
-                zIndex = Z_DRAG,
-            )
-            text(label)
-            closeNode()
+            canvas.layer = Z_DRAG
+            canvas.clip = Canvas.NO_CLIP
+            val x = inputState.cursorPos.x.toFloat() + 12f
+            val y = inputState.cursorPos.y.toFloat() + 12f
+            val r = Rect(x, y, x + textWidth(label) + 2 * padX, y + frameHeight)
+            canvas.rect(r, color(Col.FieldActive))
+            drawText(r, label, Align.Center)
         }
-
-        layout.end()
-        canvas.resolve(layout)
+        canvas.finish()
 
         // Clicks on non-interactive parts of the GUI (panel backgrounds, text) still shouldn't reach the scene
-        unhandledClick = clickPos.takeIf { clickedId == 0 && activeId == 0 }
+        unhandledClick = clickPos.takeIf { clickedWindow == 0 && activeId == 0 }
         clickPos = null
+        scrollDelta = 0f
         // Released here rather than in dragSource so drop targets see the payload on the release frame
         // regardless of draw order, and a source that stopped being drawn can't leave the drag stuck
         if (dragPayload != null && !inputState.isLeftClick) {
@@ -1073,7 +1182,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             dragLabel = null
             activeId = 0
         }
-        wantsMouse = hoveredId != 0 || activeId != 0
+        wantsMouse = hoveredWindow != 0 || activeId != 0
         if (!fieldSeen) focusedId = 0
         fieldSeen = false
         keyPresses.clear()
@@ -1082,8 +1191,11 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     companion object {
         const val CARET_WIDTH = 2f
+        const val SCROLLBAR_WIDTH = 4f
+        const val SCROLL_SPEED = 40f
+        const val MIN_PANEL_SIZE = 60f
 
-        /** z-indices of floating boxes, higher is drawn on top. Everything else is at 0. */
+        /** Layers of floating windows, higher is drawn on top. Everything else is at 0. */
         const val Z_PANEL = 1
         const val Z_POPUP = 2
         const val Z_DRAG = 3

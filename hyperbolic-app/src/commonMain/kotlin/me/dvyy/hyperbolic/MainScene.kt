@@ -72,12 +72,13 @@ fun Scene.hyperbolicGeometryScene() {
                         }
                     }
                 }
-                // Panels
+                // Panels, stacked down the left of the screen until they're dragged out
                 viewPanel(viewport)
-                constructionPanel(construction)
-                panel("Tools", minWidth = 240f, resizable = true) {
+                panel("Tools", width = 240f) {
                     toolPanel(tools.currentTool, onChangeTool = { tools.currentTool = it })
                 }
+                // Last, since it takes the rest of the height
+                constructionPanel(construction)
             }
 
             tools.update()
@@ -114,6 +115,8 @@ fun Scene.hyperbolicGeometryScene() {
             if (isLeftClick) gui.withClick(cursorPos)
         }
         onScroll {
+            gui.withScroll(cursorScroll.y.toFloat())
+            if (gui.wantsMouse) return@onScroll
             viewport.zoom(-cursorScroll.y)
         }
         onCursorMove {
