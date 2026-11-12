@@ -2,12 +2,16 @@ package me.dvyy.hyperbolic.ui
 
 import me.dvyy.engine.ui.*
 import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
-fun TinyGUI.constructionPanel(construction: Construction) {
+/** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
+fun TinyGUI.constructionPanel(construction: Construction, viewport: Viewport) {
     // Takes the rest of the screen's height, scrolling the expressions when they don't fit
-    panel("Construction", width = 300f, height = Rest) {
+    panel("Construction", width = 300f, height = Rest, resize = PanelResize.Width, movable = false) {
+        viewControls(viewport)
+        divider()
         row {
             button("${Lucide.Undo} Undo") { construction.undo() }
             button("${Lucide.Redo} Redo") { construction.redo() }

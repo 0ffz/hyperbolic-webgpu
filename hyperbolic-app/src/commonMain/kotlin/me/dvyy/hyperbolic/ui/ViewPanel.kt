@@ -13,20 +13,19 @@ import me.dvyy.hyperbolic.editor.Viewport
 // TODO sample text field to try out text formatting, remove once expressions have their own
 private var sampleText = "pi times a long piece of text"
 
-fun TinyGUI.viewPanel(viewport: Viewport) {
-    panel("View") {
-        val projections = viewport.projections
-        combo(
-            "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
-        ) { viewport.setProjection(projections[it]) }
-//        withFont(fonts.math, size= 28f) {
-//            withStyle(FieldStyles.transparent) {
-//                repeat(10) {
-//                    textField("Sample", sampleText, formatter = GrowingLetters, placeholder = "Type here") { sampleText = it }
-//                }
+/** View settings (the projection switcher), laid out in the current container. */
+fun TinyGUI.viewControls(viewport: Viewport) {
+    val projections = viewport.projections
+    combo(
+        "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
+    ) { viewport.setProjection(projections[it]) }
+//    withFont(fonts.math, size= 28f) {
+//        withStyle(FieldStyles.transparent) {
+//            repeat(10) {
+//                textField("Sample", sampleText, formatter = GrowingLetters, placeholder = "Type here") { sampleText = it }
 //            }
 //        }
-    }
+//    }
 }
 
 /**

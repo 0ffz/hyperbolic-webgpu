@@ -23,8 +23,8 @@ import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.constructionPanel
-import me.dvyy.hyperbolic.ui.toolPanel
-import me.dvyy.hyperbolic.ui.viewPanel
+import me.dvyy.hyperbolic.ui.toolBar
+import me.dvyy.engine.ui.Rest
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -72,13 +72,11 @@ fun Scene.hyperbolicGeometryScene() {
                         }
                     }
                 }
-                // Panels, stacked down the left of the screen until they're dragged out
-                viewPanel(viewport)
-                panel("Tools", width = 240f) {
-                    toolPanel(tools.currentTool, onChangeTool = { tools.currentTool = it })
+                // A row, so the sidebar is cut off the left and the tool bar centers in the space to its right
+                row(height = Rest, gap = 0f) {
+                    constructionPanel(construction, viewport)
+                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
                 }
-                // Last, since it takes the rest of the height
-                constructionPanel(construction)
             }
 
             tools.update(gui.unhandledClick)

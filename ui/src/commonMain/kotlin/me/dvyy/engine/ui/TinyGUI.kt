@@ -1006,7 +1006,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     /** A panel's position and size, kept across frames. */
     @PublishedApi
-    internal class PanelState(val id: Int, val gripId: Int) {
+    internal class PanelState(val id: Int, val gripId: Int, val rightEdgeId: Int, val bottomEdgeId: Int) {
         /** Set once it's been dragged out of the layout by its header, from then on it's at ([x], [y]). */
         var floating = false
         var x = 0f
@@ -1033,18 +1033,29 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
      * From then on it floats at the dragged position on top of the rest, and no longer takes up space.
      *
      * [height] can be [Fit], to be as tall as its contents: those are laid out first, and the panel takes
-     * however much room they used. A [resizable] panel has a grip in its bottom-right corner, after which
-     * it keeps the size it was dragged to. Contents are clipped to the panel.
+     * however much room they used. [resize] picks which of its edges can be dragged to resize it
+     * (see [PanelResize]), after which it keeps the size it was dragged to. Contents are clipped to the panel.
+     *
+     * A panel without a [header] has no title, and one that isn't [movable] stays docked in its container
+     * (without a header, there's nothing to drag it by either).
      */
-    inline fun panel(name: String, width: Float = 220f, height: Float = Fit, resizable: Boolean = true, block: () -> Unit) {
+    inline fun panel(
+        name: String,
+        width: Float = 220f,
+        height: Float = Fit,
+        resize: PanelResize = PanelResize.Both,
+        movable: Boolean = true,
+        header: Boolean = true,
+        block: () -> Unit,
+    ) {
         val p = beginPanel(name, width, height)
         val rect = p.rect
         window(p.id, rect, if (p.floating) Z_PANEL else canvas.layer, gap = 0f) {
-            val body = panelHeader(p, name)
+            val body = panelHeader(p, name, header, movable)
             val bodyTop = body.y0
             withId(p.id) { within(body, block = block) }
             // Cuts moved the body's top down to below the last thing in it
-            endPanel(p, bodyTop, contentBottom = body.y0, resizable)
+            endPanel(p, bodyTop, contentBottom = body.y0, resize)
         }
         // Takes up its room in the container only now, since a Fit panel's height wasn't known before
         if (!p.floating) place(rect.width, rect.height)
@@ -1054,7 +1065,7 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
     @PublishedApi
     internal fun beginPanel(name: String, width: Float, height: Float): PanelState {
         val id = idFor(name)
-        val p = panels.getOrPut(id) { PanelState(id, childId(id, 0)) }
+        val p = panels.getOrPut(id) { PanelState(id, childId(id, 0), childId(id, 1), childId(id, 2)) }
         val cursorX = inputState.cursorPos.x.toFloat()
         val cursorY = inputState.cursorPos.y.toFloat()
         // Moved before laying out so the panel doesn't lag a frame behind the mouse
@@ -1065,10 +1076,9 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         val space = space
         val x0 = if (p.floating) p.x else space.x0
         val y0 = if (p.floating) p.y else space.y0
-        if (held(p.gripId)) {
-            p.width = max(MIN_PANEL_SIZE, cursorX - grabX - x0)
-            p.height = max(MIN_PANEL_SIZE, cursorY - grabY - y0)
-        }
+        // grabX/Y are the offset from the dragged edge, so it doesn't jump to the mouse
+        if (held(p.gripId) || held(p.rightEdgeId)) p.width = max(MIN_PANEL_SIZE, cursorX - grabX - x0)
+        if (held(p.gripId) || held(p.bottomEdgeId)) p.height = max(MIN_PANEL_SIZE, cursorY - grabY - y0)
 
         val w = if (p.width.isNaN()) width else p.width
         val h = if (p.height.isNaN()) height else p.height
@@ -1080,15 +1090,19 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         return p
     }
 
-    /** Draws a panel's background and its header (which drags it), and returns the rect left for its contents. */
+    /**
+     * Draws a panel's background and, if it [hasHeader], its header (which drags it when [movable]).
+     * Returns the rect left for its contents.
+     */
     @PublishedApi
-    internal fun panelHeader(p: PanelState, name: String): Rect {
+    internal fun panelHeader(p: PanelState, name: String, hasHeader: Boolean, movable: Boolean): Rect {
         val rect = p.rect
         // Drawn now so it's behind the contents, and resized in endPanel once a Fit panel knows its height
         p.background = canvas.rect(rect, color(Col.Surface), borderColor = color(Col.Border), borderWidth = 1f)
+        if (!hasHeader) return space.inset(padX, padY)
         val header = place(Rest, frameHeight)
         val click = clickPos
-        if (click != null && press(p.id, header)) {
+        if (movable && click != null && press(p.id, header)) {
             grabX = click.x.toFloat() - rect.x0
             grabY = click.y.toFloat() - rect.y0
             p.floating = true
@@ -1104,10 +1118,10 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
 
     /**
      * Fits a [Fit] panel's height to its contents, which went from [bodyTop] to [contentBottom] (plus a gap),
-     * and draws the resize grip.
+     * and handles the edges and grip that [resize] it.
      */
     @PublishedApi
-    internal fun endPanel(p: PanelState, bodyTop: Float, contentBottom: Float, resizable: Boolean) {
+    internal fun endPanel(p: PanelState, bodyTop: Float, contentBottom: Float, resize: PanelResize) {
         val rect = p.rect
         if (p.fit) {
             // Minus the gap after the last thing placed, if anything was
@@ -1116,8 +1130,22 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
             rect.y1 = bottom + padY
         }
         canvas.setRect(p.background, rect)
-        if (!resizable) return
 
+        // Grip first, so it wins over the edges in the corner
+        if (resize == PanelResize.Both) resizeGrip(p, rect)
+        // Edges are the padding around the body, so they don't cover any of the contents
+        if (resize.width) {
+            val edge = Rect(rect.x1 - padX, rect.y0, rect.x1, rect.y1)
+            resizeEdge(p.rightEdgeId, edge, Rect(rect.x1 - 2f, rect.y0, rect.x1, rect.y1))
+        }
+        if (resize.height) {
+            val edge = Rect(rect.x0, rect.y1 - padY, rect.x1, rect.y1)
+            resizeEdge(p.bottomEdgeId, edge, Rect(rect.x0, rect.y1 - 2f, rect.x1, rect.y1))
+        }
+    }
+
+    /** Draggable corner of a panel, resizing both ways. */
+    private fun resizeGrip(p: PanelState, rect: Rect) {
         val size = 12f
         val grip = Rect(rect.x1 - size, rect.y1 - size, rect.x1, rect.y1)
         val click = clickPos
@@ -1131,6 +1159,17 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         canvas.circle(rect.x1 - 3f, rect.y1 - 3f, 1.5f, dot)
         canvas.circle(rect.x1 - 7f, rect.y1 - 3f, 1.5f, dot)
         canvas.circle(rect.x1 - 3f, rect.y1 - 7f, 1.5f, dot)
+    }
+
+    /** Draggable [edge] of a panel (its right or bottom), highlighting [line] while hovered or dragged. */
+    private fun resizeEdge(id: Int, edge: Rect, line: Rect) {
+        val click = clickPos
+        if (click != null && press(id, edge)) {
+            // Offset from the far side of the edge, which is the panel's x1 or y1
+            grabX = click.x.toFloat() - edge.x1
+            grabY = click.y.toFloat() - edge.y1
+        }
+        if (activeId == id || isHovered(edge)) canvas.rect(line, color(Col.BorderActive))
     }
 
     // ---- Drag and drop: act on the last item, like ImGui's BeginDragDropSource/Target ----
@@ -1254,4 +1293,12 @@ class TinyGUI(val res: UiResources, val inputState: InputState) {
         const val Z_POPUP = 2
         const val Z_DRAG = 3
     }
+}
+
+/** Which way a [TinyGUI.panel] can be resized: by dragging its right edge, its bottom edge, or either and its corner. */
+enum class PanelResize(val width: Boolean, val height: Boolean) {
+    None(false, false),
+    Width(true, false),
+    Height(false, true),
+    Both(true, true),
 }
