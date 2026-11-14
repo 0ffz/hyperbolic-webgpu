@@ -1,5 +1,7 @@
 package me.dvyy.engine.ui.layout
 
+import androidx.compose.ui.unit.Constraints
+
 /**
  * A node in the layout tree, stored in depth-first order in a reusable list.
  * Nodes refer to each other and to draw commands by index, never by reference, since objects get reused between frames.
@@ -10,8 +12,7 @@ class LayoutNode {
     var y = 0
     var width = 0
     var height = 0
-    var constraintsW = axisConstraints(0, 0)
-    var constraintsH = axisConstraints(0, 0)
+    var constraints = Constraints()
     var onChildClosed: OnChildClosed = Layout.EmptyOnChildClosed
 
     /** Index of the parent node, -1 for a root. */
@@ -41,8 +42,7 @@ class LayoutNode {
         y = 0
         width = 0
         height = 0
-        constraintsW = axisConstraints(0, 0)
-        constraintsH = axisConstraints(0, 0)
+        constraints = Constraints()
         onChildClosed = Layout.EmptyOnChildClosed
         parent = -1
         end = -1

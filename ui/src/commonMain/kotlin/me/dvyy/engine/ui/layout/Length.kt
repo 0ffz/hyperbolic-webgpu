@@ -23,6 +23,24 @@ value class Length(val bits: Long) {
         return Length.of(RANGE, isPx, min, other.max)
     }
 
+    /**
+     * Examples: `16dp`, `4dp..16dp`, `4dp..∞`, `Wrap`, `Fill`, `Fill(4dp..16dp)`.
+     */
+    override fun toString(): String {
+        val unit = if (isPx) "px" else "dp"
+        fun fmt(v: Int) = if (v == UNBOUNDED) "∞" else "$v$unit"
+        val range = when {
+            min == max -> fmt(min)
+            else -> "${fmt(min)}..${fmt(max)}"
+        }
+        val unconstrained = min == 0 && max == UNBOUNDED
+        return when (kind) {
+            RANGE -> if (unconstrained) "Wrap" else range
+            FILL -> if (unconstrained) "Fill" else "Fill($range)"
+            else -> "Length(kind=$kind, $range)"
+        }
+    }
+
     companion object {
         fun of(kind: Int, px: Boolean, min: Int, max: Int) = Length(
             (kind.toLong() shl 61) or

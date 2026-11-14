@@ -1,9 +1,12 @@
 package me.dvyy.engine.ui.layout
 
+import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
+import korlibs.io.dynamic.dyn
 import me.dvyy.engine.helpers.IntStack
 import me.dvyy.engine.helpers.ReusableList
 import me.dvyy.engine.structs.invoke
+import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Fonts
 import me.dvyy.engine.ui.Tailwind
 import me.dvyy.engine.ui.UiResources
@@ -72,7 +75,7 @@ class GUI(
         //TODO text measurement and wrapping
         val width = ceil(font.textWidth(text, fontSize)).toInt()
         val height = ceil(font.lineHeight(fontSize)).toInt()
-        layout(width, height) { _, _ -> }
+        layout(width, height)
         drawBehind {
             textLine(text, font, defaultFontSize, Tailwind.white)
         }
@@ -82,24 +85,26 @@ class GUI(
         color: Color,
         width: Length = Wrap,
         height: Length = Wrap,
-        margin: Int = 0,
+        borderColor: Color = Colors.transparent,
+        borderPx: Float = 0f,
+        cornerRadius: Float = 4f,
+        padding: Int = 0,
         crossinline content: () -> Unit,
     ) = layout.node(width, height) {
         var maxW = 0
         var maxH = 0
         currentNode.onChildClosed = { w, h -> maxW = max(maxW, w); maxH = max(maxH, h) }
-        //TODO passing different child constraints for padding instead
+        contentConstraints = Constraints(0, contentConstraints.maxWidth - padding * 2, 0, contentConstraints.maxHeight - padding * 2)
         content()
-        layout(maxW, maxH) { _, _ ->
-            forEachChild {
-                it.x = margin
-                it.y = margin
-            }
-            currentNode.width += 2 * margin
-            currentNode.height += 2 * margin
-        } // 0 => Always take minimum of constraints when a range is provided
+        layout(maxW, maxH)
+        forEachChild {
+            it.x = padding
+            it.y = padding
+        }
+        currentNode.width += 2 * padding
+        currentNode.height += 2 * padding
         drawBehind {
-            rect(color, color, cornerRadius = 4f, borderWidth = 4f)
+            rect(color, borderColor, cornerRadius = cornerRadius, borderWidth = borderPx)
         }
     }
 
@@ -114,21 +119,24 @@ class GUI(
         content()
         var currHeight = 0
         // need to resolve actual width/height at this point (ex. we might choose to wrap children or fill max width, which can affect placement, ex. if placing evenly spaced items)
-        layout(maxWidth, height) { width, height -> //TODO should pass back coerced width/height here
-            forEachChild { child ->
-                // place children (their x,y coordinates are relative to the parent at this stage)
-                child.y = currHeight
-                currHeight += child.height
-                when (align) {
-                    Align.START -> {}
-                    Align.END -> child.x = maxWidth - child.width
-                    Align.CENTER -> child.x = (width - child.width) / 2
-                }
+        layout(maxWidth, height)
+        forEachChild { child ->
+            // place children (their x,y coordinates are relative to the parent at this stage)
+            child.y = currHeight
+            currHeight += child.height
+            when (align) {
+                Align.START -> {}
+                Align.END -> child.x = maxWidth - child.width
+                Align.CENTER -> child.x = (maxWidth - child.width) / 2
             }
         }
-        //TODO draw here
-    } // calculates constraints for next element, sets width and height
+    }
 
+    inline fun button(onClick: () -> Unit, width: Length = Wrap, height: Length = Wrap, crossinline content: () -> Unit) {
+        surface(Colors.primary, borderColor = Colors.primaryDark, padding = 4) {
+            content()
+        }
+    }
     /**
      * Resolve layout, then convert draw commands to absolute positions and materialize them.
      * Walk the linked lists for drawing behind and in front.

@@ -1,6 +1,9 @@
 package me.dvyy.engine.ui.layout
 
 import androidx.collection.mutableIntListOf
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.constrain
 import me.dvyy.engine.helpers.ReusableList
 import kotlin.jvm.JvmInline
 import kotlin.math.roundToInt
@@ -11,8 +14,10 @@ class Layout(
     var currentParent = -1
     var density: Float = 1f
 
-    var constraintsW = axisConstraints(0, 0)
-    var constraintsH = axisConstraints(0, 0)
+    var contentConstraints = Constraints()
+
+    //    var constraintsW = axisConstraints(0, 0)
+//    var constraintsH = axisConstraints(0, 0)
     val node2DrawPrimitive = mutableIntListOf()
 
     context(node: NodeContext)
@@ -21,46 +26,46 @@ class Layout(
     inline fun use(width: Int, height: Int, block: Layout.() -> Unit) {
         nodes.clear()
         currentParent = -1
-        this@Layout.constraintsW = axisConstraints(0, width)
-        this@Layout.constraintsH = axisConstraints(0, height)
+        contentConstraints = Constraints(0, width, 0, height)
         block()
         resolve()
     }
 
     @PublishedApi
-    internal fun Length.reduce(constraints: AxisConstraints): AxisConstraints {
-        val inMin = constraints.min
-        val inMax = constraints.max
+    internal fun Constraints.calculate(width: Length, height: Length): Constraints {
+        fun constrainAxis(length: Length, inMin: Int, inMax: Int): AxisConstraints {
+            fun toPx(v: Int) = when {
+                v == UNBOUNDED -> Int.MAX_VALUE
+                length.isPx -> v
+                else -> (v * density).roundToInt()
+            }
 
-        fun toPx(v: Int) = when {
-            v == UNBOUNDED -> Int.MAX_VALUE
-            isPx -> v
-            else -> (v * density).roundToInt()
+            val lo = toPx(length.min)
+            val hi = toPx(length.max)
+
+            if (length.kind == FILL && inMax != Int.MAX_VALUE) {
+                val v = inMax.coerceIn(lo, hi).coerceIn(inMin, inMax)
+                return axisConstraints(v, v)
+            }
+            // RANGE, or FILL with no bound to fill: intersect with the incoming range
+            val a = lo.coerceIn(inMin, inMax)
+            val b = hi.coerceIn(a, inMax)
+            return axisConstraints(a, b)
         }
 
-        val lo = toPx(min)
-        val hi = toPx(max)
-
-        if (kind == FILL && inMax != Int.MAX_VALUE) {
-            val v = inMax.coerceIn(lo, hi).coerceIn(inMin, inMax)
-            return axisConstraints(v, v)
-        }
-        // RANGE, or FILL with no bound to fill: intersect with the incoming range
-        val a = lo.coerceIn(inMin, inMax)
-        val b = hi.coerceIn(a, inMax)
-        return axisConstraints(a, b)
+        val w = constrainAxis(width, minWidth, maxWidth)
+        val h = constrainAxis(height, minHeight, maxHeight)
+        return Constraints(w.min, w.max, h.min, h.max)
     }
 
     context(self: NodeContext)
-    inline fun layout(width: Int, height: Int, block: (width: Int, height: Int) -> Unit) {
-        val cW = currentNode.constraintsW.coerce(width)
-        val cH = currentNode.constraintsH.coerce(height)
+    fun layout(width: Int, height: Int) {
+        val coerced = currentNode.constraints.constrain(IntSize(width, height))
         nodes[self.index].apply {
             end = nodes.size // at this point no more children are allowed to be emitted, so we know the last one
-            this.width = cW
-            this.height = cH
+            this.width = coerced.width
+            this.height = coerced.height
         }
-        block(cW, cH)
     }
 
     context(self: NodeContext)
@@ -84,18 +89,15 @@ class Layout(
     @PublishedApi
     internal fun open(width: Length, height: Length): Int {
         val index = nodes.size
-        val w = width.reduce(this@Layout.constraintsW)
-        val h = height.reduce(this@Layout.constraintsH)
+        val constraints = contentConstraints.calculate(width, height)
         nodes.append {
             reset()
-            this.constraintsW = w
-            this.constraintsH = h
+            this.constraints = constraints
             parent = currentParent
         }
         currentParent = index
         // Set child constraints to be at most the size of this node
-        this@Layout.constraintsW = axisConstraints(0, w.max)
-        this@Layout.constraintsH = axisConstraints(0, h.max)
+        this@Layout.contentConstraints = Constraints(0, constraints.maxWidth, 0, constraints.maxHeight)
         return index
     }
 
@@ -108,8 +110,7 @@ class Layout(
         if (data.parent != -1) {
             val parent = nodes[data.parent]
             parent.onChildClosed.next(data.width, data.height)
-            constraintsW = parent.constraintsW
-            constraintsH = parent.constraintsH
+            contentConstraints = parent.constraints
         }
     }
 

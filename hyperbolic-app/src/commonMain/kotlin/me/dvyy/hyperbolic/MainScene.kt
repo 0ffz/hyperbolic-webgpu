@@ -58,13 +58,14 @@ fun Scene.hyperbolicGeometryScene() {
         val t = Time.gameTime
         context(viewport) {
             ui.use(windowSize.x, windowSize.y) {
-                surface(Tailwind.zinc.s800, height = Fill) {
+                surface(Tailwind.zinc.s800, height = Fill, cornerRadius = 0f) {
                     column(align = Align.CENTER) {
                         surface(Tailwind.red.s500, 100.dp, (100 + 100 * sin(t)).dp) {}
                         surface(Tailwind.green.s500) {
                             text("asdfgsfsd fsf sdfsd f")
                         }
                         surface(Tailwind.blue.s500, 100.dp, 100.dp) {}
+                        button(onClick = {}) { text("Clicked n times")}
                     }
                 }
             }
