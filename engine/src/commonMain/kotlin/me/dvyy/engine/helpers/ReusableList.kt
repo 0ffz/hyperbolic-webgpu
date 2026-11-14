@@ -25,6 +25,12 @@ class ReusableList<T>(private val factory: () -> T) {
         return items[size++]
     }
 
+    /** Hands out the next object, creating one only if the list hasn't been this long before. */
+    inline fun append(block: T.() -> Unit): T {
+        return append().apply(block)
+    }
+
+
     operator fun get(index: Int): T {
         if (index !in 0..<size) throw IndexOutOfBoundsException("Index $index out of bounds for size $size")
         return items[index]

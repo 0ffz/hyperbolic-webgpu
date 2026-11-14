@@ -10,6 +10,9 @@ class LayoutNode {
     var y = 0
     var width = 0
     var height = 0
+    var constraintsW = axisConstraints(0, 0)
+    var constraintsH = axisConstraints(0, 0)
+    var onChildClosed: OnChildClosed = Layout.EmptyOnChildClosed
 
     /** Index of the parent node, -1 for a root. */
     var parent = -1
@@ -38,6 +41,9 @@ class LayoutNode {
         y = 0
         width = 0
         height = 0
+        constraintsW = axisConstraints(0, 0)
+        constraintsH = axisConstraints(0, 0)
+        onChildClosed = Layout.EmptyOnChildClosed
         parent = -1
         end = -1
         drawPre = -1

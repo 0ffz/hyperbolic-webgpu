@@ -5,7 +5,6 @@ import asArrayBuffer
 import io.ygdrasil.webgpu.*
 import korlibs.image.format.PNG
 import korlibs.io.lang.portableSimpleName
-import korlibs.math.geom.SizeI
 import kotlinx.coroutines.withContext
 import me.dvyy.engine.buffers.ByteAddressBuffer
 import me.dvyy.engine.buffers.StorageBuffer
@@ -17,27 +16,6 @@ import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.asMemorySegment
 import me.dvyy.memorysegment.memorySegmentOf
 import me.dvyy.memorysegment.wrap
-import kotlin.jvm.JvmInline
-
-sealed interface Size {
-    data class Relative(val widthPercent: Float = 1f, val heightPercent: Float = 1f) : Size
-    data class Fixed(val width: Int, val height: Int) : Size
-}
-
-interface ResourceKey {
-    data class Texture(
-        val size: SizeI,
-        val format: GPUTextureFormat,
-    )
-
-    data class Buffer(val size: Int, val usage: GPUBufferUsageFlags)
-}
-
-interface Recipes {
-    data class Texture(
-        val size: Size,
-    )
-}
 
 /**
  * Helper class most GPU-related things are allocated by, ensures a resource is always
@@ -82,8 +60,8 @@ class GPUResourceManager(
 //        device.createTexture(descriptor)
 //    }
 
-    context(resources: ResourceScope)
     /** Loads a PNG asynchronously, using [readBytes] to fetch it (e.g. a compose resource's `Res::readBytes`) so the engine stays independent of any resource bundle. */
+    context(resources: ResourceScope)
     fun texture(path: String, readBytes: suspend (String) -> ByteArray): TextureHandle {
         textures.add(loadingTextureView)
         textureVersions.add(0)
@@ -168,89 +146,4 @@ class GPUResourceManager(
             is SamplerHandle -> resolve(handle)
         }
     }
-
-//    context(renderContext: RenderStage)
-//    fun resolve(resizable: TextureHandle): ResolvedTexture {
-//        val recipe = getRecipe(resizable)
-//        renderContext.windowSize
-////        device.createTexture(
-////            TextureDescriptor(
-////                size = extent,
-////                format = GPUTextureFormat.Depth24Plus,
-////                usage = setOf(GPUTextureUsage.RenderAttachment),
-////            )
-////        )
-//        TODO()
-//    }
 }
-
-//class ResourcePool<K, V : AutoCloseable>(
-//    capacity: Int,
-//) {
-//    private val keys = mutableListOf<K?>()
-//    private val items = mutableListOf<V?>()
-//    private val generations = IntArray(capacity) { 1 }
-//    private val versions = IntArray(capacity) { 1 }
-//    private val freeIndices = IntArray(capacity) { it }
-//    private var freeCount = capacity
-//
-//    fun allocate(key: K, value: () -> V): Long {
-//        require(freeCount > 0) { "Pool exhausted!" }
-//
-//        for (index in freeIndices) {
-//            if (items)
-//        }
-//        // Pop an available index off the top of the free list
-//        freeCount--
-//        val index = freeIndices[freeCount]
-//
-//        val currentGen = generations[index]
-//        return currentGen.toLong().shl(32) or index.toLong()
-//    }
-//
-//    operator fun get(handle: Long): V? {
-//        require((handle shr 32).toInt() == generations[handle.toInt()]) { "Generation mismatch on resource!" }
-//        return items[handle.toInt()]
-//    }
-//
-//    fun free(handle: Long) {
-//        val index = handle.toInt()
-//        if ((handle shr 32).toInt() == generations[index]) {
-////            items[index]?.close()
-//            items[index] = null
-//            generations[index]++
-//            freeIndices[freeCount] = index
-//            freeCount++
-//        }
-//    }
-//}
-
-data class ResolvedTexture(
-    val texture: GPUTexture,
-    val view: GPUTextureView,
-) {
-    val format get() = texture.format
-}
-
-data class ShaderDefinition(
-    val code: String,
-    val entry: String,
-)
-
-data class Shader(
-    val module: GPUShaderModule,
-    val entry: String,
-)
-
-sealed interface Handle {
-    val id: Long
-}
-
-@JvmInline
-value class SamplerHandle(override val id: Long) : Handle
-
-@JvmInline
-value class BufferHandle(override val id: Long) : Handle
-
-@JvmInline
-value class TextureHandle(override val id: Long) : Handle

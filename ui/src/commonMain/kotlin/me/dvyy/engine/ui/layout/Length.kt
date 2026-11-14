@@ -1,6 +1,7 @@
 package me.dvyy.engine.ui.layout
 
 import kotlin.jvm.JvmInline
+import kotlin.math.abs
 
 private const val FIELD = 0x3FFF_FFFFL
 const val UNBOUNDED = 0x3FFF_FFFF
@@ -32,7 +33,10 @@ value class Length(val bits: Long) {
     }
 }
 
-val Int.dp: Length get() = Length.of(RANGE, false, this, this)
+val Int.dp: Length get() {
+    require(this >= 0) { "Fixed length must be non-negative, got $this.dp" }
+    return Length.of(RANGE, false, this, this)
+}
 val Double.dp: Length get() =  this.toInt().dp
 val Float.dp: Length get() = this.toInt().dp
 val Wrap = Length.of(RANGE, false, 0, UNBOUNDED)

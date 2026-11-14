@@ -22,6 +22,12 @@ enum class Col {
     AccentHover,
     /** Highlight behind selected text, drawn over the field's fill so it should be translucent. */
     Selection,
+    Fill,
+}
+
+enum class Tokens {
+    CornerRadius,
+    Border
 }
 
 /** A partial set of [Col] overrides, applied with [TinyGUI.withStyle]. Define once, not per frame. */
@@ -35,8 +41,12 @@ class Style internal constructor(private val overrides: Array<Color?>) {
 
 class StyleBuilder {
     internal val overrides = arrayOfNulls<Color>(Col.entries.size)
+    internal val tokens = FloatArray(Tokens.entries.size)
     infix fun Col.set(color: Color) {
         overrides[ordinal] = color
+    }
+    infix fun Tokens.set(value: Float) {
+        tokens[ordinal] = value
     }
 }
 
@@ -101,3 +111,8 @@ object ButtonStyles {
     }
 }
 
+object SurfaceStyles {
+    val lv0 = style {
+        Col.Fill set Colors.primary
+    }
+}

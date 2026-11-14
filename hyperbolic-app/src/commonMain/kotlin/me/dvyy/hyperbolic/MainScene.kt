@@ -4,9 +4,12 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.Tailwind
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.layout.Align
+import me.dvyy.engine.ui.layout.Fill
+import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -18,7 +21,6 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
-import me.dvyy.engine.ui.layout.UI
 import me.dvyy.engine.ui.layout.dp
 import kotlin.math.sin
 
@@ -47,7 +49,7 @@ fun Scene.hyperbolicGeometryScene() {
 
 //    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     val tools = Tools(viewport, construction)
-    val ui = UI(uiRenderer.buffers.drawData)
+    val ui = GUI(uiRenderer.buffers)
     onUpdate {
         viewport.update(windowSize)
         construction.build()
@@ -56,9 +58,14 @@ fun Scene.hyperbolicGeometryScene() {
         val t = Time.gameTime
         context(viewport) {
             ui.use(windowSize.x, windowSize.y) {
-                column {
-                    rect(100.dp, (100 + 100 * sin(t)).dp, Colors.red)
-                    rect(100.dp, 100.dp)
+                surface(Tailwind.zinc.s800, height = Fill) {
+                    column(align = Align.CENTER) {
+                        surface(Tailwind.red.s500, 100.dp, (100 + 100 * sin(t)).dp) {}
+                        surface(Tailwind.green.s500) {
+                            text("asdfgsfsd fsf sdfsd f")
+                        }
+                        surface(Tailwind.blue.s500, 100.dp, 100.dp) {}
+                    }
                 }
             }
 //            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {

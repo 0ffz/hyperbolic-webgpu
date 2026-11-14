@@ -24,8 +24,8 @@ data class MSDFAtlas(
     @Serializable
     data class Atlas(
         val type: String,
-        val distanceRange: Double,
-        val size: Double,
+        val distanceRange: Float,
+        val size: Float,
         val width: Int,
         val height: Int,
         val yOrigin: String,
@@ -33,31 +33,31 @@ data class MSDFAtlas(
 
     @Serializable
     data class Metrics(
-        val emSize: Double,
-        val lineHeight: Double,
-        val ascender: Double,
-        val descender: Double,
-        val underlineY: Double,
-        val underlineThickness: Double,
+        val emSize: Float,
+        val lineHeight: Float,
+        val ascender: Float,
+        val descender: Float,
+        val underlineY: Float,
+        val underlineThickness: Float,
     )
 
 
     @Serializable
     data class Glyph(
         val unicode: Int,
-        val advance: Double,
+        val advance: Float,
         val planeBounds: Bounds? = null,
         val atlasBounds: Bounds? = null,
     )
 
     @Serializable
     data class Bounds(
-        val left: Double,
-        val bottom: Double,
-        val right: Double,
-        val top: Double,
+        val left: Float,
+        val bottom: Float,
+        val right: Float,
+        val top: Float,
     ) {
-        val width: Double get() = right - left
-        val height: Double get() = top - bottom
+        val width: Float get() = right - left
+        val height: Float get() = top - bottom
     }
 }

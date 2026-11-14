@@ -11,3 +11,4 @@ value class AxisConstraints(val bits: Long) {
 }
 
 fun axisConstraints(min: Int, max: Int) = AxisConstraints((min.toLong() shl 32) or (max.toLong() and 0xFFFF_FFFFL))
+fun axisConstraints(exact: Int) = axisConstraints(exact, exact)
