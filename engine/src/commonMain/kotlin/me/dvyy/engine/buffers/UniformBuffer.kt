@@ -1,23 +1,23 @@
 package me.dvyy.engine.buffers
 
 import asArrayBuffer
-import io.ygdrasil.webgpu.GPUBuffer
 import me.dvyy.engine.core.RenderStage
 import me.dvyy.engine.core.resources.BufferHandle
+import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.structs.Ref
 import me.dvyy.engine.structs.Struct
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.byteSize
+import me.dvyy.memorysegment.memorySegmentOf
 
 interface Uploading {
-    context(render: RenderStage)
+    context(render: RenderStage, resources: GPUResourceManager)
     fun upload()
 }
 
 class UniformBuffer<T>(
     val struct: Struct<T>,
     val segment: MemorySegment,
-    val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
 ) : Uploading {
     var dirty = true
@@ -27,10 +27,10 @@ class UniformBuffer<T>(
         block(segment, Ref(0))
     }
 
-    context(render: RenderStage)
+    context(render: RenderStage, resources: GPUResourceManager)
     override fun upload() {
         if (dirty) {
-            render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer())
+            render.device.queue.writeBuffer(resources.resolve(bufferHandle), 0uL, segment.asArrayBuffer())
             dirty = false
         }
     }
@@ -42,7 +42,6 @@ class UniformBuffer<T>(
  */
 abstract class AppendBuffer(
     val segment: MemorySegment,
-    val buffer: GPUBuffer,
     val bufferHandle: BufferHandle,
 ) : Uploading {
     val byteSize get() = segment.byteSize
@@ -71,21 +70,22 @@ abstract class AppendBuffer(
     }
 
     /** Uploads only the appended bytes, anything past them is stale and never read. */
-    context(render: RenderStage)
+    context(render: RenderStage, resources: GPUResourceManager)
     override fun upload() {
         if (dirty) {
-            if (usedBytes > 0) render.device.queue.writeBuffer(buffer, 0uL, segment.asArrayBuffer(), 0uL, usedBytes.toULong())
+            if (usedBytes > 0) render.device.queue.writeBuffer(resources.resolve(bufferHandle), 0uL, segment.asArrayBuffer(), 0uL, usedBytes.toULong())
             dirty = false
         }
     }
 }
 
+fun <T> localStorageBuffer(struct: Struct<T>, count: Int) = StorageBuffer(struct, memorySegmentOf(count * struct.stride), BufferHandle(-1))
+
 class StorageBuffer<T>(
     val struct: Struct<T>,
     segment: MemorySegment,
-    buffer: GPUBuffer,
     bufferHandle: BufferHandle,
-) : AppendBuffer(segment, buffer, bufferHandle) {
+) : AppendBuffer(segment, bufferHandle) {
     val itemSize = struct.stride
     val count: Int = (segment.byteSize / itemSize.toULong()).toInt()
 
@@ -105,6 +105,15 @@ class StorageBuffer<T>(
         return Ref(index * itemSize)
     }
 
+    operator fun <R> get(index: Int, block: context(MemorySegment) Ref<T>.() -> R): R {
+        return read { block(get(index)) }
+    }
+
+    //TODO ensure no allocation from boxing
+    inline fun <R> read(block: context(MemorySegment) (StorageBuffer<T>) -> R): R {
+        return block(segment, this)
+    }
+
     /** Edit any items in this buffer, ex. `edit { this[2].x = 1f }` */
     inline fun edit(block: context(MemorySegment) (StorageBuffer<T>) -> Unit) {
         dirty = true
@@ -116,9 +125,14 @@ class StorageBuffer<T>(
         block(segment, get(index))
     }
 
+    inline fun forEachIndexed(block: context(MemorySegment) (Int, Ref<T>) -> Unit) {
+        dirty = true
+        for (i in 0..<size) block(segment, i, Ref(i * itemSize))
+    }
+
     inline fun forEach(block: context(MemorySegment) (Ref<T>) -> Unit) {
         dirty = true
-        for (i in 0..<count) block(segment, Ref(i * itemSize))
+        for (i in 0..<size) block(segment, Ref(i * itemSize))
     }
 }
 
@@ -130,9 +144,8 @@ class StorageBuffer<T>(
  */
 class ByteAddressBuffer(
     segment: MemorySegment,
-    buffer: GPUBuffer,
     bufferHandle: BufferHandle,
-) : AppendBuffer(segment, buffer, bufferHandle) {
+) : AppendBuffer(segment, bufferHandle) {
     /** Appends a [struct] after the last one, writing it with [block]. */
     inline fun <T> append(struct: Struct<T>, block: context(MemorySegment) Ref<T>.() -> Unit): Ref<T> {
         // Byte address loads read whole words, so 4 byte alignment is enough regardless of the struct's WGSL alignment

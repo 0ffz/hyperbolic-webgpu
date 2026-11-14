@@ -131,7 +131,7 @@ class GPUResourceManager(
     fun <T> storageBuffer(struct: Struct<T>, count: Int): StorageBuffer<T> {
         val data = memorySegmentOf(count * struct.stride)
         val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap()) //TODO specify read/write status
-        return StorageBuffer(struct, data, resolve(gpuBuffer), gpuBuffer) //TODO don't resolve here
+        return StorageBuffer(struct, data, gpuBuffer) //TODO don't resolve here
     }
 
     context(resources: ResourceScope)
@@ -139,14 +139,14 @@ class GPUResourceManager(
         require(byteSize % 4 == 0) { "ByteAddressBuffer size must be a multiple of 4, was $byteSize" }
         val data = memorySegmentOf(byteSize)
         val gpuBuffer = buffer("ByteAddressBuffer", setOf(GPUBufferUsage.Storage, GPUBufferUsage.CopyDst), data.wrap())
-        return ByteAddressBuffer(data, resolve(gpuBuffer), gpuBuffer)
+        return ByteAddressBuffer(data, gpuBuffer)
     }
 
     context(resources: ResourceScope)
     fun <T> uniformBuffer(struct: Struct<T>): UniformBuffer<T> {
         val data = memorySegmentOf(struct.byteSize)
         val gpuBuffer = buffer(struct::class.portableSimpleName, setOf(GPUBufferUsage.Uniform, GPUBufferUsage.CopyDst), data.wrap())
-        return UniformBuffer(struct, data, resolve(gpuBuffer), gpuBuffer)
+        return UniformBuffer(struct, data, gpuBuffer)
     }
 
     fun resolve(buffer: BufferHandle): GPUBuffer {

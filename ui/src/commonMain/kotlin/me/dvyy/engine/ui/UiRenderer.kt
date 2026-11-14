@@ -10,7 +10,7 @@ class UiRenderer(
 ) {
     val material = UiMaterial.instance {
         camera set cameraUniforms
-        quads set buffers.primitiveQuadData
+        quads set buffers.drawData
         texture set buffers.texture
         sampler set buffers.sampler
     }
@@ -25,8 +25,10 @@ class UiRenderer(
             writeDepth(depthTarget)
             uses(material)
             execute { cmd ->
-                buffers.primitiveQuadData.upload()
-                val uiPrimitiveGeometry = Geometry.FromBuffers(6, instances = buffers.primitiveQuadData.size)
+                context(scene.graph.resources) {
+                    buffers.drawData.upload()
+                }
+                val uiPrimitiveGeometry = Geometry.FromBuffers(6, instances = buffers.drawData.size)
                 cmd.draw(material, uiPrimitiveGeometry)
             }
         }

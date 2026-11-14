@@ -1,30 +1,26 @@
 package me.dvyy.hyperbolic
 
+import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
-import me.dvyy.hyperbolic.render.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.TinyGUI
+import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
-import me.dvyy.hyperbolic.editor.ndc
-import me.dvyy.hyperbolic.editor.px
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expressions
 import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.construction.Tools
 import me.dvyy.hyperbolic.model.construction.lit
 import me.dvyy.hyperbolic.model.geometry.Projection
-import me.dvyy.engine.math.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
-import me.dvyy.hyperbolic.ui.constructionPanel
-import me.dvyy.hyperbolic.ui.toolBar
-import me.dvyy.engine.ui.Rest
+import me.dvyy.engine.ui.layout.UI
+import me.dvyy.engine.ui.layout.dp
+import kotlin.math.sin
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -32,13 +28,13 @@ fun Scene.hyperbolicGeometryScene() {
         //TODO load from file/some default construction
         val circleCenter = freePoint(HyperbolicPoint(-1f, -1f))
         val circle = add("circle", Expressions.circleWithRadius(circleCenter, 1f.lit))
-        add("circle", Expressions.circleWithRadius(circleCenter, 2f.lit))
-        add("circle", Expressions.circleWithRadius(circleCenter, 3f.lit))
-        add("circle", Expressions.circleWithRadius(circleCenter, 4f.lit))
+//        add("circle", Expressions.circleWithRadius(circleCenter, 2f.lit))
+//        add("circle", Expressions.circleWithRadius(circleCenter, 3f.lit))
+//        add("circle", Expressions.circleWithRadius(circleCenter, 4f.lit))
         val geoA = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
         val geoB = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 1f)), freePoint()))
         add("intersection", Expressions.intersection(geoA, circle))
-        val transform = add("transform", Expressions.transform(0f.lit))
+        val transform = add("transform", Expressions.transform(0f.lit, 0f.lit, 0f.lit))
         add("applyExpr", Expressions.applyTransform(transform, circle))
         add("applyExpr", Expressions.applyTransform(transform, circleCenter))
         clearHistory()
@@ -49,37 +45,44 @@ fun Scene.hyperbolicGeometryScene() {
     constructionRenderer.setupHyperbolicRenderPass()
     uiRenderer.setupUiRenderPass()
 
-    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
+//    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     val tools = Tools(viewport, construction)
-
+    val ui = UI(uiRenderer.buffers.drawData)
     onUpdate {
         viewport.update(windowSize)
         construction.build()
         constructionRenderer.updateConstructionBuffers()
 
+        val t = Time.gameTime
         context(viewport) {
-            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {
-                // Draw text labels for all points above hyperbolic canvas, but below the rest of the UI
-                withFont(fonts.math, 24f) {
-                    construction.forEach<Primitive> { handle, name, constructed ->
-                        when (constructed) {
-                            is HyperbolicPoint -> {
-                                val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)
-                                drawText(pos, name)
-                            }
-
-                            else -> {}
-                        }
-                    }
-                }
-                // A row, so the sidebar is cut off the left and the tool bar centers in the space to its right
-                row(height = Rest, gap = 0f) {
-                    constructionPanel(construction, viewport)
-                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
+            ui.use(windowSize.x, windowSize.y) {
+                column {
+                    rect(100.dp, (100 + 100 * sin(t)).dp, Colors.red)
+                    rect(100.dp, 100.dp)
                 }
             }
+//            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {
+//                // Draw text labels for all points above hyperbolic canvas, but below the rest of the UI
+//                withFont(fonts.math, 24f) {
+//                    construction.forEach<Primitive> { handle, name, constructed ->
+//                        when (constructed) {
+//                            is HyperbolicPoint -> {
+//                                val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)
+//                                drawText(pos, name)
+//                            }
+//
+//                            else -> {}
+//                        }
+//                    }
+//                }
+//                // A row, so the sidebar is cut off the left and the tool bar centers in the space to its right
+//                row(height = Rest, gap = 0f) {
+//                    constructionPanel(construction, viewport)
+//                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
+//                }
+//            }
 
-            tools.update(gui.unhandledClick)
+//            tools.update(gui.unhandledClick)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.
             if (!engine.inputState.isLeftClick) construction.commit()
@@ -103,18 +106,18 @@ fun Scene.hyperbolicGeometryScene() {
     input {
         // The GUI reads clicks, scrolling and key presses from the input state itself
         onKeyPress { press ->
-            if (gui.wantsKeyboard) return@onKeyPress
+//            if (gui.wantsKeyboard) return@onKeyPress
             // undo/redo
             if (press.primary && press.key == "z") {
                 if (press.shift) construction.redo() else construction.undo()
             }
         }
         onScroll {
-            if (gui.wantsMouse) return@onScroll
+//            if (gui.wantsMouse) return@onScroll
             viewport.zoom(-cursorScroll.y)
         }
         onCursorMove {
-            if (gui.wantsMouse) return@onCursorMove
+//            if (gui.wantsMouse) return@onCursorMove
 
             if (isRightClick) {
                 viewport.rotate3D(cursorDelta)

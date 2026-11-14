@@ -9,11 +9,13 @@ compose = "1.11.1"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-collection = "androidx.collection:collection:1.7.0"
 wgpu4k = { module = "io.ygdrasil:wgpu4k-toolkit", version.ref = "wgpu4k" }
 korge-foundation = { module = "com.soywiz:korlibs-math", version.ref = "korge" }
 korge-image = { module = "com.soywiz:korlibs-image", version.ref = "korge" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
+compose-ui-unit = { group = "org.jetbrains.compose.ui", name = "ui-unit", version.ref = "compose" }
 
 [plugins]
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

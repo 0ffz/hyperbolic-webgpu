@@ -23,6 +23,7 @@
       "usage/tools/point.typ",
       "usage/tools/triangle.typ",
       "usage/tools/transform.typ",
+      "usage/algebra.typ",
     ),
   ),
   // Exploring hyperbolic geometry with the app, for learners and as a reference for teachers.

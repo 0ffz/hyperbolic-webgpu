@@ -158,10 +158,12 @@ class ConstructionRenderer(
             writeDepth(depthTarget)
             uses(hypMaterial)
             execute { cmd -> // RenderPassDescriptor is created for us based on targets
-                hyperbolicQuads.upload() //TODO this should be done automatically by render graph or something else?
-                primitiveData.upload()
-                cameraUniforms.upload()
-                hypUniforms.upload()
+                context(gpuResources) {
+                    hyperbolicQuads.upload() //TODO this should be done automatically by render graph or something else?
+                    primitiveData.upload()
+                    cameraUniforms.upload()
+                    hypUniforms.upload()
+                }
                 val hypGeometry = geometry
                 cmd.draw(hypMaterial, hypGeometry)
             }

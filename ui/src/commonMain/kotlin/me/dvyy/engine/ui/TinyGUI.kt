@@ -63,7 +63,7 @@ import kotlin.math.round
  * which is why I've included the above copyright statement.
  */
 class TinyGUI(val res: UiResources, val inputState: InputState) {
-    val canvas = Canvas(res.primitiveQuadData)
+    val canvas = Canvas(res.drawData)
 
     /** Space between a framed widget's edge and its contents. */
     var padX = 4f

@@ -4,12 +4,11 @@
 
 = Rendering hyperbolic shapes
 
+Before understanding how we draw hyperbolic shapes, let's look at a simpler case: how does one draw a circle on the screen?
 Our GPU speaks in triangles, even for a point we must send some tesselation and decide which pixels to keep to render a point.
 To simplify things a little, we actually benefit from using a single tesselation for all our hyperbolic shapes, in particular a *quad*, composed of two triangles aligned to the x and y axes like so:
 
 #figure(diagrams.quad, caption: [A quad made of two triangles, with the #text(fill: accent)[_uv_] parameter at each vertex.])<fig:quad>
-
-#remark[Actually certain graphics APIs support drawing points or lines of any given width directly, but this is hardly useful when our projection has bent hyperbolic lines, and WebGPU only supports drawing these with 1 pixel widths.]
 
 == Circular points
 
@@ -32,6 +31,9 @@ Then we can simply discard pixels greater than a certain distance from the cente
 )
 
 == Rendering the Hyperboloid
+
+To support different projection models for the plane, including the Hyperboloid embedded in 3D space, 
+
 #todo[I think reframe this as we always shoot out a ray and support each model]
 
 Some models for the hyperbolic plane are not projections on flat planes.

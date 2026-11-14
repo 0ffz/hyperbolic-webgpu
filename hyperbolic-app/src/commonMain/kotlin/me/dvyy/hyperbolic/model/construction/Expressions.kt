@@ -3,8 +3,11 @@ package me.dvyy.hyperbolic.model.construction
 import korlibs.math.squared
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
-import me.dvyy.engine.math.*
-import me.dvyy.hyperbolic.model.geometry.*
+import me.dvyy.engine.math.times
+import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.geometry.asHyperbolic
+import me.dvyy.hyperbolic.model.geometry.crossL
+import me.dvyy.hyperbolic.model.geometry.dotL
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import kotlin.math.acosh
@@ -47,8 +50,8 @@ object Expressions {
         (sum / sqrt(-(sum dotL sum))).asHyperbolic()
     }
 
-    val transform = operation(float("shift")) { d ->
-        val transformation = LorentzMatrix.xAxisTranslation(d)
+    val transform = operation(float("shift"), float("rot"), float("shift2")) { d1, r, d2 ->
+        val transformation = LorentzMatrix.xAxisTranslation(d2) * LorentzMatrix.originRotation(r) * LorentzMatrix.xAxisTranslation(d1)
         Primitive.Isomorphism(transformation)
     }
 
