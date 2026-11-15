@@ -138,7 +138,7 @@ class GUI(
         var maxW = 0
         var maxH = 0
         currentNode.onChildClosed = { w, h -> maxW = max(maxW, w); maxH = max(maxH, h) }
-        contentConstraints = Constraints(0, contentConstraints.maxWidth - padding * 2, 0, contentConstraints.maxHeight - padding * 2)
+        contentConstraints = Constraints(0, (contentConstraints.maxWidth - padding * 2).coerceAtLeast(0), 0, (contentConstraints.maxHeight - padding * 2).coerceAtLeast(0))
         content()
         layout(maxW, maxH)
         forEachChild {
@@ -231,6 +231,7 @@ class GUI(
             withContentColor(colors.contentColor) {
                 content()
             }
+            if(isHovered) drawOver { rect(colors.contentColor.copy(a = 0.08), cornerRadius = 4f) }
         }
         if (interactions.clicked(id)) onClick()
     }
@@ -272,9 +273,16 @@ class GUI(
             val drawCommand = drawCommands[index]
             // we need the resolved layout node for clip bounds and offsetting our local coordinates to absolutes
             val layoutNode = layout.nodes[node]
-
+            val width = layoutNode.width
+            val height = layoutNode.height
+            val anc = drawCommand.anchors
+            val off = drawCommand.offsets
             res.drawData.append {
-                rect(drawCommand.x + layoutNode.x, drawCommand.y + layoutNode.y, drawCommand.width, drawCommand.height)
+                val x = width * anc.left + off.left
+                val y = height * anc.top + off.top
+                val w = width * anc.right + off.right - x
+                val h = height * anc.bottom + off.bottom - y
+                rect(x + layoutNode.x, y + layoutNode.y, w, h)
                 color(drawCommand.color)
                 borderColor(drawCommand.borderColor)
                 atlasBounds(drawCommand.atlasX0, drawCommand.atlasY0, drawCommand.atlasX1, drawCommand.atlasY1)

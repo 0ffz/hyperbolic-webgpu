@@ -1,5 +1,8 @@
 package me.dvyy.engine.ui.layout
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.Colors
 
@@ -9,10 +12,8 @@ import me.dvyy.engine.ui.Colors
  */
 class DrawCommand {
     /** Rect relative to the owning node until resolved. */
-    var x = 0f
-    var y = 0f
-    var width = 0f
-    var height = 0f
+    var anchors = Anchors.Bounds
+    var offsets = Offsets.None
 
     /** Colors are immutable, so storing references doesn't allocate. */
     var color: Color = Colors.transparent
@@ -29,13 +30,6 @@ class DrawCommand {
     /** Index of the next draw command in the same list, -1 at the end. */
     var next = -1
 
-    fun rect(x: Float, y: Float, width: Float, height: Float) {
-        this.x = x
-        this.y = y
-        this.width = width
-        this.height = height
-    }
-
     /** Glyph bounds in the font atlas, as corners (x0, y0) to (x1, y1). */
     fun atlas(x0: Float, y0: Float, x1: Float, y1: Float) {
         atlasX0 = x0
@@ -46,10 +40,8 @@ class DrawCommand {
 
     /** Resets every field to its default, call this when getting a command from a reusable list. */
     fun reset() {
-        x = 0f
-        y = 0f
-        width = 0f
-        height = 0f
+        anchors = Anchors.Bounds
+        offsets = Offsets.None
         color = Colors.transparent
         borderColor = Colors.transparent
         borderWidth = 0f

@@ -22,7 +22,7 @@ class ColorScheme(
     val onSurface: Color,
     val surfaceVariant: Color,
     val onSurfaceVariant: Color,
-//    val surfaceTint: Color,
+    val surfaceTint: Color = primary,
     val inverseSurface: Color,
     val inverseOnSurface: Color,
     val error: Color,

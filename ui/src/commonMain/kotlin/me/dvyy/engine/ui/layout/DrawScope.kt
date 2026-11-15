@@ -8,10 +8,6 @@ import kotlin.math.round
 class DrawScope(
     private val drawCommands: ReusableList<DrawCommand>,
 ) {
-    var width: Float = 0f
-        private set
-    var height: Float = 0f
-        private set
     var behind: Boolean = false
         private set
 
@@ -20,8 +16,6 @@ class DrawScope(
     fun update(behind: Boolean, node: LayoutNode) {
         this.behind = behind
         this.node = node
-        width = node.width.toFloat()
-        height = node.height.toFloat()
     }
 
     fun append(): DrawCommand {
@@ -49,10 +43,8 @@ class DrawScope(
     fun rect(
         color: Color,
         borderColor: Color = color,
-        x: Float = 0f,
-        y: Float = 0f,
-        width: Float = this.width,
-        height: Float = this.height,
+        anchors: Anchors = Anchors.Bounds,
+        offsets: Offsets = Offsets.None,
         borderWidth: Float = 0f,
         cornerRadius: Float = 0f,
     ) {
@@ -61,21 +53,11 @@ class DrawScope(
             this.borderColor = borderColor
             this.borderWidth = borderWidth
             this.cornerRadius = cornerRadius
-            rect(x, y, width, height)
+            this.anchors = anchors
+            this.offsets = offsets
             next = -1
         }
     }
-
-    fun circle(
-        centerX: Float,
-        centerY: Float,
-        radius: Float,
-        color: Color,
-        borderColor: Color = color,
-        borderWidth: Float = 0f,
-    ) =
-        rect(color, borderColor, centerX - radius, centerY - radius, 2 * radius, 2 * radius, borderWidth, radius)
-
 
     fun textLine(
         text: String,
@@ -112,11 +94,14 @@ class DrawScope(
 
         append {
             reset()
-            rect(
-                x + bounds.left * size,
-                baseline - bounds.top * size,
-                bounds.width * size,
-                bounds.height * size,
+            anchors = Anchors.TopLeft
+            val glyphX = x + bounds.left * size
+            val glyphY = baseline - bounds.top * size
+            offsets = Offsets(
+                glyphX,
+                glyphY,
+                glyphX + bounds.width * size,
+                glyphY + bounds.height * size,
             )
             atlas(
                 atlas.left / fullWidth,
