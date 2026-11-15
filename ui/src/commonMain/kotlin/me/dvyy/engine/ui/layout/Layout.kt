@@ -2,7 +2,6 @@ package me.dvyy.engine.ui.layout
 
 import androidx.collection.mutableIntListOf
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
 import me.dvyy.engine.helpers.ReusableList
@@ -11,7 +10,9 @@ import kotlin.math.roundToInt
 class Layout(
     val nodes: ReusableList<LayoutNode> = ReusableList(::LayoutNode),
 ) {
-    val noNode = LayoutNode()
+    val noNode = LayoutNode().apply {
+        interactionId = mix(-1, 0)
+    }
     var currentNode: LayoutNode = noNode // avoid null boxing
     var density: Float = 1f
 
@@ -61,7 +62,6 @@ class Layout(
     fun layout(width: Int, height: Int) {
         val coerced = currentNode.constraints.constrain(IntSize(width, height))
         nodes[self.index].apply {
-            end = nodes.size // at this point no more children are allowed to be emitted, so we know the last one
             this.width = coerced.width
             this.height = coerced.height
         }
@@ -86,14 +86,25 @@ class Layout(
         close(self)
     }
 
+    fun mix(parent: Long, value: Long): Long {
+        var h = parent xor (value * -0x61c8864680b583ebL)
+        h = (h xor (h ushr 33)) * -0xae502812aa7333L
+        return h xor (h ushr 33)
+    }
+
     @PublishedApi
     internal fun open(width: Length, height: Length): LayoutNode {
         val constraints = contentConstraints.calculate(width, height)
+        // Update info on parent
+        if (currentNode.index != -1) {
+            currentNode.childCount++
+        }
         val node = nodes.append {
             reset()
             index = nodes.lastIndex
             this.constraints = constraints
             parent = currentNode.index //TODO can we just set the node directly?
+            interactionId = mix(currentNode.interactionId, currentNode.childCount.toLong())
         }
         currentNode = node
         // Set child constraints to be at most the size of this node
@@ -108,8 +119,9 @@ class Layout(
         if (node.parent != -1) {
             currentNode = nodes[node.parent] //step back up so next items get correct parent
             val parent = nodes[node.parent]
+            parent.end = node.end // update end as we go so forEachChild works while not all children have been emitted
             parent.onChildClosed.next(node.width, node.height)
-            contentConstraints = parent.constraints
+            contentConstraints = Constraints(0, parent.constraints.maxWidth, 0,parent.constraints.maxHeight)
         } else {
             currentNode = noNode
         }

@@ -24,37 +24,33 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
 //    divider()
 //    horizontalDivider()
     row(gap = 4) {
-        button("undo", { construction.undo() }, colors = Colors.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
-        button("redo", { construction.redo() }, colors = Colors.secondaryContainerButton) { text("${Lucide.Redo} Redo") }
+        button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
+        button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Redo} Redo") }
     }
 //    scroll("Expressions") {
 //        withFont(fonts.math, 32f) {
     construction.state.expressions.forEach { (handle, assignment) ->
         val name = assignment.name
-        row {
-            val icon = when (assignment.expression.type) {
-                Expressions.geodesicThroughPoints -> Lucide.Spline
-                Expressions.freePoint -> Lucide.CircleDot
-                Expressions.circleWithRadius -> Lucide.Circle
-                Expressions.triangleFromPoints -> Lucide.TriangleRight
-                else -> Lucide.CircleQuestionMark
+        surface(Colors.transparent, padding = 4) {
+            row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
+                val icon = when (assignment.expression.type) {
+                    Expressions.geodesicThroughPoints -> Lucide.Spline
+                    Expressions.freePoint -> Lucide.CircleDot
+                    Expressions.circleWithRadius -> Lucide.Circle
+                    Expressions.triangleFromPoints -> Lucide.TriangleRight
+                    else -> Lucide.CircleQuestionMark
+                }
+                text("$icon")
+                text(name)
+                spacer(weight = 1f)
+                button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
             }
-            text("$icon")
-            text(name)
         }
         horizontalDivider()
         // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
     }
-//        withId(name) {
-//            row {
-//                text("$icon")
 //                dragSource(name, handle)
 //                // Placed before the fields so it stays at the end of the row
-//                end {
-//                    withStyle(ButtonStyles.icon) {
-//                        button(Lucide.X.toString()) { construction.remove(handle) }
-//                    }
-//                }
 //                textField(name, name, width = textWidth(name) + 2 * padX + TinyGUI.CARET_WIDTH, onChange = {})
 //                context(construction) {
 //                    assignment.forEachArgument { arg ->

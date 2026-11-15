@@ -14,6 +14,7 @@ import me.dvyy.engine.ui.UiResources
 import me.dvyy.engine.ui.text.Font
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
+import kotlin.jvm.JvmInline
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -44,6 +45,7 @@ class GUI(
         if (!prepare()) return
         res.drawData.clear()
         drawCommands.clear()
+        interactions.reset()
         layout.use(width, height) {
             block()
         }
@@ -51,44 +53,54 @@ class GUI(
         interactions.updateState(IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()), input.leftPressPos != null)
     }
 
+    val Interactions.Interaction.clicked: Boolean get() = interactions.clickedId == id
+    val Interactions.Interaction.hovered: Boolean get() = interactions.hoveredId == id
+
     class Interactions(val layout: Layout) {
         val map = mutableLongIntMapOf()
-        private var clickedId: Int = -1
-        private var hoveredId: Int = -1
-        val unhandledClick: Boolean get() = clickedId == -1
+        var clickedId: Long = -1
+        var hoveredId: Long = -1
+        val unhandledClick: Boolean get() = clickedId == -1L
+
 
         //TODO seed should be taken from child number relative to parent/total order?
-        fun hashKey(key: String, seed: Long = 1): Long {
-            var h = seed xor -0x340d631b7bdddcdbL          // FNV-1a 64-bit offset basis
-            for (i in key.indices) {
-                h = h xor key[i].code.toLong()
-                h *= 0x100000001b3L                         // FNV prime
-            }
-            return h
+//        fun hashKey(key: String, seed: Long = 1): Long {
+//            var h = seed xor -0x340d631b7bdddcdbL          // FNV-1a 64-bit offset basis
+//            for (i in key.indices) {
+//                h = h xor key[i].code.toLong()
+//                h *= 0x100000001b3L                         // FNV prime
+//            }
+//            return h
+//        }
+        @JvmInline
+        value class Interaction(val id: Long) {
         }
 
-        fun source(id: String) {
-            val key = hashKey(id)
+        fun reset() {
+            map.clear()
+        }
+
+        fun source(): Interaction {
+            val key = layout.currentNode.interactionId
             map[key] = layout.currentNode.index
+            return Interaction(key)
         }
-
-        fun hovered(id: String): Boolean = map.getOrDefault(hashKey(id), -1) == hoveredId
-        fun clicked(id: String): Boolean = map.getOrDefault(hashKey(id), -1) == clickedId
 
         fun updateState(position: IntOffset, clicked: Boolean) {
-            var lastId = -1
+            var lastIndex = -1
+            var interactionId = -1L
             val (x, y) = position
             map.forEachValue { id ->
                 val node = layout.nodes[id]
-                if (lastId < id && x - node.x in 0..node.width && y - node.y in 0..node.height) {
-                    lastId = id
+                if (lastIndex < id && x - node.x in 0..node.width && y - node.y in 0..node.height) {
+                    lastIndex = id
+                    interactionId = node.interactionId
                 }
             }
-            clickedId = if (clicked) lastId else -1
-            hoveredId = lastId
+            clickedId = if (clicked) interactionId else -1
+            hoveredId = interactionId
         }
     }
-
 
     /** Returns false while the font atlas is still loading, in which case nothing should be drawn. */
     fun prepare(): Boolean {
@@ -168,6 +180,13 @@ class GUI(
         crossinline content: () -> Unit,
     ) = directional(false, width, height, gap, align, content)
 
+    /**
+     * An element which fills the remaining space after all other children have been sized in a row or column based on a weight.
+     */
+    fun spacer(weight: Float = 1f) = layout.node(0.dp, 0.dp) {
+        currentNode.weight = weight
+    }
+
     inline fun directional(
         horizontal: Boolean,
         width: Length = Wrap,
@@ -177,20 +196,30 @@ class GUI(
         crossinline content: () -> Unit,
     ) = layout.node(width, height) { // allocates element
         var maxSecondarySize = 0
-        var mainSize = 0
-        currentNode.onChildClosed = { w, h ->
-            mainSize += if (horizontal) w else h
-            mainSize += gap
-            maxSecondarySize = max(maxSecondarySize, if (horizontal) h else w)
-            // TODO update remaining constraints
-        }
-        if(currentNode.end != currentNode.index + 1) mainSize -= gap
+        //TODO updating constraints for each child like compose does (needs a callback or no?)
+        var totalWeight = 0f
+        var used = 0
+        val maxMainSize = if (horizontal) currentNode.constraints.maxWidth else currentNode.constraints.maxHeight
         content()
-        var currMain = 0
+        forEachChild {
+            used += if (horizontal) it.width else it.height
+            maxSecondarySize = max(maxSecondarySize, if (horizontal) it.height else it.width)
+            totalWeight += it.weight
+        }
+        used += (currentNode.childCount - 1).coerceAtLeast(0) * gap
+        val leftover = if (totalWeight > 0) maxMainSize - used else 0
+
         // need to resolve actual width/height at this point (ex. we might choose to wrap children or fill max width, which can affect placement, ex. if placing evenly spaced items)
-        if (horizontal) layout(mainSize, maxSecondarySize)
-        else layout(maxSecondarySize, mainSize)
+        if (horizontal) layout(used + leftover, maxSecondarySize)
+        else layout(maxSecondarySize, used + leftover)
+
+        var currMain = 0
         forEachChild { child ->
+            if (child.weight != 0f) {
+                val size = ((child.weight / totalWeight) * leftover).toInt() //TODO rounding isn't pixel-perfect
+                if (horizontal) child.width = size
+                else child.height = size
+            }
             // place children (their x,y coordinates are relative to the parent at this stage)
             val childMain = if (horizontal) child.width else child.height
             val childCross = if (horizontal) child.height else child.width
@@ -202,7 +231,7 @@ class GUI(
                 Align.END -> maxSecondarySize - childCross
                 Align.CENTER -> (maxSecondarySize - childCross) / 2
             }
-            if(child.end != -1) currMain += gap
+            currMain += gap
             if (horizontal) child.y = offset else child.x = offset
         }
     }
@@ -217,23 +246,21 @@ class GUI(
     }
 
     inline fun button(
-        id: String,
-        onClick: () -> Unit,
+        crossinline onClick: () -> Unit,
         width: Length = Wrap,
         height: Length = Wrap,
-        colors: ButtonColors = Colors.primaryButton,
+        colors: ButtonColors = theme.primaryButton,
         crossinline content: () -> Unit,
     ) {
-        val isHovered = interactions.hovered(id)
-        val color = /*if (isHovered) Colors.primaryLight else*/ colors.containerColor
+        val color = colors.containerColor
         surface(color, width, height, padding = 4) {
-            interactions.source(id)
+            val interaction = interactions.source()
             withContentColor(colors.contentColor) {
                 content()
             }
-            if(isHovered) drawOver { rect(colors.contentColor.copy(a = 0.08), cornerRadius = 4f) }
+            if (interaction.hovered) drawOver { rect(colors.contentColor.copy(a = 0.08), cornerRadius = 4f) }
+            if (interaction.clicked) onClick()
         }
-        if (interactions.clicked(id)) onClick()
     }
 
     /**

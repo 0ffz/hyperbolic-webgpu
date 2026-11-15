@@ -28,11 +28,5 @@ object Colors {
     val backgroundLight = Tailwind.zinc.s700
     val backgroundBorder = Tailwind.zinc.s700
     val transparent = hexColor("#00000000")
-    val disabledContainerOpacity = 0.1
-    val disabledLabelTextOpacity = 0.38
 
-    val primaryButton = ButtonColors(primary, onPrimary, onSurface.copy(a = disabledContainerOpacity), onSurface.copy(a = disabledLabelTextOpacity))
-    val primarySurfaceButton = ButtonColors(primaryContainer, onPrimaryContainer, onSurface.copy(a = disabledContainerOpacity), onSurface.copy(a = disabledLabelTextOpacity))
-    val secondaryButton = ButtonColors(secondary, onSecondary, onSurface.copy(a = disabledContainerOpacity), onSurface.copy(a = disabledLabelTextOpacity))
-    val secondaryContainerButton = ButtonColors(secondaryContainer, onSecondaryContainer, onSurface.copy(a = disabledContainerOpacity), onSurface.copy(a = disabledLabelTextOpacity))
 }

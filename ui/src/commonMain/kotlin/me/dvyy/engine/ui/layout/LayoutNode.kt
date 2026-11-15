@@ -13,9 +13,11 @@ class LayoutNode {
     var y = 0
     var width = 0
     var height = 0
+    var weight = 0f
     var constraints = Constraints()
     var onChildClosed: OnChildClosed = Layout.EmptyOnChildClosed
-
+    var childCount = 0
+    var interactionId = -1L
     /** Index of the parent node, -1 for a root. */
     var parent = -1
 
@@ -44,8 +46,11 @@ class LayoutNode {
         y = 0
         width = 0
         height = 0
+        weight = 0f
         constraints = Constraints()
         onChildClosed = Layout.EmptyOnChildClosed
+        childCount = 0
+        interactionId = -1
         parent = -1
         end = -1
         drawPre = -1

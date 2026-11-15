@@ -1,6 +1,8 @@
 package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
+import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.layout.ButtonColors
 
 class ColorScheme(
     val primary: Color,
@@ -39,4 +41,16 @@ class ColorScheme(
     val surfaceContainerHighest: Color,
     val surfaceContainerLow: Color,
     val surfaceContainerLowest: Color,
-)
+) {
+    val disabledContainerOpacity = 0.1
+    val disabledLabelTextOpacity = 0.38
+
+    fun disabledContainer(color: Color) = color.copy(a = disabledContainerOpacity)
+    fun disabledContent(color: Color) = color.copy(a = disabledLabelTextOpacity)
+
+    val iconButton = ButtonColors(Colors.transparent, onSurface, Colors.transparent, disabledContent(onSurface))
+    val primaryButton = ButtonColors(primary, onPrimary, disabledContainer(onSurface), disabledContent(onSurface))
+    val primarySurfaceButton = ButtonColors(primaryContainer, onPrimaryContainer, disabledContainer(onSurface), disabledContent(onSurface))
+    val secondaryButton = ButtonColors(secondary, onSecondary, disabledContainer(onSurface), disabledContent(onSurface))
+    val secondaryContainerButton = ButtonColors(secondaryContainer, onSecondaryContainer, disabledContainer(onSurface), disabledContent(onSurface))
+}

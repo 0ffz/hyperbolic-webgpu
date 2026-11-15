@@ -68,13 +68,13 @@ fun Scene.hyperbolicGeometryScene() {
                         }
                         surface(Tailwind.blue.s500, 100.dp, 100.dp) {}
                         row(gap = 8) {
-                            button("asdf", colors = Colors.primaryButton, onClick = { println("Clicked!") }) {
+                            button(colors = theme.primaryButton, onClick = { println("Clicked!") }) {
                                 text("Clicked n times")
                             }
-                            button("asdf2", colors = Colors.primarySurfaceButton, onClick = { println("Clicked!") }) {
+                            button(colors = theme.primarySurfaceButton, onClick = { println("Clicked!") }) {
                                 text("Another asdf")
                             }
-                            button("asdf2", colors = Colors.primarySurfaceButton, onClick = { println("Clicked!") }) {
+                            button(colors = theme.primarySurfaceButton, onClick = { println("Clicked!") }) {
                                 text("Another asdf")
                             }
                         }
