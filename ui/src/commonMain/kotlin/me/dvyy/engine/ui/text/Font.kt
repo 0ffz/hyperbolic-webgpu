@@ -1,13 +1,16 @@
 package me.dvyy.engine.ui.text
 
+import androidx.collection.IntObjectMap
+import androidx.collection.mutableIntObjectMapOf
+
 /** One font out of a combined [MSDFAtlas], with glyphs looked up by codepoint. */
 class Font(
     val name: String,
     val atlas: MSDFAtlas.Atlas,
     val metrics: MSDFAtlas.Metrics,
-    private val glyphs: Map<Int, MSDFAtlas.Glyph>,
+    private val glyphs: IntObjectMap<MSDFAtlas.Glyph>,
 ) {
-    fun glyph(char: Char) = glyphs[char.code] ?: glyphs.getValue('?'.code)
+    fun glyph(char: Char) = glyphs.getOrDefault(char.code, glyphs.getOrElse('?'.code) { MSDFAtlas.Glyph('?'.code, 0f) })
 
     /** Width of the characters of [text] from [start] until [end] at [size], without making a substring. */
     fun textWidth(text: String, size: Float, start: Int = 0, end: Int = text.length): Float {
@@ -26,14 +29,16 @@ class Font(
      */
     fun merge(other: Font, scale: Float = 1f): Font {
         val dy = (metrics.ascender + metrics.descender) / 2 - (other.metrics.ascender + other.metrics.descender) / 2 * scale
-        val merged = other.glyphs.mapValues { (_, glyph) ->
-            glyph.copy(
+        val merged = mutableIntObjectMapOf<MSDFAtlas.Glyph>()
+        other.glyphs.forEach { key, glyph ->
+            merged[key] = glyph.copy(
                 advance = glyph.advance * scale,
                 planeBounds = glyph.planeBounds?.run {
                     MSDFAtlas.Bounds(left * scale, bottom * scale + dy, right * scale, top * scale + dy)
                 },
             )
         }
-        return Font(name, atlas, metrics, merged + glyphs)
+        merged.putAll(glyphs)
+        return Font(name, atlas, metrics, merged)
     }
 }

@@ -63,12 +63,25 @@ class Construction {
 //        state = state.copy(nextTriangle = name + 1)
 //        return add(name.toString(), Expression.Triangle(a, b, c))
 //    }
+    /**
+     * Values of each [Var] evaluated for [cachedFor]. States are immutable and every edit makes a new one,
+     * so comparing by identity is enough to know when the cache is stale. Each [Var] then evaluates once per edit
+     * instead of once per lookup (and once per path through the dependency graph).
+     */
+    private val cache = HashMap<Var<*>, Any?>()
+    private var cachedFor: ConstructionState? = null
+
     operator fun <T> get(handle: Atom<T>): T {
         return when (handle) {
             is Literal<T> -> handle.value
             is Var<T> -> {
-                // TODO Get calculated primitive or else calculate it /*(primitives.getOrNull(handle.id) ?: */
-                state.expressions[handle]?.expression?.evaluate() as T
+                if (cachedFor !== state) {
+                    cache.clear()
+                    cachedFor = state
+                }
+                // Not getOrPut: evaluating recursively fills in dependencies, and the value may be null
+                if (handle in cache) cache[handle] as T
+                else (state.expressions[handle]?.expression?.evaluate() as T).also { cache[handle] = it }
             }
         }
     }
@@ -122,7 +135,12 @@ class Construction {
         committed = next
     }
 
+    private var builtFor: ConstructionState? = null
+
+    /** Rebuilds [primitives], only when [state] changed since the last build. */
     fun build() {
+        if (builtFor === state) return
+        builtFor = state
         primitives.clear()
         primitives.add(Primitive.Background)
         for ((_, entry) in state.expressions) {

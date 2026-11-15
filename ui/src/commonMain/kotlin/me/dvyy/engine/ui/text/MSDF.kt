@@ -1,5 +1,6 @@
 package me.dvyy.engine.ui.text
 
+import androidx.collection.mutableIntObjectMapOf
 import kotlinx.serialization.Serializable
 
 /** Layout of an MSDF atlas generated with msdf-atlas-gen, with one [Variant] per font packed into it. */
@@ -11,7 +12,9 @@ data class MSDFAtlas(
     fun font(name: String): Font {
         val variant = variants.firstOrNull { it.name == name }
             ?: error("No font '$name' in atlas, available: ${variants.map { it.name }}")
-        return Font(name, atlas, variant.metrics, variant.glyphs.associateBy { it.unicode })
+        val map = mutableIntObjectMapOf<Glyph>()
+        variant.glyphs.forEach { map[it.unicode] = it }
+        return Font(name, atlas, variant.metrics, map)
     }
 
     @Serializable

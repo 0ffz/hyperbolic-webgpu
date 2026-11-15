@@ -140,17 +140,17 @@ class GUI(
         currentNode.onChildClosed = { w, h -> maxW = max(maxW, w); maxH = max(maxH, h) }
         contentConstraints = Constraints(0, (contentConstraints.maxWidth - padding * 2).coerceAtLeast(0), 0, (contentConstraints.maxHeight - padding * 2).coerceAtLeast(0))
         content()
-        layout(maxW, maxH)
+        layout(maxW + 2 * padding, maxH + 2 * padding)
         forEachChild {
             it.x = padding
             it.y = padding
         }
-        currentNode.width += 2 * padding
-        currentNode.height += 2 * padding
         drawBehind {
             rect(color, borderColor, cornerRadius = cornerRadius, borderWidth = borderPx)
         }
     }
+
+    //TODO box implementation
 
     inline fun row(
         width: Length = Wrap,

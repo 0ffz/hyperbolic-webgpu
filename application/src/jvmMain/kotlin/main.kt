@@ -1,24 +1,32 @@
 import ffi.LibraryLoader
 import io.ygdrasil.webgpu.glfwContextRenderer
-import korlibs.math.geom.Vector2D
 import korlibs.math.geom.Vector2I
-import korlibs.math.geom.toFloat
-import korlibs.math.geom.vec
-import korlibs.math.geom.vec2
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.*
-import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
+import me.dvyy.hyperbolic.hyperbolicGeometryScene
 import org.lwjgl.glfw.GLFW.*
 
-// ~60 Frame per second
-val UPDATE_INTERVAL = (1000.0 / 165.0).toInt()
+const val TARGET_FPS = 165
+const val FRAME_INTERVAL_NS = 1_000_000_000L / TARGET_FPS
+
+/**
+ * LWJGL's GLFW tries X11 before Wayland, so in a Wayland session (where XWayland also sets DISPLAY) it ends up on XWayland,
+ * which costs extra copies and syncs per present. Asks for native Wayland instead when the session has it.
+ * Must run before `glfwInit` (called in `glfwContextRenderer`). Set `HYPERBOLIC_X11=1` to compare against XWayland.
+ */
+private fun preferWayland() {
+    if (System.getenv("HYPERBOLIC_X11") != null) return
+    if (System.getenv("WAYLAND_DISPLAY") == null || !glfwPlatformSupported(GLFW_PLATFORM_WAYLAND)) return
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WAYLAND)
+}
 
 fun main() {
     runBlocking {
         LibraryLoader.load()
         initLog()
+        preferWayland()
         val glfwContext = glfwContextRenderer(
             width = 800,
             height = 800,
@@ -111,16 +119,19 @@ fun main() {
             engine.resizeWindow(Vector2I(wgpuContext.renderingContext.width.toInt(), wgpuContext.renderingContext.height.toInt()))
         }
 
-        var lastGameTick = System.currentTimeMillis()
         engine.scene(Scene::hyperbolicGeometryScene)
 
+        var nextFrame = System.nanoTime()
         while (!glfwWindowShouldClose(glfwContext.windowHandler)) {
-            glfwPollEvents()
+            // Sleep until an input event arrives or the next frame is due, instead of spinning on glfwPollEvents
+            val remaining = nextFrame - System.nanoTime()
+            if (remaining > 0) glfwWaitEventsTimeout(remaining / 1e9) else glfwPollEvents()
             engine.processEvents()
-            val diff = System.currentTimeMillis() - lastGameTick
-            if (diff > UPDATE_INTERVAL) {
+            val now = System.nanoTime()
+            if (now >= nextFrame) {
                 engine.update(System.currentTimeMillis())
-                lastGameTick = System.currentTimeMillis()
+                // Skip missed frames rather than rendering a burst to catch up after a stall
+                nextFrame = maxOf(nextFrame + FRAME_INTERVAL_NS, now)
             }
         }
         glfwContext.close()
