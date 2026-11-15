@@ -135,7 +135,7 @@ class FrameGraph(
                         resolve(it.texture).view,
                         //TODO read from render pass
                         loadOp = it.loadOp.gpuLoadOp,
-                        clearValue = Color(0.35, 0.35, 0.35, 1.0),
+                        clearValue = (pass.fragmentTargets.firstOrNull()?.loadOp as? LoadOp.Clear)?.clearValue as? Color ?: Color(0.35, 0.35, 0.35, 1.0),
                         storeOp = GPUStoreOp.Store,
                     )
                 }

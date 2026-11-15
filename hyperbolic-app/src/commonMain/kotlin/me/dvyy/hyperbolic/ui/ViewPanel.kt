@@ -7,6 +7,7 @@ import me.dvyy.engine.ui.TextFormatter
 import me.dvyy.engine.ui.TextLayoutBuilder
 import me.dvyy.engine.ui.TextStyle
 import me.dvyy.engine.ui.TinyGUI
+import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.engine.ui.style
 import me.dvyy.hyperbolic.editor.Viewport
 
@@ -14,11 +15,12 @@ import me.dvyy.hyperbolic.editor.Viewport
 private var sampleText = "pi times a long piece of text"
 
 /** View settings (the projection switcher), laid out in the current container. */
-fun TinyGUI.viewControls(viewport: Viewport) {
+fun GUI.viewControls(viewport: Viewport) {
     val projections = viewport.projections
-    combo(
-        "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
-    ) { viewport.setProjection(projections[it]) }
+    //TODO combo dropdown
+//    combo(
+//        "Projection", projections.map { it.name }, projections.indexOf(viewport.projection),
+//    ) { viewport.setProjection(projections[it]) }
 //    withFont(fonts.math, size= 28f) {
 //        withStyle(FieldStyles.transparent) {
 //            repeat(10) {

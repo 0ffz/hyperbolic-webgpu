@@ -4,12 +4,11 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
+import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Tailwind
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.engine.ui.layout.Align
-import me.dvyy.engine.ui.layout.Fill
-import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.layout.*
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -21,7 +20,7 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
-import me.dvyy.engine.ui.layout.dp
+import me.dvyy.hyperbolic.ui.constructionPanel
 import kotlin.math.sin
 
 fun Scene.hyperbolicGeometryScene() {
@@ -49,7 +48,7 @@ fun Scene.hyperbolicGeometryScene() {
 
 //    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     val tools = Tools(viewport, construction)
-    val ui = GUI(uiRenderer.buffers)
+    val ui = GUI(engine.inputState, uiRenderer.buffers)
     onUpdate {
         viewport.update(windowSize)
         construction.build()
@@ -58,14 +57,27 @@ fun Scene.hyperbolicGeometryScene() {
         val t = Time.gameTime
         context(viewport) {
             ui.use(windowSize.x, windowSize.y) {
-                surface(Tailwind.zinc.s800, height = Fill, cornerRadius = 0f) {
-                    column(align = Align.CENTER) {
+                // left sidebar
+                surface(theme.surfaceContainer, width = 300.dp, height = Fill, cornerRadius = 0f, padding = 4) {
+                    constructionPanel(construction, viewport)
+                    return@surface
+                    column(align = Align.CENTER, gap = 4) {
                         surface(Tailwind.red.s500, 100.dp, (100 + 100 * sin(t)).dp) {}
                         surface(Tailwind.green.s500) {
                             text("asdfgsfsd fsf sdfsd f")
                         }
                         surface(Tailwind.blue.s500, 100.dp, 100.dp) {}
-                        button(onClick = {}) { text("Clicked n times")}
+                        row(gap = 8) {
+                            button("asdf", colors = Colors.primaryButton, onClick = { println("Clicked!") }) {
+                                text("Clicked n times")
+                            }
+                            button("asdf2", colors = Colors.primarySurfaceButton, onClick = { println("Clicked!") }) {
+                                text("Another asdf")
+                            }
+                            button("asdf2", colors = Colors.primarySurfaceButton, onClick = { println("Clicked!") }) {
+                                text("Another asdf")
+                            }
+                        }
                     }
                 }
             }
@@ -90,7 +102,8 @@ fun Scene.hyperbolicGeometryScene() {
 //                }
 //            }
 
-//            tools.update(gui.unhandledClick)
+            if(ui.interactions.unhandledClick)
+                tools.update(engine.inputState.leftPressPos)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.
             if (!engine.inputState.isLeftClick) construction.commit()

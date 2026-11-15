@@ -1,132 +1,148 @@
 package me.dvyy.hyperbolic.ui
 
-import me.dvyy.engine.ui.*
+import me.dvyy.engine.ui.Align
+import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.engine.ui.layout.Fill
+import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.Viewport
-import me.dvyy.hyperbolic.model.construction.*
+import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.construction.Expressions
+import me.dvyy.hyperbolic.model.construction.Var
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
-/** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
-fun TinyGUI.constructionPanel(construction: Construction, viewport: Viewport) {
-    // Takes the rest of the screen's height, scrolling the expressions when they don't fit
-    panel("Construction", width = 300f, height = Rest, resize = PanelResize.Width, movable = false) {
-        viewControls(viewport)
-        divider()
-        row {
-            button("${Lucide.Undo} Undo") { construction.undo() }
-            button("${Lucide.Redo} Redo") { construction.redo() }
-        }
-        scroll("Expressions") {
-            withFont(fonts.math, 32f) {
-                construction.state.expressions.forEach { (handle, assignment) ->
-                    val name = assignment.name
-                    // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
-                    withId(name) {
-                        row {
-                            val icon = when (assignment.expression.type) {
-                                Expressions.geodesicThroughPoints -> Lucide.Spline
-                                Expressions.freePoint -> Lucide.CircleDot
-                                Expressions.circleWithRadius -> Lucide.Circle
-                                Expressions.triangleFromPoints -> Lucide.TriangleRight
-                                else -> Lucide.CircleQuestionMark
-                            }
-                            text("$icon")
-                            dragSource(name, handle)
-                            // Placed before the fields so it stays at the end of the row
-                            end {
-                                withStyle(ButtonStyles.icon) {
-                                    button(Lucide.X.toString()) { construction.remove(handle) }
-                                }
-                            }
-                            textField(name, name, width = textWidth(name) + 2 * padX + TinyGUI.CARET_WIDTH, onChange = {})
-                            context(construction) {
-                                assignment.forEachArgument { arg ->
-                                    arg.ifKind<Double> {
-                                        when (it.atom) {
-                                            is Literal -> withStyle(FieldStyles.inline) {
-                                                dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
-                                            }
+fun GUI.horizontalDivider() = surface(width = Fill, height = 2.dp, color = Colors.onSurfaceDim) {}
 
-                                            is Var -> {}
-                                        }
-                                    }
-                                    arg.ifKind<HyperbolicPoint> {
-                                        when (it.atom) {
-                                            is Literal -> {}
-                                            is Var -> pointSlot(construction, it.atom, it.update)
-                                        }
-                                    }
-                                }
-                            }
-                            //                when (val expr = shape.expression) {
-                            //                    Expressions.geodesicThroughPoints -> {
-                            //                        dragFloat("rotate", expr.rotation, onValueChanged = {
-                            //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(rotation = it)
-                            //                        })
-                            //                        dragFloat("translate", expr.boost, onValueChanged = {
-                            //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(boost = it)
-                            //                        })
-                            //                        dragFloat("invRotate", expr.invRotation, onValueChanged = {
-                            //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(invRotation = it)
-                            //                        })
-                            //                    }
-                            //
-                            //                    else -> {}
-                            //                }
-//                        when (constructed) {
-//                            is HyperbolicPoint -> {
-//                                val handle = handle as ConstructionHandle<HyperbolicPoint>
-//                                // Only points are drag sources, so slots only ever receive point handles
-//                                dragSource(name, handle)
-//                                val pt = constructed
-//                                text("(", alignToFrame = true)
-//                                withStyle(FieldStyles.inline) {
-//                                    dragFloat("", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) }, width = 60f)
-//                                }
-//                                text(",", alignToFrame = true)
-//                                withStyle(FieldStyles.inline) {
-//                                    dragFloat("", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) }, width = 60f)
-//                                }
-//                                text(")", alignToFrame = true)
-//                            }
-//
-//                            is Primitive.Triangle -> {
-//                                val handle = handle as ConstructionHandle<Primitive.Triangle>
-//                                (construction.expressionFor(handle) as? Expression.Triangle)?.let { expr ->
-//                                    text("(", alignToFrame = true)
-//                                    pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
-//                                    text(",", alignToFrame = true)
-//                                    pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
-//                                    text(",", alignToFrame = true)
-//                                    pointSlot(construction, expr.c) { construction[handle] = expr.copy(c = it) }
-//                                    text(")", alignToFrame = true)
-//                                }
-//                            }
-//
-//                            is Primitive.Circle -> {
-//                                val handle = handle as ConstructionHandle<Primitive.Circle>
-//                                (construction.expressionFor(handle) as? Expression.Circle)?.let { expr ->
-//                                    pointSlot(construction, expr.center) { construction[handle] = expr.copy(center = it) }
-//                                    dragFloat("", expr.radius, onValueChanged = { construction[handle] = expr.copy(radius = it) })
-//                                }
-//                            }
-//
-//                            is Primitive.Geodesic -> {
-//                                val handle = handle as ConstructionHandle<Primitive.Geodesic>
-//                                (construction.expressionFor(handle) as? Expression.GeodesicThroughPoints)?.let { expr ->
-//                                    pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
-//                                    pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+/** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
+fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column {
+    // Takes the rest of the screen's height, scrolling the expressions when they don't fit
+    text("Construction")
+//    viewControls(viewport)
+//    panel("Construction", width = 300f, height = Rest, resize = PanelResize.Width, movable = false) {
+//    divider()
+//    horizontalDivider()
+    row(gap = 4) {
+        button("undo", { construction.undo() }, colors = Colors.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
+        button("redo", { construction.redo() }, colors = Colors.secondaryContainerButton) { text("${Lucide.Redo} Redo") }
+    }
+//    scroll("Expressions") {
+//        withFont(fonts.math, 32f) {
+    construction.state.expressions.forEach { (handle, assignment) ->
+        val name = assignment.name
+        row {
+            val icon = when (assignment.expression.type) {
+                Expressions.geodesicThroughPoints -> Lucide.Spline
+                Expressions.freePoint -> Lucide.CircleDot
+                Expressions.circleWithRadius -> Lucide.Circle
+                Expressions.triangleFromPoints -> Lucide.TriangleRight
+                else -> Lucide.CircleQuestionMark
+            }
+            text("$icon")
+            text(name)
+        }
+        horizontalDivider()
+        // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
+    }
+//        withId(name) {
+//            row {
+//                text("$icon")
+//                dragSource(name, handle)
+//                // Placed before the fields so it stays at the end of the row
+//                end {
+//                    withStyle(ButtonStyles.icon) {
+//                        button(Lucide.X.toString()) { construction.remove(handle) }
+//                    }
+//                }
+//                textField(name, name, width = textWidth(name) + 2 * padX + TinyGUI.CARET_WIDTH, onChange = {})
+//                context(construction) {
+//                    assignment.forEachArgument { arg ->
+//                        arg.ifKind<Double> {
+//                            when (it.atom) {
+//                                is Literal -> withStyle(FieldStyles.inline) {
+//                                    dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
 //                                }
 //
+//                                is Var -> {}
 //                            }
 //                        }
-                        }
-                        divider()
-                    }
-                }
-            }
-        }
-    }
+//                        arg.ifKind<HyperbolicPoint> {
+//                            when (it.atom) {
+//                                is Literal -> {}
+//                                is Var -> pointSlot(construction, it.atom, it.update)
+//                            }
+//                        }
+//                    }
+//                }
+//                //                when (val expr = shape.expression) {
+//                //                    Expressions.geodesicThroughPoints -> {
+//                //                        dragFloat("rotate", expr.rotation, onValueChanged = {
+//                //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(rotation = it)
+//                //                        })
+//                //                        dragFloat("translate", expr.boost, onValueChanged = {
+//                //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(boost = it)
+//                //                        })
+//                //                        dragFloat("invRotate", expr.invRotation, onValueChanged = {
+//                //                            construction[handle as PrimitiveHandle<Primitive.Triangle>] = expr.copy(invRotation = it)
+//                //                        })
+//                //                    }
+//                //
+//                //                    else -> {}
+//                //                }
+////                        when (constructed) {
+////                            is HyperbolicPoint -> {
+////                                val handle = handle as ConstructionHandle<HyperbolicPoint>
+////                                // Only points are drag sources, so slots only ever receive point handles
+////                                dragSource(name, handle)
+////                                val pt = constructed
+////                                text("(", alignToFrame = true)
+////                                withStyle(FieldStyles.inline) {
+////                                    dragFloat("", pt.x, onValueChanged = { construction[handle] = pt.copy(x = it) }, width = 60f)
+////                                }
+////                                text(",", alignToFrame = true)
+////                                withStyle(FieldStyles.inline) {
+////                                    dragFloat("", pt.y, onValueChanged = { construction[handle] = pt.copy(y = it) }, width = 60f)
+////                                }
+////                                text(")", alignToFrame = true)
+////                            }
+////
+////                            is Primitive.Triangle -> {
+////                                val handle = handle as ConstructionHandle<Primitive.Triangle>
+////                                (construction.expressionFor(handle) as? Expression.Triangle)?.let { expr ->
+////                                    text("(", alignToFrame = true)
+////                                    pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
+////                                    text(",", alignToFrame = true)
+////                                    pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+////                                    text(",", alignToFrame = true)
+////                                    pointSlot(construction, expr.c) { construction[handle] = expr.copy(c = it) }
+////                                    text(")", alignToFrame = true)
+////                                }
+////                            }
+////
+////                            is Primitive.Circle -> {
+////                                val handle = handle as ConstructionHandle<Primitive.Circle>
+////                                (construction.expressionFor(handle) as? Expression.Circle)?.let { expr ->
+////                                    pointSlot(construction, expr.center) { construction[handle] = expr.copy(center = it) }
+////                                    dragFloat("", expr.radius, onValueChanged = { construction[handle] = expr.copy(radius = it) })
+////                                }
+////                            }
+////
+////                            is Primitive.Geodesic -> {
+////                                val handle = handle as ConstructionHandle<Primitive.Geodesic>
+////                                (construction.expressionFor(handle) as? Expression.GeodesicThroughPoints)?.let { expr ->
+////                                    pointSlot(construction, expr.a) { construction[handle] = expr.copy(a = it) }
+////                                    pointSlot(construction, expr.b) { construction[handle] = expr.copy(b = it) }
+////                                }
+////
+////                            }
+////                        }
+//            }
+//            divider()
+//        }
+//            }
+//        }
+//        }
 }
 
 /** Boxed point name that other points can be dragged onto to replace it. */

@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Constraints
  * Nodes refer to each other and to draw commands by index, never by reference, since objects get reused between frames.
  */
 class LayoutNode {
+    var index = -1
     /** Position, relative to the parent until resolved, then absolute. */
     var x = 0
     var y = 0
@@ -38,6 +39,7 @@ class LayoutNode {
 
     /** Resets every field to its default, call this when getting a node from a reusable list. */
     fun reset() {
+        index = -1
         x = 0
         y = 0
         width = 0

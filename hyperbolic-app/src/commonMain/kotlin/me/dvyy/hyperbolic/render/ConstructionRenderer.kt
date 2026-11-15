@@ -1,25 +1,19 @@
 package me.dvyy.hyperbolic.render
 
-import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.buffers.UniformBuffer
-import me.dvyy.engine.core.Geometry
-import me.dvyy.engine.core.LoadOp
-import me.dvyy.engine.core.Scene
-import me.dvyy.engine.core.draw
-import me.dvyy.engine.core.instance
+import me.dvyy.engine.core.*
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResourceOwner
 import me.dvyy.engine.core.resources.ResourceScope
-import me.dvyy.engine.core.set
+import me.dvyy.engine.math.Px
+import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.Tailwind
+import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Atom
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.engine.math.Px
-import me.dvyy.engine.math.Vec2
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
@@ -30,6 +24,7 @@ class ConstructionRenderer(
     private val gpuResources: GPUResourceManager,
     override val resources: ResourceOwner,
 ) : ResourceScope {
+    val theme = Themes.dark
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 4096)
     val primitiveData = gpuResources.byteAddressBuffer(4096)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)
@@ -64,8 +59,8 @@ class ConstructionRenderer(
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
                                 val selected = handle in construction.selectedPoints
-                                fill(if(selected) Tailwind.blue.s500 else Tailwind.zinc.s300)
-                                outline(Tailwind.zinc.s900)
+                                fill(if (selected) theme.secondary else theme.secondaryContainer)
+                                outline(theme.onSecondaryContainer)
                             }
                         }
 
@@ -96,8 +91,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
                             style {
-                                fill(Colors.primary.copy(a = 0.1))
-                                outline(Colors.primary)
+                                fill(theme.onPrimaryContainer)
+                                outline(theme.onPrimaryContainer)
                             }
                         }
 
@@ -105,8 +100,8 @@ class ConstructionRenderer(
                             type = ElementType.Background
                             rect(-1f, -1f, 2f, 2f)
                             style {
-                                fill(Tailwind.zinc.s300)
-                                outline(Tailwind.zinc.s300)
+                                fill(theme.surfaceContainerLow)
+                                outline(theme.surfaceContainerLow)
                             }
                         }
 
@@ -125,7 +120,7 @@ class ConstructionRenderer(
 
                         is Primitive.Isomorphism -> {
                             // TODO this will incorrectly render old shapes
-                            rect(-1f,-1f,0f,0f)
+                            rect(-1f, -1f, 0f, 0f)
                         }
                     }
                 }
@@ -154,7 +149,7 @@ class ConstructionRenderer(
         val depthTarget = scene.graph.depthTarget
         val colorTarget = scene.graph.swapchainTarget
         scene.graph.renderPass("Hyperbolic geometry") {
-            write(colorTarget, LoadOp.Clear(Color(0.35, 0.35, 0.35, 1.0)))
+            write(colorTarget, LoadOp.Clear(theme.surfaceDim))
             writeDepth(depthTarget)
             uses(hypMaterial)
             execute { cmd -> // RenderPassDescriptor is created for us based on targets

@@ -2,16 +2,17 @@ package me.dvyy.engine.ui.layout
 
 import androidx.collection.mutableIntListOf
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
 import me.dvyy.engine.helpers.ReusableList
-import kotlin.jvm.JvmInline
 import kotlin.math.roundToInt
 
 class Layout(
     val nodes: ReusableList<LayoutNode> = ReusableList(::LayoutNode),
 ) {
-    var currentParent = -1
+    val noNode = LayoutNode()
+    var currentNode: LayoutNode = noNode // avoid null boxing
     var density: Float = 1f
 
     var contentConstraints = Constraints()
@@ -20,12 +21,10 @@ class Layout(
 //    var constraintsH = axisConstraints(0, 0)
     val node2DrawPrimitive = mutableIntListOf()
 
-    context(node: NodeContext)
-    val currentNode get() = nodes[node.index]
 
     inline fun use(width: Int, height: Int, block: Layout.() -> Unit) {
         nodes.clear()
-        currentParent = -1
+        currentNode = noNode
         contentConstraints = Constraints(0, width, 0, height)
         block()
         resolve()
@@ -58,7 +57,7 @@ class Layout(
         return Constraints(w.min, w.max, h.min, h.max)
     }
 
-    context(self: NodeContext)
+    context(self: LayoutNode)
     fun layout(width: Int, height: Int) {
         val coerced = currentNode.constraints.constrain(IntSize(width, height))
         nodes[self.index].apply {
@@ -68,7 +67,8 @@ class Layout(
         }
     }
 
-    context(self: NodeContext)
+
+    context(self: LayoutNode)
     inline fun forEachChild(block: (LayoutNode) -> Unit) {
         val index = self.index
         var childI = index + 1
@@ -80,37 +80,38 @@ class Layout(
         }
     }
 
-    inline fun node(width: Length, height: Length, block: context(NodeContext) Layout.() -> Unit) {
+    inline fun node(width: Length, height: Length, block: context(LayoutNode) Layout.() -> Unit) {
         val self = open(width, height)
-        block(NodeContext(self), this)
+        block(self, this)
         close(self)
     }
 
     @PublishedApi
-    internal fun open(width: Length, height: Length): Int {
-        val index = nodes.size
+    internal fun open(width: Length, height: Length): LayoutNode {
         val constraints = contentConstraints.calculate(width, height)
-        nodes.append {
+        val node = nodes.append {
             reset()
+            index = nodes.lastIndex
             this.constraints = constraints
-            parent = currentParent
+            parent = currentNode.index //TODO can we just set the node directly?
         }
-        currentParent = index
+        currentNode = node
         // Set child constraints to be at most the size of this node
         this@Layout.contentConstraints = Constraints(0, constraints.maxWidth, 0, constraints.maxHeight)
-        return index
+        return node
     }
 
     @PublishedApi
-    internal fun close(index: Int) {
-        val data = nodes[index]
-        data.end = nodes.size
-        currentParent = data.parent //step back up so next items get correct parent
+    internal fun close(node: LayoutNode) {
+        node.end = nodes.size
         // set constraints back to parent's
-        if (data.parent != -1) {
-            val parent = nodes[data.parent]
-            parent.onChildClosed.next(data.width, data.height)
+        if (node.parent != -1) {
+            currentNode = nodes[node.parent] //step back up so next items get correct parent
+            val parent = nodes[node.parent]
+            parent.onChildClosed.next(node.width, node.height)
             contentConstraints = parent.constraints
+        } else {
+            currentNode = noNode
         }
     }
 
@@ -141,6 +142,3 @@ class Layout(
 fun interface OnChildClosed {
     fun next(childW: Int, childH: Int)
 }
-
-@JvmInline
-value class NodeContext(val index: Int)
