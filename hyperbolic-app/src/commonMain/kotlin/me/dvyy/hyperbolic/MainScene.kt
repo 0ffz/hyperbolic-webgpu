@@ -60,25 +60,6 @@ fun Scene.hyperbolicGeometryScene() {
                 // left sidebar
                 surface(theme.surfaceContainer, width = 300.dp, height = Fill, cornerRadius = 0f, padding = 4) {
                     constructionPanel(construction, viewport)
-                    return@surface
-                    column(align = Align.CENTER, gap = 4) {
-                        surface(Tailwind.red.s500, 100.dp, (100 + 100 * sin(t)).dp) {}
-                        surface(Tailwind.green.s500) {
-                            text("asdfgsfsd fsf sdfsd f")
-                        }
-                        surface(Tailwind.blue.s500, 100.dp, 100.dp) {}
-                        row(gap = 8) {
-                            button(colors = theme.primaryButton, onClick = { println("Clicked!") }) {
-                                text("Clicked n times")
-                            }
-                            button(colors = theme.primarySurfaceButton, onClick = { println("Clicked!") }) {
-                                text("Another asdf")
-                            }
-                            button(colors = theme.primarySurfaceButton, onClick = { println("Clicked!") }) {
-                                text("Another asdf")
-                            }
-                        }
-                    }
                 }
             }
 //            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {

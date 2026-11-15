@@ -48,9 +48,8 @@ extension<T : FlatProjection> T : Projection {
         if (t < 0)
             return false; // plane is behind the ray
         float3 hit = ray.pos + t * ray.dir;
-        if (!contains(hit.xy)) return false;
         point = this.invProject(hit.xy);
-        return true;
+        return contains(hit.xy);
     }
 }
 struct PoincareDiskProjection : FlatProjection {
@@ -60,9 +59,12 @@ struct PoincareDiskProjection : FlatProjection {
         return u * u + v * v < 1;
     }
     HyperbolicPoint invProject(float2 uv) {
+        static const float MAX_A = 1.0 - 1e-4;
+        var A = dot(uv, uv);
+        // project points outside boundary back inside, these are smapled in 2x2 blocks for ddx and ddy
+        if (A > MAX_A) { uv *= sqrt(MAX_A / A); A = MAX_A; }
         var u = uv.x;
         var v = uv.y;
-        var A = u * u + v * v;
         return HyperbolicPoint(float3(2 * u / (1 - A), 2 * v / (1 - A), (1 + A) / (1 - A)));
     }
     float2 project(HyperbolicPoint point) {
@@ -77,7 +79,7 @@ struct UpperHalfPlaneProjection : FlatProjection {
     }
     HyperbolicPoint invProject(float2 uv) {
         var u = uv.x;
-        var v = uv.y;
+        var v = max(uv.y, 1e-4); // never sample below axis
         var A = u * u + v * v;
         return HyperbolicPoint(
             float3(u / v, (A - 1) / (2 * v), (A + 1) / (2 * v)));
@@ -98,15 +100,26 @@ struct HyperboloidProjection : Projection {
         float b = p.x * d.x + p.y * d.y - p.z * d.z;
         float c = p.x * p.x + p.y * p.y - p.z * p.z + 1.0;
         float disc = b * b - a * c;
-        if (disc < 0)
+        // Misses still return a nearby point (2x2 helper pixels feed ddx/ddy, see the disk projection).
+        if (disc < 0) {
+            // Extremum of <x(t),x(t)> + 1 = at² + 2bt + c. At the silhouette the tangent ray's double root is exactly
+            // this t, so the point slides continuously off the edge.
+            float tClosest = abs(a) > 1e-8 ? max(-b / a, 0.0) : 0.0;
+            point = HyperbolicPoint(liftToHyperboloid(p + tClosest * d));
             return false;
+        }
         // Stable form, a is ~0 for rays parallel to the light cone
         float q = -(b + (b >= 0 ? 1.0 : -1.0) * sqrt(disc));
         var t1 = min(q / a, c / q);
         var t2 = max(q / a, c / q);
         bool v1 = t1 > 0 && inRange(p.z + t1 * d.z, 0, 4);
         bool v2 = t2 > 0 && inRange(p.z + t2 * d.z,0, 4);
-        if (!v1 && !v2) return false;
+        if (!v1 && !v2) {
+            // Hit outside the drawn cap (z > 4): use the real hit anyway
+            float tNear = max(t1 > 0 ? t1 : t2, 0.0);
+            point = HyperbolicPoint(liftToHyperboloid(p + tNear * d));
+            return false;
+        }
         float t = v1 ? t1 : t2;
         var hit = p + t * d;
         point = HyperbolicPoint(hit);
@@ -115,3 +128,7 @@ struct HyperboloidProjection : Projection {
 }
 
 bool inRange(float x, float a, float b) { return x >= min(a, b) && x <= max(a, b); }
+
+// Vertical projection onto the upper sheet. Defined for any input (unlike normalizing by sqrt(-<x,x>), which fails
+// outside the light cone) and exact for points already on either sheet.
+float3 liftToHyperboloid(float3 x) { return float3(x.xy, sqrt(1.0 + dot(x.xy, x.xy))); }
