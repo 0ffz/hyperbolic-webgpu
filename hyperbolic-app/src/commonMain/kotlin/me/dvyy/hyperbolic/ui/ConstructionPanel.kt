@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.ui
 
+import korlibs.io.util.toStringDecimal
 import me.dvyy.engine.ui.Align
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.TinyGUI
@@ -10,7 +11,9 @@ import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Expressions
+import me.dvyy.hyperbolic.model.construction.Literal
 import me.dvyy.hyperbolic.model.construction.Var
+import me.dvyy.hyperbolic.model.construction.ifKind
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
 fun GUI.horizontalDivider() = surface(width = Fill, height = 2.dp, color = Colors.onSurfaceDim) {}
@@ -42,6 +45,23 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
                 }
                 text("$icon")
                 text(name)
+                context(construction) {
+                    assignment.forEachArgument { arg ->
+                        arg.ifKind<Double> {
+                            when (it.atom) {
+                                is Literal -> text(it.atom.value.toStringDecimal(1))//withStyle(FieldStyles.inline) {
+//                                    dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
+                                is Var -> {}
+                            }
+                        }
+                        arg.ifKind<HyperbolicPoint> {
+                            when (it.atom) {
+                                is Literal -> {}
+                                is Var -> text(construction.nameOf(it.atom))//pointSlot(construction, it.atom, it.update)
+                            }
+                        }
+                    }
+                }
                 spacer(weight = 1f)
                 button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
             }
@@ -52,25 +72,6 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
 //                dragSource(name, handle)
 //                // Placed before the fields so it stays at the end of the row
 //                textField(name, name, width = textWidth(name) + 2 * padX + TinyGUI.CARET_WIDTH, onChange = {})
-//                context(construction) {
-//                    assignment.forEachArgument { arg ->
-//                        arg.ifKind<Double> {
-//                            when (it.atom) {
-//                                is Literal -> withStyle(FieldStyles.inline) {
-//                                    dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
-//                                }
-//
-//                                is Var -> {}
-//                            }
-//                        }
-//                        arg.ifKind<HyperbolicPoint> {
-//                            when (it.atom) {
-//                                is Literal -> {}
-//                                is Var -> pointSlot(construction, it.atom, it.update)
-//                            }
-//                        }
-//                    }
-//                }
 //                //                when (val expr = shape.expression) {
 //                //                    Expressions.geodesicThroughPoints -> {
 //                //                        dragFloat("rotate", expr.rotation, onValueChanged = {
