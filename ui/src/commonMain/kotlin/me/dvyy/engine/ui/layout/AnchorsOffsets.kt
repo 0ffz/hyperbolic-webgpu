@@ -11,6 +11,9 @@ private const val A_INV = 1f / 65535f
 
 private fun quantA(v: Float): Long = (v.coerceIn(0f, 1f) * A_SCALE + 0.5f).toLong()
 
+/**
+ * Four packed floats in [0..1]x[0..1] range.
+ */
 @JvmInline
 value class Anchors internal constructor(val bits: Long) {
     val left: Float get() = ((bits ushr 48) and 0xFFFF).toFloat() * A_INV
@@ -39,6 +42,11 @@ private fun quantO(v: Float): Long =
 
 private fun lane(bits: Long, shift: Int): Float = (bits shr shift).toShort() / 16f
 
+/**
+ * Four packed floats specifying absolute px offsets, used for avoiding an object allocation when calling draw command functions.
+ * Limited to ~2048px of range, if you need more, explicitly set the floats on a [me.dvyy.engine.ui.drawing.DrawCommand] object
+ * or anchor to a parent positioned closer to the target draw command.
+ */
 @JvmInline
 value class Offsets internal constructor(val bits: Long) {
     val left: Float get() = lane(bits, 48)

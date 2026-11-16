@@ -139,12 +139,11 @@ class GUI(
             val width = layoutNode.width
             val height = layoutNode.height
             val anc = drawCommand.anchors
-            val off = drawCommand.offsets
             res.drawData.append {
-                val x = width * anc.left + off.left
-                val y = height * anc.top + off.top
-                val w = width * anc.right + off.right - x
-                val h = height * anc.bottom + off.bottom - y
+                val x = width * anc.left + drawCommand.offsetLeft
+                val y = height * anc.top + drawCommand.offsetTop
+                val w = width * anc.right + drawCommand.offsetRight - x
+                val h = height * anc.bottom + drawCommand.offsetBottom - y
                 rect(x + layoutNode.x, y + layoutNode.y, w, h)
                 color(drawCommand.color)
                 borderColor(drawCommand.borderColor)

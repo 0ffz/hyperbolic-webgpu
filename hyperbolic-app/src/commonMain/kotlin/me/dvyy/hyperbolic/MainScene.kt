@@ -4,15 +4,15 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.render.UiRenderer
-import me.dvyy.engine.ui.render.UiResources
-import me.dvyy.engine.ui.components.foundation.Align
-import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.components.foundation.column
 import me.dvyy.engine.ui.components.foundation.spacer
 import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
+import me.dvyy.engine.ui.render.UiRenderer
+import me.dvyy.engine.ui.render.UiResources
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -24,6 +24,7 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
+import me.dvyy.hyperbolic.ui.constructionLabels
 import me.dvyy.hyperbolic.ui.constructionPanel
 import me.dvyy.hyperbolic.ui.toolBar
 
@@ -51,7 +52,6 @@ fun Scene.hyperbolicGeometryScene() {
     constructionRenderer.setupHyperbolicRenderPass()
     uiRenderer.setupUiRenderPass()
 
-//    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     val tools = Tools(viewport, construction)
     onUpdate {
         viewport.update(windowSize)
@@ -61,10 +61,12 @@ fun Scene.hyperbolicGeometryScene() {
         val t = Time.gameTime
         context(viewport) {
             ui.use(windowSize.x, windowSize.y) {
-                // left sidebar
+                constructionLabels(construction)
+                // Left sidebar
                 surface(theme.surfaceContainer, width = 300.dp, height = Fill, cornerRadius = 0f, padding = 4) {
                     constructionPanel(construction, viewport)
                 }
+                // Bottom toolbar
                 // TODO box layout to place this more nicely
                 column(width = Fill, align = Align.Center) {
                     spacer(weight = 1f)
@@ -72,25 +74,6 @@ fun Scene.hyperbolicGeometryScene() {
                     spacer(height = 4.dp)
                 }
             }
-//            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {
-//                // Draw text labels for all points above hyperbolic canvas, but below the rest of the UI
-//                withFont(fonts.math, 24f) {
-//                    construction.forEach<Primitive> { handle, name, constructed ->
-//                        when (constructed) {
-//                            is HyperbolicPoint -> {
-//                                val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)
-//                                drawText(pos, name)
-//                            }
-//
-//                            else -> {}
-//                        }
-//                    }
-//                }
-//                // A row, so the sidebar is cut off the left and the tool bar centers in the space to its right
-//                row(height = Rest, gap = 0f) {
-//                    constructionPanel(construction, viewport)
-//                }
-//            }
 
             if (ui.interactions.unhandledClick)
                 tools.update(engine.inputState.leftPressPos)

@@ -58,7 +58,7 @@ class DrawScope(
             this.borderWidth = borderWidth
             this.cornerRadius = cornerRadius
             this.anchors = anchors
-            this.offsets = offsets
+            this.offsets(offsets.left, offsets.top, offsets.right, offsets.bottom)
             next = -1
         }
     }
@@ -101,7 +101,7 @@ class DrawScope(
             anchors = Anchors.TopLeft
             val glyphX = x + bounds.left * size
             val glyphY = baseline - bounds.top * size
-            offsets = Offsets(
+            offsets(
                 glyphX,
                 glyphY,
                 glyphX + bounds.width * size,

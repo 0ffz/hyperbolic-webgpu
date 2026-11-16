@@ -3,7 +3,6 @@ package me.dvyy.engine.ui.drawing
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.layout.Anchors
-import me.dvyy.engine.ui.layout.Offsets
 
 /**
  * A quad to draw for a layout node, part of a singly linked list (by index) of that node's pre or post draws.
@@ -12,7 +11,12 @@ import me.dvyy.engine.ui.layout.Offsets
 class DrawCommand {
     /** Rect relative to the owning node until resolved. */
     var anchors = Anchors.Bounds
-    var offsets = Offsets.None
+
+    /** Pixel offsets added to the anchored edges, kept unpacked so they aren't limited in range or precision. */
+    var offsetLeft = 0f
+    var offsetTop = 0f
+    var offsetRight = 0f
+    var offsetBottom = 0f
 
     /** Colors are immutable, so storing references doesn't allocate. */
     var color: Color = Colors.transparent
@@ -37,10 +41,18 @@ class DrawCommand {
         atlasY1 = y1
     }
 
+    /** Pixel offsets added to the left, top, right and bottom anchored edges. */
+    fun offsets(left: Float, top: Float, right: Float, bottom: Float) {
+        offsetLeft = left
+        offsetTop = top
+        offsetRight = right
+        offsetBottom = bottom
+    }
+
     /** Resets every field to its default, call this when getting a command from a reusable list. */
     fun reset() {
         anchors = Anchors.Bounds
-        offsets = Offsets.None
+        offsets(0f, 0f, 0f, 0f)
         color = Colors.transparent
         borderColor = Colors.transparent
         borderWidth = 0f
