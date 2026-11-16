@@ -4,11 +4,12 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.Tailwind
 import me.dvyy.engine.ui.UiRenderer
 import me.dvyy.engine.ui.UiResources
-import me.dvyy.engine.ui.layout.*
+import me.dvyy.engine.ui.layout.Align
+import me.dvyy.engine.ui.layout.Fill
+import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.layout.dp
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -21,7 +22,7 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.constructionPanel
-import kotlin.math.sin
+import me.dvyy.hyperbolic.ui.toolBar
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
@@ -61,6 +62,12 @@ fun Scene.hyperbolicGeometryScene() {
                 surface(theme.surfaceContainer, width = 300.dp, height = Fill, cornerRadius = 0f, padding = 4) {
                     constructionPanel(construction, viewport)
                 }
+                // TODO box layout to place this more nicely
+                column(width = Fill, align = Align.CENTER) {
+                    spacer(weight = 1f)
+                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
+                    spacer(height = 4.dp)
+                }
             }
 //            gui.use(windowSize.x.toFloat(), windowSize.y.toFloat()) {
 //                // Draw text labels for all points above hyperbolic canvas, but below the rest of the UI
@@ -79,11 +86,10 @@ fun Scene.hyperbolicGeometryScene() {
 //                // A row, so the sidebar is cut off the left and the tool bar centers in the space to its right
 //                row(height = Rest, gap = 0f) {
 //                    constructionPanel(construction, viewport)
-//                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
 //                }
 //            }
 
-            if(ui.interactions.unhandledClick)
+            if (ui.interactions.unhandledClick)
                 tools.update(engine.inputState.leftPressPos)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.

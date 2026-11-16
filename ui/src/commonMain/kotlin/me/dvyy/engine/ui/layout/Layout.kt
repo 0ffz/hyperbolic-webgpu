@@ -137,6 +137,7 @@ class Layout {
             }
         } else {
             currentNode = RootNode
+            contentConstraints = Constraints(0, viewportConstraints.maxWidth, 0, viewportConstraints.maxHeight)
         }
     }
 

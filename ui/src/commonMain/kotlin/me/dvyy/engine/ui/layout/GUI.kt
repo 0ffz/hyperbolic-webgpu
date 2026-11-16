@@ -43,10 +43,10 @@ class GUI(
 
     /** Font and size used to measure and draw text, swapped with [withFont]. Reset every frame. */
     lateinit var font: Font
-    var fontSize = 20f
+    var fontSize = 24f
 
     /** Size [fontSize] starts at every frame, in [fonts]' default font. */
-    var defaultFontSize = 20f
+    var defaultFontSize = 24f
     var contentColor: Color = theme.onSurface
 
     inline fun use(width: Int, height: Int, block: GUI.() -> Unit) {
@@ -183,13 +183,14 @@ class GUI(
         val width = ceil(font.textWidth(text, fontSize)).toInt()
         val height = ceil(font.lineHeight(fontSize)).toInt()
         layout(width, height)
+        //TODO long text does not clip correctly, figure out how to extend clipping system to support this
         drawBehind {
             textLine(text, font, defaultFontSize, color)
         }
     }
 
     inline fun surface(
-        color: Color,
+        color: Color, //TODO tonal elevation system
         width: Length = Wrap,
         height: Length = Wrap,
         borderColor: Color = Colors.transparent,
@@ -201,6 +202,8 @@ class GUI(
         var maxW = 0
         var maxH = 0
         currentNode.onChildClosed = { w, h -> maxW = max(maxW, w); maxH = max(maxH, h) }
+        // FIXME: this only gets applied to first child, since on close constraints are read back from parent, not here
+        //  most likely update to a separate property on this node for children to read
         contentConstraints = Constraints(0, (contentConstraints.maxWidth - padding * 2).coerceAtLeast(0), 0, (contentConstraints.maxHeight - padding * 2).coerceAtLeast(0))
         content()
         layout(maxW + 2 * padding, maxH + 2 * padding)
@@ -272,6 +275,8 @@ class GUI(
         // need to resolve actual width/height at this point (ex. we might choose to wrap children or fill max width, which can affect placement, ex. if placing evenly spaced items)
         if (horizontal) layout(used + leftover, maxSecondarySize)
         else layout(maxSecondarySize, used + leftover)
+        // Align against our resolved cross size, which constraints may have grown past the largest child (ex. Fill)
+        val crossSize = if (horizontal) currentNode.height else currentNode.width
 
         var currMain = 0
         forEachChild { child ->
@@ -288,8 +293,8 @@ class GUI(
 
             val offset = when (align) {
                 Align.START -> 0
-                Align.END -> maxSecondarySize - childCross
-                Align.CENTER -> (maxSecondarySize - childCross) / 2
+                Align.END -> crossSize - childCross
+                Align.CENTER -> (crossSize - childCross) / 2
             }
             currMain += gap
             if (horizontal) child.y = offset else child.x = offset
