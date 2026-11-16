@@ -94,6 +94,7 @@ class Layout {
         }
     }
 
+    //TODO crossinline?
     inline fun node(width: Length, height: Length, block: context(LayoutNode) Layout.() -> Unit) {
         val self = open(width, height)
         block(self, this)
@@ -148,13 +149,20 @@ class Layout {
      */
     @PublishedApi
     internal fun resolve() {
-        // Convert relative to absolute positions
         layers.forEach { nodes ->
-            nodes.forEach {
-                if (it.parent !== RootNode) {
-                    val parent = it.parent
-                    it.x += parent.x + (it.parentAnchors.width * parent.width).toInt()
-                    it.y += parent.y + (it.parentAnchors.height * parent.height).toInt()
+            nodes.forEach { node ->
+                // Clip child nodes to parent bounds
+                val p = node.parent
+                if (p === RootNode || p.layer != node.layer) {
+                    node.clip(0, 0, viewportConstraints.maxWidth, viewportConstraints.maxHeight)
+                } else {
+                    node.copyClip(p)
+                    if (p.clipsChildren) node.intersectClip(p.x, p.y, p.width, p.height)
+                }
+                // Convert relative to absolute positions
+                if (p !== RootNode) {
+                    node.x += p.x + (node.parentAnchors.width * p.width).toInt()
+                    node.y += p.y + (node.parentAnchors.height * p.height).toInt()
                 }
             }
         }

@@ -13,6 +13,7 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Fonts
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.components.inputSurface
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.engine.ui.layout.Layout.Companion.mix
 import me.dvyy.engine.ui.text.Font
@@ -32,6 +33,7 @@ class GUI(
     val interactions = Interactions(layout)
     val drawScope = DrawScope(drawCommands)
     var theme = Themes.dark
+    var isFirstRun = true
 
     // ---- Fonts ----
 
@@ -59,7 +61,9 @@ class GUI(
         }
         resolve()
         interactions.updateState(IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()), input.leftPressPos != null)
+        isFirstRun = false
     }
+
 
     val Interactions.Interaction.clicked: Boolean get() = interactions.clickedId == id
     val Interactions.Interaction.hovered: Boolean get() = interactions.hoveredId == id
@@ -209,7 +213,6 @@ class GUI(
         }
     }
 
-
     //TODO should append to next layer or have a dedicated popups layer?
     inline fun popup(parentAnchors: Size = Size(0f, 1f), inheritConstraints: Boolean = true, crossinline block: () -> Unit) = layout.layer(1, inheritConstraints) {
         layout.node(Wrap, Wrap) {
@@ -330,16 +333,12 @@ class GUI(
         height: Length = Wrap,
     ) {
         //TODO hovering should affect border color, but we currently have no way of passing interaction out here
-        val peek = interactions.peek()
-        val borderColor = if (peek.hovered) theme.outline else theme.outlineVariant
-        surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4) {
+        inputSurface {
             val interaction = interactions.source()
-            withContentColor(theme.onSurface) {
-                row(align = Align.CENTER) {
-                    text(options[selected])
-                    spacer(weight = 1f)
-                    button(onClick = { interaction.focused = !interaction.focused }, colors = theme.iconButton) { text("${Lucide.ChevronDown}") }
-                }
+            row(align = Align.CENTER) {
+                text(options[selected])
+                spacer(weight = 1f)
+                button(onClick = { interaction.focused = !interaction.focused }, colors = theme.iconButton) { text("${Lucide.ChevronDown}") }
             }
             if (interaction.clicked) interaction.focused = !interaction.focused
             if (interaction.focused) popup {
@@ -375,6 +374,7 @@ class GUI(
         val drawPost = IntStack()
         layout.layers.forEach { nodes ->
             nodes.forEachIndexed { n, node ->
+                //TODO if node.clipEmpty, we can skip right to end since children will all be clipped,
                 // draw previous node's post children if we're past its end (i.e. all its children have been drawn)
                 while (drawPost.isNotEmpty() && nodes[drawPost.peek()].end <= n) {
                     val postNode = drawPost.pop()
@@ -398,6 +398,7 @@ class GUI(
     }
 
     private fun drawList(commandHead: Int, node: LayoutNode) {
+        if (!node.isVisible) return
         var index = commandHead
         while (index != -1) {
             val drawCommand = drawCommands[index]
@@ -419,7 +420,7 @@ class GUI(
                 cornerRadius = drawCommand.cornerRadius
                 borderWidth = drawCommand.borderWidth
                 // node's layout bounds are clip bounds, draw commands can escape these, but should visually be clipped
-                clip(layoutNode.x.toFloat(), layoutNode.y.toFloat(), layoutNode.x.toFloat() + layoutNode.width.toFloat(), layoutNode.y.toFloat() + layoutNode.height.toFloat())
+                clip(node.clipX.toFloat(), node.clipY.toFloat(), node.clipRight.toFloat(), node.clipBottom.toFloat())
             }
             index = drawCommand.next
         }
