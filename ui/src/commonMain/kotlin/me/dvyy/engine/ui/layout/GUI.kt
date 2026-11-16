@@ -1,6 +1,8 @@
 package me.dvyy.engine.ui.layout
 
 import androidx.collection.mutableLongIntMapOf
+import androidx.collection.mutableLongLongMapOf
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import io.ygdrasil.webgpu.Color
@@ -11,6 +13,8 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.Fonts
 import me.dvyy.engine.ui.UiResources
+import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.engine.ui.layout.Layout.Companion.mix
 import me.dvyy.engine.ui.text.Font
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
@@ -22,6 +26,7 @@ class GUI(
     val input: InputState,
     val res: UiResources,
 ) {
+    // TODO automatic grow
     val drawCommands: ReusableList<DrawCommand> = ReusableList(::DrawCommand)
     val layout = Layout()
     val interactions = Interactions(layout)
@@ -40,14 +45,17 @@ class GUI(
 
     /** Size [fontSize] starts at every frame, in [fonts]' default font. */
     var defaultFontSize = 20f
+    var contentColor: Color = theme.onSurface
 
     inline fun use(width: Int, height: Int, block: GUI.() -> Unit) {
         if (!prepare()) return
         res.drawData.clear()
         drawCommands.clear()
         interactions.reset()
-        layout.use(width, height) {
-            block()
+        withContentColor(theme.onSurface) {
+            layout.use(width, height) {
+                block()
+            }
         }
         resolve()
         interactions.updateState(IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()), input.leftPressPos != null)
@@ -55,50 +63,88 @@ class GUI(
 
     val Interactions.Interaction.clicked: Boolean get() = interactions.clickedId == id
     val Interactions.Interaction.hovered: Boolean get() = interactions.hoveredId == id
+    var Interactions.Interaction.focused: Boolean
+        get() = interactions.focusedId == id
+        set(value) {
+            if (value) interactions.focusedId = id else if (interactions.focusedId == id) interactions.focusedId = -1
+        }
+    val NoInteraction = Interactions.Interaction(-1)
 
     class Interactions(val layout: Layout) {
         val map = mutableLongIntMapOf()
+        val layers = mutableLongIntMapOf()
+        val nameToId = mutableLongLongMapOf()
         var clickedId: Long = -1
         var hoveredId: Long = -1
+        var focusedId: Long = -1
         val unhandledClick: Boolean get() = clickedId == -1L
 
 
-        //TODO seed should be taken from child number relative to parent/total order?
-//        fun hashKey(key: String, seed: Long = 1): Long {
-//            var h = seed xor -0x340d631b7bdddcdbL          // FNV-1a 64-bit offset basis
-//            for (i in key.indices) {
-//                h = h xor key[i].code.toLong()
-//                h *= 0x100000001b3L                         // FNV prime
-//            }
-//            return h
-//        }
+        fun hashKey(key: String, seed: Long = 1): Long {
+            var h = seed xor -0x340d631b7bdddcdbL          // FNV-1a 64-bit offset basis
+            for (i in key.indices) {
+                h = h xor key[i].code.toLong()
+                h *= 0x100000001b3L                         // FNV prime
+            }
+            return h
+        }
+
         @JvmInline
         value class Interaction(val id: Long) {
         }
 
         fun reset() {
             map.clear()
+            layers.clear()
+            // nameToId deliberately not cleared since we may depend on an id defined later in the UI (we read the previous frame's data so this is not an issue)
+        }
+
+        /** Get the next node's interaction. */
+        fun peek(): Interaction {
+            val cur = layout.currentNode
+            val count = if (cur.layer == layout.layer) cur.childCount + 1 else cur.childCount
+            //TODO move logic out to a function, this mix,mix needs to be exactly the same logic used for calculating the next node's id
+            return Interaction(mix(mix(cur.interactionId, layout.layer.toLong()), count.toLong()))
+        }
+
+        fun get(named: String): Interaction {
+            return Interaction(nameToId.getOrDefault(hashKey(named), Long.MIN_VALUE))
         }
 
         fun source(): Interaction {
+            //TODO should be unique per layer
             val key = layout.currentNode.interactionId
-            map[key] = layout.currentNode.index
+            map[key] = layout.currentNode.index //TODO pack into one long
+            layers[key] = layout.currentNode.layer
             return Interaction(key)
         }
 
+        fun source(named: String): Interaction {
+            val source = source()
+            nameToId[hashKey(named)] = source.id
+            return source
+        }
+
+        private var prevFocused = focusedId
         fun updateState(position: IntOffset, clicked: Boolean) {
             var lastIndex = -1
+            var lastLayer = 0
             var interactionId = -1L
             val (x, y) = position
-            map.forEachValue { id ->
-                val node = layout.nodes[id]
-                if (lastIndex < id && x - node.x in 0..node.width && y - node.y in 0..node.height) {
+            map.forEachKey { key ->
+                val id = map[key]
+                val layer = layers[key]
+                val node = layout.layers[layer][id]
+                if ((lastLayer < layer || (lastLayer == layer && lastIndex < id)) && x - node.x in 0..<node.width && y - node.y in 0..<node.height) {
                     lastIndex = id
+                    lastLayer = layer
                     interactionId = node.interactionId
                 }
             }
             clickedId = if (clicked) interactionId else -1
             hoveredId = interactionId
+            if (clicked && clickedId == -1L) focusedId = -1L
+            prevFocused = focusedId
         }
     }
 
@@ -125,6 +171,7 @@ class GUI(
 
     fun text(
         text: String,
+        //TODO allow passing text styles similar to m3
         color: Color = contentColor, //TODO local text color
 //        softWrap: Boolean = true,
     ) = layout.node(Wrap, Wrap) {
@@ -143,7 +190,7 @@ class GUI(
         height: Length = Wrap,
         borderColor: Color = Colors.transparent,
         borderPx: Float = 0f,
-        cornerRadius: Float = 4f,
+        cornerRadius: Float = 6f,
         padding: Int = 0,
         crossinline content: () -> Unit,
     ) = layout.node(width, height) {
@@ -162,6 +209,15 @@ class GUI(
         }
     }
 
+
+    //TODO should append to next layer or have a dedicated popups layer?
+    inline fun popup(parentAnchors: Size = Size(0f, 1f), inheritConstraints: Boolean = true, crossinline block: () -> Unit) = layout.layer(1, inheritConstraints) {
+        layout.node(Wrap, Wrap) {
+            block()
+            layout(0, 0)
+            currentNode.parentAnchors = parentAnchors
+        }
+    }
     //TODO box implementation
 
     inline fun row(
@@ -183,8 +239,9 @@ class GUI(
     /**
      * An element which fills the remaining space after all other children have been sized in a row or column based on a weight.
      */
-    fun spacer(weight: Float = 1f) = layout.node(0.dp, 0.dp) {
+    fun spacer(width: Length = 0.dp, height: Length = 0.dp, weight: Float = 0f) = layout.node(width, height) {
         currentNode.weight = weight
+        layout(0, 0)
     }
 
     inline fun directional(
@@ -236,13 +293,15 @@ class GUI(
         }
     }
 
-    var contentColor: Color = theme.onSurface
 
-    inline fun withContentColor(color: Color, crossinline block: () -> Unit) {
+    inline fun withContentColor(color: Color, block: () -> Unit) {
         val prev = contentColor
         contentColor = color
-        block()
-        contentColor = prev
+        try {
+            block()
+        } finally {
+            contentColor = prev
+        }
     }
 
     inline fun button(
@@ -263,6 +322,48 @@ class GUI(
         }
     }
 
+    fun comboBox(
+        options: List<String>,
+        selected: Int,
+        onSelected: (Int) -> Unit,
+        width: Length = Wrap,
+        height: Length = Wrap,
+    ) {
+        //TODO hovering should affect border color, but we currently have no way of passing interaction out here
+        val peek = interactions.peek()
+        val borderColor = if (peek.hovered) theme.outline else theme.outlineVariant
+        surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4) {
+            val interaction = interactions.source()
+            withContentColor(theme.onSurface) {
+                row(align = Align.CENTER) {
+                    text(options[selected])
+                    spacer(weight = 1f)
+                    button(onClick = { interaction.focused = !interaction.focused }, colors = theme.iconButton) { text("${Lucide.ChevronDown}") }
+                }
+            }
+            if (interaction.clicked) interaction.focused = !interaction.focused
+            if (interaction.focused) popup {
+                column {
+                    spacer(height = 4.dp)
+                    //TODO popup should be able to know parent's measured width once we implement multiple passes
+                    surface(theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4) {
+                        withContentColor(theme.onSurface) {
+                            column(gap = 4) {
+                                options.forEachIndexed { index, string ->
+                                    val colors = if (index == selected) theme.primarySurfaceButton else theme.iconButton
+                                    button(width = Fill, colors = colors, onClick = {
+                                        onSelected(index)
+                                        interaction.focused = false
+                                    }) { text(string) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Resolve layout, then convert draw commands to absolute positions and materialize them.
      * Walk the linked lists for drawing behind and in front.
@@ -272,34 +373,36 @@ class GUI(
     @PublishedApi
     internal fun resolve() {
         val drawPost = IntStack()
-        layout.nodes.forEachIndexed { n, node ->
-            // draw previous node's post children if we're past its end (i.e. all its children have been drawn)
-            while (drawPost.isNotEmpty() && layout.nodes[drawPost.peek()].end <= n) {
-                val postNode = drawPost.pop()
-                drawList(layout.nodes[postNode].drawPost, postNode)
-            }
+        layout.layers.forEach { nodes ->
+            nodes.forEachIndexed { n, node ->
+                // draw previous node's post children if we're past its end (i.e. all its children have been drawn)
+                while (drawPost.isNotEmpty() && nodes[drawPost.peek()].end <= n) {
+                    val postNode = drawPost.pop()
+                    drawList(nodes[postNode].drawPost, nodes[postNode])
+                }
 
-            // draw before our children
-            drawList(node.drawPre, n)
+                // draw before our children
+                drawList(node.drawPre, nodes[n])
 
-            // Add our post draw to the stack if we have any
-            if (node.drawPost != -1) {
-                drawPost.push(n)
+                // Add our post draw to the stack if we have any
+                if (node.drawPost != -1) {
+                    drawPost.push(n)
+                }
             }
-        }
-        // Draw any remaining post calls that haven't been drawn yet
-        while (drawPost.isNotEmpty()) {
-            val nodeId = drawPost.pop()
-            drawList(layout.nodes[nodeId].drawPost, nodeId)
+            // Draw any remaining post calls that haven't been drawn yet
+            while (drawPost.isNotEmpty()) {
+                val nodeId = drawPost.pop()
+                drawList(nodes[nodeId].drawPost, nodes[nodeId])
+            }
         }
     }
 
-    private fun drawList(commandHead: Int, node: Int) {
+    private fun drawList(commandHead: Int, node: LayoutNode) {
         var index = commandHead
         while (index != -1) {
             val drawCommand = drawCommands[index]
             // we need the resolved layout node for clip bounds and offsetting our local coordinates to absolutes
-            val layoutNode = layout.nodes[node]
+            val layoutNode = node
             val width = layoutNode.width
             val height = layoutNode.height
             val anc = drawCommand.anchors

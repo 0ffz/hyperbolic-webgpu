@@ -9,6 +9,7 @@ import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
@@ -18,13 +19,14 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
 class ConstructionRenderer(
+    val gui: GUI,
     private val cameraUniforms: UniformBuffer<Camera>,
     private val construction: Construction,
     private val viewport: Viewport,
     private val gpuResources: GPUResourceManager,
     override val resources: ResourceOwner,
 ) : ResourceScope {
-    val theme = Themes.dark
+    val theme get() = gui.theme
     val hyperbolicQuads = gpuResources.storageBuffer(HypQuad, 4096)
     val primitiveData = gpuResources.byteAddressBuffer(4096)
     val hypUniforms = gpuResources.uniformBuffer(HyperbolicUniforms)

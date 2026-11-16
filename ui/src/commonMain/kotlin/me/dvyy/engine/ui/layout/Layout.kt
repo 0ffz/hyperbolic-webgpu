@@ -1,34 +1,48 @@
 package me.dvyy.engine.ui.layout
 
-import androidx.collection.mutableIntListOf
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
+import korlibs.datastructure.iterators.fastForEach
 import me.dvyy.engine.helpers.ReusableList
 import kotlin.math.roundToInt
 
-class Layout(
-    val nodes: ReusableList<LayoutNode> = ReusableList(::LayoutNode),
-) {
-    val noNode = LayoutNode().apply {
-        interactionId = mix(-1, 0)
-    }
-    var currentNode: LayoutNode = noNode // avoid null boxing
+class Layout {
+    val layers = Array(10) { ReusableList(::LayoutNode) }
+    var layer = 0
+    var nodes: ReusableList<LayoutNode> = layers[0]
+    var currentNode: LayoutNode = RootNode // avoid null boxing
+    var currentAnchor: LayoutNode = RootNode
     var density: Float = 1f
-
+    var viewportConstraints = Constraints()
     var contentConstraints = Constraints()
 
-    //    var constraintsW = axisConstraints(0, 0)
-//    var constraintsH = axisConstraints(0, 0)
-    val node2DrawPrimitive = mutableIntListOf()
-
-
     inline fun use(width: Int, height: Int, block: Layout.() -> Unit) {
-        nodes.clear()
-        currentNode = noNode
-        contentConstraints = Constraints(0, width, 0, height)
+        layers.fastForEach { it.clear() }
+        layer = 0
+        nodes = layers[0]
+        currentNode = RootNode
+        viewportConstraints = Constraints(0, width, 0, height)
+        contentConstraints = viewportConstraints
         block()
         resolve()
+    }
+
+    inline fun layer(id: Int, inheritConstraints: Boolean, crossinline block: () -> Unit) {
+        val currLayer = nodes
+        val prevLayer = layer
+        layer = id
+        nodes = layers[id]
+        val prevConstraints = contentConstraints
+        val prevNode = currentNode
+        if (!inheritConstraints) contentConstraints = viewportConstraints
+        currentAnchor = prevNode
+//        currentNode = RootNode
+        block()
+        nodes = currLayer
+//        currentNode = prevNode
+        if (!inheritConstraints) contentConstraints = prevConstraints
+        layer = prevLayer
     }
 
     @PublishedApi
@@ -86,25 +100,20 @@ class Layout(
         close(self)
     }
 
-    fun mix(parent: Long, value: Long): Long {
-        var h = parent xor (value * -0x61c8864680b583ebL)
-        h = (h xor (h ushr 33)) * -0xae502812aa7333L
-        return h xor (h ushr 33)
-    }
-
     @PublishedApi
     internal fun open(width: Length, height: Length): LayoutNode {
         val constraints = contentConstraints.calculate(width, height)
-        // Update info on parent
-        if (currentNode.index != -1) {
+        // Update info on parent, only if on the same layer
+        if (currentNode.index != -1 && currentNode.layer == layer) {
             currentNode.childCount++
         }
         val node = nodes.append {
             reset()
             index = nodes.lastIndex
             this.constraints = constraints
-            parent = currentNode.index //TODO can we just set the node directly?
-            interactionId = mix(currentNode.interactionId, currentNode.childCount.toLong())
+            this.layer = this@Layout.layer
+            parent = currentNode //TODO can we just set the node directly?
+            interactionId = mix(mix(currentNode.interactionId, layer.toLong()), currentNode.childCount.toLong())
         }
         currentNode = node
         // Set child constraints to be at most the size of this node
@@ -114,16 +123,19 @@ class Layout(
 
     @PublishedApi
     internal fun close(node: LayoutNode) {
+        val parent = node.parent
         node.end = nodes.size
         // set constraints back to parent's
-        if (node.parent != -1) {
-            currentNode = nodes[node.parent] //step back up so next items get correct parent
-            val parent = nodes[node.parent]
-            parent.end = node.end // update end as we go so forEachChild works while not all children have been emitted
-            parent.onChildClosed.next(node.width, node.height)
-            contentConstraints = Constraints(0, parent.constraints.maxWidth, 0,parent.constraints.maxHeight)
+        if (parent !== RootNode) {
+            currentNode = parent //step back up so next items get correct parent
+            val parent = parent
+            if (parent.layer == node.layer) {
+                parent.end = node.end // update end as we go so forEachChild works while not all children have been emitted
+                parent.onChildClosed.next(node.width, node.height)
+                contentConstraints = Constraints(0, parent.constraints.maxWidth, 0, parent.constraints.maxHeight)
+            }
         } else {
-            currentNode = noNode
+            currentNode = RootNode
         }
     }
 
@@ -137,17 +149,28 @@ class Layout(
     @PublishedApi
     internal fun resolve() {
         // Convert relative to absolute positions
-        nodes.forEach {
-            if (it.parent != -1) {
-                val parent = nodes[it.parent]
-                it.x += parent.x
-                it.y += parent.y
+        layers.forEach { nodes ->
+            nodes.forEach {
+                if (it.parent !== RootNode) {
+                    val parent = it.parent
+                    it.x += parent.x + (it.parentAnchors.width * parent.width).toInt()
+                    it.y += parent.y + (it.parentAnchors.height * parent.height).toInt()
+                }
             }
         }
     }
 
     companion object {
         val EmptyOnChildClosed = OnChildClosed { _, _ -> }
+        val RootNode = LayoutNode().apply {
+            interactionId = mix(-1, 0)
+        }
+
+        fun mix(parent: Long, value: Long): Long {
+            var h = parent xor (value * -0x61c8864680b583ebL)
+            h = (h xor (h ushr 33)) * -0xae502812aa7333L
+            return h xor (h ushr 33)
+        }
     }
 }
 

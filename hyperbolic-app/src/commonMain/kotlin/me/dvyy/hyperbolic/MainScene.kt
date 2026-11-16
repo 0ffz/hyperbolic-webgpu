@@ -42,13 +42,13 @@ fun Scene.hyperbolicGeometryScene() {
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
     val uiRenderer = UiRenderer(cameraUniforms, UiResources(gpuResources, resources))
-    val constructionRenderer = ConstructionRenderer(cameraUniforms, construction, viewport, gpuResources, resources)
+    val ui = GUI(engine.inputState, uiRenderer.buffers)
+    val constructionRenderer = ConstructionRenderer(ui, cameraUniforms, construction, viewport, gpuResources, resources)
     constructionRenderer.setupHyperbolicRenderPass()
     uiRenderer.setupUiRenderPass()
 
 //    val gui = TinyGUI(uiRenderer.buffers, inputState = engine.inputState)
     val tools = Tools(viewport, construction)
-    val ui = GUI(engine.inputState, uiRenderer.buffers)
     onUpdate {
         viewport.update(windowSize)
         construction.build()

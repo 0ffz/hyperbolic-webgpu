@@ -1,5 +1,6 @@
 package me.dvyy.engine.ui.layout
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Constraints
 
 /**
@@ -19,7 +20,9 @@ class LayoutNode {
     var childCount = 0
     var interactionId = -1L
     /** Index of the parent node, -1 for a root. */
-    var parent = -1
+    var parent: LayoutNode = Layout.RootNode
+    var layer: Int = -1
+    var parentAnchors = Size(0f, 0f)
 
     /** One past the index of this node's last descendant, i.e. the index of the next sibling (-1 while open). */
     var end = -1
@@ -51,7 +54,9 @@ class LayoutNode {
         onChildClosed = Layout.EmptyOnChildClosed
         childCount = 0
         interactionId = -1
-        parent = -1
+        parent = Layout.RootNode
+        parentAnchors = Size(0f, 0f)
+        layer = -1
         end = -1
         drawPre = -1
         drawPreTail = -1

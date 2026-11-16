@@ -9,65 +9,65 @@ import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.Viewport
-import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expressions
-import me.dvyy.hyperbolic.model.construction.Literal
-import me.dvyy.hyperbolic.model.construction.Var
-import me.dvyy.hyperbolic.model.construction.ifKind
+import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
 fun GUI.horizontalDivider() = surface(width = Fill, height = 2.dp, color = Colors.onSurfaceDim) {}
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
-fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column {
+fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column(gap = 4) {
     // Takes the rest of the screen's height, scrolling the expressions when they don't fit
     text("Construction")
-//    viewControls(viewport)
+    viewControls(viewport)
 //    panel("Construction", width = 300f, height = Rest, resize = PanelResize.Width, movable = false) {
 //    divider()
 //    horizontalDivider()
     row(gap = 4) {
         button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
-        button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Redo} Redo") }
+        button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
+            text("${Lucide.Redo} Redo")
+        }
     }
 //    scroll("Expressions") {
 //        withFont(fonts.math, 32f) {
-    construction.state.expressions.forEach { (handle, assignment) ->
-        val name = assignment.name
-        surface(Colors.transparent, padding = 4) {
-            row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
-                val icon = when (assignment.expression.type) {
-                    Expressions.geodesicThroughPoints -> Lucide.Spline
-                    Expressions.freePoint -> Lucide.CircleDot
-                    Expressions.circleWithRadius -> Lucide.Circle
-                    Expressions.triangleFromPoints -> Lucide.TriangleRight
-                    else -> Lucide.CircleQuestionMark
-                }
-                text("$icon")
-                text(name)
-                context(construction) {
-                    assignment.forEachArgument { arg ->
-                        arg.ifKind<Double> {
-                            when (it.atom) {
-                                is Literal -> text(it.atom.value.toStringDecimal(1))//withStyle(FieldStyles.inline) {
+    column {
+        construction.state.expressions.forEach { (handle, assignment) ->
+            val name = assignment.name
+            surface(Colors.transparent, padding = 4) {
+                row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
+                    val icon = when (assignment.expression.type) {
+                        Expressions.geodesicThroughPoints -> Lucide.Spline
+                        Expressions.freePoint -> Lucide.CircleDot
+                        Expressions.circleWithRadius -> Lucide.Circle
+                        Expressions.triangleFromPoints -> Lucide.TriangleRight
+                        else -> Lucide.CircleQuestionMark
+                    }
+                    text("$icon")
+                    text(name)
+                    context(construction) {
+                        assignment.forEachArgument { arg ->
+                            arg.ifKind<Double> {
+                                when (it.atom) {
+                                    is Literal -> text(it.atom.value.toStringDecimal(1))//withStyle(FieldStyles.inline) {
 //                                    dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
-                                is Var -> {}
+                                    is Var -> {}
+                                }
                             }
-                        }
-                        arg.ifKind<HyperbolicPoint> {
-                            when (it.atom) {
-                                is Literal -> {}
-                                is Var -> text(construction.nameOf(it.atom))//pointSlot(construction, it.atom, it.update)
+                            arg.ifKind<HyperbolicPoint> {
+                                when (it.atom) {
+                                    is Literal -> {}
+                                    is Var -> text(construction.nameOf(it.atom))//pointSlot(construction, it.atom, it.update)
+                                }
                             }
                         }
                     }
+                    spacer(weight = 1f)
+                    button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                 }
-                spacer(weight = 1f)
-                button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
             }
+            horizontalDivider()
+            // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
         }
-        horizontalDivider()
-        // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
     }
 //                dragSource(name, handle)
 //                // Placed before the fields so it stays at the end of the row
