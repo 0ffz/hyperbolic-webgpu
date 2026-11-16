@@ -1,7 +1,10 @@
-package me.dvyy.engine.ui.layout
+package me.dvyy.engine.ui.drawing
 
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.helpers.ReusableList
+import me.dvyy.engine.ui.layout.Anchors
+import me.dvyy.engine.ui.layout.LayoutNode
+import me.dvyy.engine.ui.layout.Offsets
 import me.dvyy.engine.ui.text.Font
 import kotlin.math.round
 
@@ -36,7 +39,8 @@ class DrawScope(
 
         return drawCommands.append().apply { reset() }
     }
-    fun append(block: DrawCommand.()-> Unit): DrawCommand {
+
+    fun append(block: DrawCommand.() -> Unit): DrawCommand {
         return append().apply(block)
     }
 

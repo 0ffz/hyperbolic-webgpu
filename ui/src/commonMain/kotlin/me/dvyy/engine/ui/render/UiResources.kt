@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.render
 
 import io.ygdrasil.webgpu.GPUFilterMode
 import io.ygdrasil.webgpu.SamplerDescriptor
@@ -7,6 +7,8 @@ import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResourceOwner
 import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.core.resources.load
+import me.dvyy.engine.ui.readResource
+import me.dvyy.engine.ui.text.Fonts
 import me.dvyy.engine.ui.text.MSDFAtlas
 import me.dvyy.generated.shaders.UiQuad
 

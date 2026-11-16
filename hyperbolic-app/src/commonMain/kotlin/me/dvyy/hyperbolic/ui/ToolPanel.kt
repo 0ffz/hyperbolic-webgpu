@@ -1,7 +1,12 @@
 package me.dvyy.hyperbolic.ui
 
-import me.dvyy.engine.ui.layout.Align
-import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.components.foundation.Align
+import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.components.foundation.column
+import me.dvyy.engine.ui.components.foundation.row
+import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.text
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.tools.Tool
 
@@ -20,7 +25,7 @@ private inline fun GUI.toolTile(tool: Tool, selected: Boolean, crossinline onCli
     val colors = if (selected) theme.secondaryButton else theme.iconButton
     button(onClick = onClick, colors = colors) {
         layout.currentNode.clipsChildren = true
-        column(align = Align.CENTER, width = 80.dp) {
+        column(align = Align.Center, width = 80.dp) {
             text(tool.icon.toString())
             text(tool.name)
         }

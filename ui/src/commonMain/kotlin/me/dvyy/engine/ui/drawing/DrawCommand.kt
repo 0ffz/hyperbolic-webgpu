@@ -1,10 +1,9 @@
-package me.dvyy.engine.ui.layout
+package me.dvyy.engine.ui.drawing
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.layout.Anchors
+import me.dvyy.engine.ui.layout.Offsets
 
 /**
  * A quad to draw for a layout node, part of a singly linked list (by index) of that node's pre or post draws.

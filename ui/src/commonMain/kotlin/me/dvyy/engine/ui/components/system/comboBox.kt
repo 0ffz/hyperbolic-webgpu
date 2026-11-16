@@ -1,0 +1,49 @@
+package me.dvyy.engine.ui.components.system
+
+import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.foundation.*
+import me.dvyy.engine.ui.interaction.clicked
+import me.dvyy.engine.ui.interaction.focused
+import me.dvyy.engine.ui.layout.Fill
+import me.dvyy.engine.ui.layout.Length
+import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.dp
+import me.dvyy.engine.ui.text.Lucide
+
+fun GUI.comboBox(
+    options: List<String>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+    width: Length = Wrap,
+    height: Length = Wrap,
+) {
+    //TODO hovering should affect border color, but we currently have no way of passing interaction out here
+    inputSurface {
+        val interaction = interactions.source()
+        row(align = Align.Center) {
+            text(options[selected])
+            spacer(weight = 1f)
+            button(onClick = { interaction.focused = !interaction.focused }, colors = theme.iconButton) { text("${Lucide.ChevronDown}") }
+        }
+        if (interaction.clicked) interaction.focused = !interaction.focused
+        if (interaction.focused) popup {
+            column {
+                spacer(height = 4.dp)
+                //TODO popup should be able to know parent's measured width once we implement multiple passes
+                surface(theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4) {
+                    withContentColor(theme.onSurface) {
+                        column(gap = 4) {
+                            options.forEachIndexed { index, string ->
+                                val colors = if (index == selected) theme.primarySurfaceButton else theme.iconButton
+                                button(width = Fill, colors = colors, onClick = {
+                                    onSelected(index)
+                                    interaction.focused = false
+                                }) { text(string) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

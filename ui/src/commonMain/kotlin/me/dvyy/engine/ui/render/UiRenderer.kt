@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.render
 
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.*

@@ -1,7 +1,7 @@
 package me.dvyy.hyperbolic.editor.tools
 
-import me.dvyy.engine.ui.icons.Lucide
-import me.dvyy.engine.ui.icons.LucideIcon
+import me.dvyy.engine.ui.text.Lucide
+import me.dvyy.engine.ui.text.LucideIcon
 
 /** Tools selectable from the "Tools" section. */
 enum class Tool(val icon: LucideIcon, val label: String) {

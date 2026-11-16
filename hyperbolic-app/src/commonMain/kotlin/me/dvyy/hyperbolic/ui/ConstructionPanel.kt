@@ -1,10 +1,17 @@
 package me.dvyy.hyperbolic.ui
 
 import korlibs.io.util.toStringDecimal
+import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.icons.Lucide
+import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.layout.Fill
-import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.components.foundation.column
+import me.dvyy.engine.ui.components.foundation.row
+import me.dvyy.engine.ui.components.foundation.spacer
+import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.text
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.*
@@ -33,7 +40,7 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
             construction.state.expressions.forEach { (handle, assignment) ->
                 val name = assignment.name
                 surface(Colors.transparent, padding = 4) {
-                    row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
+                    row(align = Align.Center, gap = 4) {
                         val icon = when (assignment.expression.type) {
                             Expressions.geodesicThroughPoints -> Lucide.Spline
                             Expressions.freePoint -> Lucide.CircleDot

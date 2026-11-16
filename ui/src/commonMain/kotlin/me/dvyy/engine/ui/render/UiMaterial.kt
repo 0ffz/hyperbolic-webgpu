@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.render
 
 import UiShader
 import io.ygdrasil.webgpu.GPUCompareFunction

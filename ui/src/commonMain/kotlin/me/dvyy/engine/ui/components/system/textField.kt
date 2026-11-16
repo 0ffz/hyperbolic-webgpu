@@ -1,35 +1,18 @@
-package me.dvyy.engine.ui.components
+package me.dvyy.engine.ui.components.system
 
 import androidx.compose.ui.unit.IntOffset
+import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.foundation.scrollable
+import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.text
+import me.dvyy.engine.ui.interaction.clicked
+import me.dvyy.engine.ui.interaction.focused
+import me.dvyy.engine.ui.interaction.hovered
+import me.dvyy.engine.ui.interaction.onTyped
 import me.dvyy.engine.ui.layout.Fill
-import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
 import me.dvyy.engine.ui.layout.dp
-import kotlin.math.max
-
-inline fun GUI.scrollable(
-    offset: IntOffset,
-    vertical: Boolean,
-    width: Length = Wrap,
-    height: Length = Wrap,
-    content: () -> Unit,
-) {
-    layout.node(width, height) {
-        contentConstraints = if (vertical) contentConstraints.copy(maxHeight = Int.MAX_VALUE) else contentConstraints.copy(maxWidth = Int.MAX_VALUE)
-        content()
-        var maxW = 0
-        var maxH = 0
-        currentNode.clipsChildren = true
-        forEachChild {
-            it.x += offset.x
-            it.y += offset.y
-            maxW = max(maxW, it.width)
-            maxH = max(maxH, it.height)
-        }
-        layout(maxW, maxH)
-    }
-}
 
 object FocusedTextFieldState {
     var scroll = 0
@@ -52,6 +35,7 @@ inline fun GUI.textField(text: String, crossinline onTextChanged: (String) -> Un
         textCursor()
     }
 }
+
 fun GUI.textCursor() {
     surface(theme.primary, width = 2.dp, height = Fill.atMost(32.dp)) {}
 }

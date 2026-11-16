@@ -1,6 +1,4 @@
-package me.dvyy.engine.ui.layout
-
-import me.dvyy.engine.ui.text.Font
+package me.dvyy.engine.ui.text
 
 object TextHelpers {
 //    fun forEachLine(text: String, maxWidth: Float, font: Font, size: Float) {

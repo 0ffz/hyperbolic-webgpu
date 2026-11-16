@@ -2,7 +2,6 @@ package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.layout.ButtonColors
 
 class ColorScheme(
     val primary: Color,

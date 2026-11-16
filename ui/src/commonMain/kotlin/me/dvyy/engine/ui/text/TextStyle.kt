@@ -1,7 +1,6 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.text
 
 import io.ygdrasil.webgpu.Color
-import me.dvyy.engine.ui.text.Font
 
 class TextStyle(
     val color: Color? = null,

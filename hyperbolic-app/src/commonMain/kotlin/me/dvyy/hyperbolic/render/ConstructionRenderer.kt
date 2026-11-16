@@ -8,9 +8,7 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.structs.invoke
-import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.layout.GUI
-import me.dvyy.engine.ui.theme.Themes
+import me.dvyy.engine.ui.GUI
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Atom

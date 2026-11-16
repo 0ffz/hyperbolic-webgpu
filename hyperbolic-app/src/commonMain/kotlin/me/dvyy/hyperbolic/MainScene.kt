@@ -4,11 +4,14 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
-import me.dvyy.engine.ui.UiRenderer
-import me.dvyy.engine.ui.UiResources
-import me.dvyy.engine.ui.layout.Align
+import me.dvyy.engine.ui.render.UiRenderer
+import me.dvyy.engine.ui.render.UiResources
+import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.layout.Fill
-import me.dvyy.engine.ui.layout.GUI
+import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.components.foundation.column
+import me.dvyy.engine.ui.components.foundation.spacer
+import me.dvyy.engine.ui.components.foundation.surface
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
@@ -63,7 +66,7 @@ fun Scene.hyperbolicGeometryScene() {
                     constructionPanel(construction, viewport)
                 }
                 // TODO box layout to place this more nicely
-                column(width = Fill, align = Align.CENTER) {
+                column(width = Fill, align = Align.Center) {
                     spacer(weight = 1f)
                     toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
                     spacer(height = 4.dp)

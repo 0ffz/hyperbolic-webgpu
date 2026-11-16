@@ -59,12 +59,12 @@ class Layout {
 
             if (length.kind == FILL && inMax != Int.MAX_VALUE) {
                 val v = inMax.coerceIn(lo, hi).coerceIn(inMin, inMax)
-                return axisConstraints(v, v)
+                return AxisConstraints(v, v)
             }
             // RANGE, or FILL with no bound to fill: intersect with the incoming range
             val a = lo.coerceIn(inMin, inMax)
             val b = hi.coerceIn(a, inMax)
-            return axisConstraints(a, b)
+            return AxisConstraints(a, b)
         }
 
         val w = constrainAxis(width, minWidth, maxWidth)

@@ -1,6 +1,5 @@
 package me.dvyy.engine.ui.theme
 
-import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.hexColor
 
 fun Color(value: Long) = hexColor(value)

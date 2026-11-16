@@ -1,6 +1,4 @@
-package me.dvyy.engine.ui
-
-import me.dvyy.engine.ui.text.MSDFAtlas
+package me.dvyy.engine.ui.text
 
 class Fonts(atlas: MSDFAtlas) {
     val icons = atlas.font("Lucide")

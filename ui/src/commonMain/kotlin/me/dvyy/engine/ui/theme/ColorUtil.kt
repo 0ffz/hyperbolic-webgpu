@@ -15,6 +15,7 @@ fun hexColor(value: Long): Color {
         ((value shr 24) and 0xFF) / 255.0,
     )
 }
+
 fun hexColor(hex: String): Color {
     val clean = hex.removePrefix("#").trim()
     val value = clean.toLong(16)
