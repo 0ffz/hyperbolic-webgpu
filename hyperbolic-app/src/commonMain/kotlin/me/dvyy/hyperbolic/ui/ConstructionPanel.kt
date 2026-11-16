@@ -31,42 +31,44 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
 //    scroll("Expressions") {
 //        withFont(fonts.math, 32f) {
     column {
-        construction.state.expressions.forEach { (handle, assignment) ->
-            val name = assignment.name
-            surface(Colors.transparent, padding = 4) {
-                row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
-                    val icon = when (assignment.expression.type) {
-                        Expressions.geodesicThroughPoints -> Lucide.Spline
-                        Expressions.freePoint -> Lucide.CircleDot
-                        Expressions.circleWithRadius -> Lucide.Circle
-                        Expressions.triangleFromPoints -> Lucide.TriangleRight
-                        else -> Lucide.CircleQuestionMark
-                    }
-                    text("$icon")
-                    text(name)
-                    context(construction) {
-                        assignment.forEachArgument { arg ->
-                            arg.ifKind<Double> {
-                                when (it.atom) {
-                                    is Literal -> text(it.atom.value.toStringDecimal(1))//withStyle(FieldStyles.inline) {
+        provideTextStyle(fonts.math) {
+            construction.state.expressions.forEach { (handle, assignment) ->
+                val name = assignment.name
+                surface(Colors.transparent, padding = 4) {
+                    row(align = me.dvyy.engine.ui.layout.Align.CENTER, gap = 4) {
+                        val icon = when (assignment.expression.type) {
+                            Expressions.geodesicThroughPoints -> Lucide.Spline
+                            Expressions.freePoint -> Lucide.CircleDot
+                            Expressions.circleWithRadius -> Lucide.Circle
+                            Expressions.triangleFromPoints -> Lucide.TriangleRight
+                            else -> Lucide.CircleQuestionMark
+                        }
+                        text("$icon")
+                        text(name)
+                        context(construction) {
+                            assignment.forEachArgument { arg ->
+                                arg.ifKind<Double> {
+                                    when (it.atom) {
+                                        is Literal -> text(it.atom.value.toStringDecimal(1))//withStyle(FieldStyles.inline) {
 //                                    dragFloat("", it.atom.value.toFloat(), onValueChanged = { new -> it.update(new.lit) })
-                                    is Var -> {}
+                                        is Var -> {}
+                                    }
                                 }
-                            }
-                            arg.ifKind<HyperbolicPoint> {
-                                when (it.atom) {
-                                    is Literal -> {}
-                                    is Var -> text(construction.nameOf(it.atom))//pointSlot(construction, it.atom, it.update)
+                                arg.ifKind<HyperbolicPoint> {
+                                    when (it.atom) {
+                                        is Literal -> {}
+                                        is Var -> text(construction.nameOf(it.atom))//pointSlot(construction, it.atom, it.update)
+                                    }
                                 }
                             }
                         }
+                        spacer(weight = 1f)
+                        button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                     }
-                    spacer(weight = 1f)
-                    button(onClick = { construction.remove(handle) }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                 }
+                horizontalDivider()
+                // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
             }
-            horizontalDivider()
-            // Keyed by name, so deleting an expression doesn't shift the ids of widgets in the ones after it
         }
     }
 //                dragSource(name, handle)

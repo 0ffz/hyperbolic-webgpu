@@ -60,7 +60,11 @@ class GUI(
             }
         }
         resolve()
-        interactions.updateState(IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()), input.leftPressPos != null)
+        interactions.updateState(
+            position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
+            clicked = input.leftPressPos != null,
+            typed = input.textInput,
+        )
         isFirstRun = false
     }
 
@@ -72,6 +76,12 @@ class GUI(
         set(value) {
             if (value) interactions.focusedId = id else if (interactions.focusedId == id) interactions.focusedId = -1
         }
+    val Interactions.Interaction.typed: String? get() = if (!focused) null else interactions.typed
+    inline fun Interactions.Interaction.onTyped(block: (String) -> Unit) {
+        val typed = typed
+        if (!typed.isNullOrEmpty()) block(typed)
+    }
+
     val NoInteraction = Interactions.Interaction(-1)
 
     class Interactions(val layout: Layout) {
@@ -82,7 +92,7 @@ class GUI(
         var hoveredId: Long = -1
         var focusedId: Long = -1
         val unhandledClick: Boolean get() = clickedId == -1L
-
+        var typed: String? = null
 
         fun hashKey(key: String, seed: Long = 1): Long {
             var h = seed xor -0x340d631b7bdddcdbL          // FNV-1a 64-bit offset basis
@@ -130,7 +140,11 @@ class GUI(
         }
 
         private var prevFocused = focusedId
-        fun updateState(position: IntOffset, clicked: Boolean) {
+        fun updateState(
+            position: IntOffset,
+            clicked: Boolean,
+            typed: StringBuilder,
+        ) {
             var lastIndex = -1
             var lastLayer = 0
             var interactionId = -1L
@@ -145,6 +159,7 @@ class GUI(
                     interactionId = node.interactionId
                 }
             }
+            this.typed = typed.toString()
             clickedId = if (clicked) interactionId else -1
             hoveredId = interactionId
             if (clicked && clickedId == -1L) focusedId = -1L
@@ -177,6 +192,7 @@ class GUI(
         text: String,
         //TODO allow passing text styles similar to m3
         color: Color = contentColor, //TODO local text color
+        font: Font = this.font,
 //        softWrap: Boolean = true,
     ) = layout.node(Wrap, Wrap) {
         //TODO text measurement and wrapping
@@ -301,6 +317,12 @@ class GUI(
         }
     }
 
+    inline fun provideTextStyle(font: Font, block: () -> Unit) {
+        val prev = this.font
+        this.font = font
+        block()
+        this.font = prev
+    }
 
     inline fun withContentColor(color: Color, block: () -> Unit) {
         val prev = contentColor

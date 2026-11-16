@@ -1,9 +1,11 @@
 package me.dvyy.engine.ui.components
 
 import androidx.compose.ui.unit.IntOffset
+import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.GUI
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.dp
 import kotlin.math.max
 
 inline fun GUI.scrollable(
@@ -29,10 +31,29 @@ inline fun GUI.scrollable(
     }
 }
 
-inline fun GUI.textField(text: String, onTextChanged: (String) -> Unit) = inputSurface {
-    scrollable(IntOffset(-40, 0), vertical = false) {
-        text(text)
+object FocusedTextFieldState {
+    var scroll = 0
+}
+
+
+inline fun GUI.textField(text: String, crossinline onTextChanged: (String) -> Unit) = inputSurface {
+    val source = interactions.source()
+    if (source.clicked) {
+        source.focused = true
+        FocusedTextFieldState.scroll = 0
     }
+    source.onTyped {
+        FocusedTextFieldState.scroll += 10
+        onTextChanged(text + it)
+    }
+    val offset = if (source.focused) FocusedTextFieldState.scroll else -1
+    scrollable(IntOffset(-offset, 0), vertical = false) {
+        text(text)
+        textCursor()
+    }
+}
+fun GUI.textCursor() {
+    surface(theme.primary, width = 2.dp, height = Fill.atMost(32.dp)) {}
 }
 
 inline fun GUI.inputSurface(
@@ -41,7 +62,11 @@ inline fun GUI.inputSurface(
     crossinline block: () -> Unit,
 ) {
     val peek = interactions.peek()
-    val borderColor = if (peek.hovered) theme.outline else theme.outlineVariant
+    val borderColor = when {
+        peek.focused -> theme.primary
+        peek.hovered -> theme.outline
+        else -> theme.outlineVariant
+    }
     surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4) {
         withContentColor(theme.onSurface) {
             block()
