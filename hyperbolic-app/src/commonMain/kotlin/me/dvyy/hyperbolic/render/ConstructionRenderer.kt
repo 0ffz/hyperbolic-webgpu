@@ -81,8 +81,8 @@ class ConstructionRenderer(
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
-                                fill(Colors.primary.copy(a = 0.1))
-                                outline(Colors.primary)
+                                fill(theme.primary.copy(a = 0.1))
+                                outline(theme.primary)
                             }
                         }
 
@@ -115,8 +115,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO bound
                             style {
-                                fill(Colors.primary.copy(a = 0.1))
-                                outline(Colors.primary)
+                                fill(theme.primary.copy(a = 0.1))
+                                outline(theme.primary)
                             }
                         }
 

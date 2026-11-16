@@ -1,9 +1,7 @@
 package me.dvyy.hyperbolic.ui
 
 import korlibs.io.util.toStringDecimal
-import me.dvyy.engine.ui.Align
 import me.dvyy.engine.ui.Colors
-import me.dvyy.engine.ui.TinyGUI
 import me.dvyy.engine.ui.icons.Lucide
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.GUI
@@ -12,7 +10,7 @@ import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
-fun GUI.horizontalDivider() = surface(width = Fill, height = 2.dp, color = Colors.onSurfaceDim) {}
+fun GUI.horizontalDivider() = surface(width = Fill, height = 2.dp, color = theme.outlineVariant) {}
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column(gap = 4) {
@@ -145,8 +143,9 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
 }
 
 /** Boxed point name that other points can be dragged onto to replace it. */
-private inline fun TinyGUI.pointSlot(construction: Construction, current: Var<HyperbolicPoint>, onChange: (Var<HyperbolicPoint>) -> Unit) {
+private inline fun GUI.pointSlot(construction: Construction, current: Var<HyperbolicPoint>, onChange: (Var<HyperbolicPoint>) -> Unit) {
     val name = construction.nameOf(current)
-    text(name, width = textWidth(name) + 2f, alignX = Align.Center)
-    dropTarget<Var<HyperbolicPoint>>(onChange)
+    text(name)
+    // TODO
+//    dropTarget<Var<HyperbolicPoint>>(onChange)
 }
