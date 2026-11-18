@@ -1,0 +1,191 @@
+package me.dvyy.hyperbolic.algebra
+
+import me.dvyy.hyperbolic.algebra.TokenType.*
+import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import kotlin.time.Clock
+
+/**
+ * Notes:
+ * - I've caught myself several times forgetting to evaluate a value, the use of Any for some functions means this isn't a type error:
+ *   `isTruthy(stmt.condition)` but should be `isTruthy(evaluate(stmt.condition))`
+ *   See if we can do better after the guide.
+ */
+class Interpreter {
+    val globals = Environment()
+    private var environment = globals
+    fun interpret(statements: List<Stmt>) {
+        try {
+            for (statement in statements) {
+                execute(statement)
+            }
+        } catch (error: RuntimeError) {
+            AlgLang.runtimeError(error);
+        }
+    }
+
+    private fun execute(stmt: Stmt) {
+        when (stmt) {
+            is Stmt.Expression -> evaluate(stmt.expression)
+            is Stmt.Print -> println(stringify(evaluate(stmt.expression)))
+            is Stmt.Var -> {
+                val value = stmt.initializer?.let { evaluate(it) }
+                environment.define(stmt.name.lexeme, value)
+            }
+
+            is Stmt.Block -> executeBlock(stmt.statements, Environment(environment))
+            is Stmt.If -> executeIf(stmt)
+            is Stmt.While -> while (isTruthy(evaluate(stmt.condition))) {
+                execute(stmt.body)
+            }
+
+            is Stmt.Function -> environment.define(stmt.name.lexeme, LoxFunction(stmt, environment))
+            is Stmt.Return -> throw Return(stmt.value?.let { evaluate(it) })
+        }
+    }
+
+    private fun executeIf(stmt: Stmt.If) {
+        if (isTruthy(evaluate(stmt.condition))) execute(stmt.thenBranch) else if (stmt.elseBranch != null) execute(stmt.elseBranch)
+    }
+
+    fun executeBlock(statements: List<Stmt?>, environment: Environment) {
+        val previous = this.environment
+        try {
+            this.environment = environment
+            for (statement in statements) {
+                execute(statement ?: continue) // TODO handle null
+            }
+        } finally {
+            this.environment = previous
+        }
+    }
+
+    private fun evaluate(expr: Expr): Any? = when (expr) {
+        is Expr.Literal -> expr.value
+        is Expr.Grouping -> evaluate(expr.expression)
+        is Expr.Unary if expr.operator.type == MINUS -> {
+            checkNumberOperand(expr.operator, expr.right)
+            -(evaluate(expr.right) as Double)
+        }
+
+        is Expr.Unary if expr.operator.type == BANG -> !isTruthy(evaluate(expr.right))
+        is Expr.Unary -> {}
+        is Expr.Binary -> evaluateBinaryExpr(expr)
+        is Expr.Variable -> environment[expr.name]
+        is Expr.Assign -> {
+            val value = evaluate(expr.value)
+            environment.assign(expr.name, value)
+            value
+        }
+
+        is Expr.Logical -> {
+            val left = evaluate(expr.left)
+            when {
+                expr.operator.type == OR && isTruthy(left) -> left
+                expr.operator.type == AND && !isTruthy(left) -> left
+                else -> evaluate(expr.right)
+            }
+        }
+
+        is Expr.Call -> {
+            val callee = evaluate(expr.callee)
+            val arguments = expr.arguments.map { evaluate(it) }
+            val function = callee as? LoxCallable ?: throw RuntimeError(expr.paren, "Can only call functions and classes.")
+            if (arguments.size != function.arity) throw RuntimeError(expr.paren, "Expected ${function.arity} arguments but got ${arguments.size} instead.")
+            function.call(this, arguments)
+        }
+    }
+
+    private fun evaluateBinaryExpr(expr: Expr.Binary): Any? {
+        val left = evaluate(expr.left)
+        val right = evaluate(expr.right)
+
+        return when (expr.operator.type) {
+            GREATER -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double > right as Double
+            }
+
+            GREATER_EQUAL -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double >= right as Double
+            }
+
+            LESS -> {
+                checkNumberOperands(expr.operator, left, right)
+                (left as Double) < right as Double
+            }
+
+            LESS_EQUAL -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double <= right as Double
+            }
+
+            MINUS -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double - right as Double
+            }
+
+            PLUS if left is Double && right is Double -> {
+                left + right
+            }
+
+            PLUS if left is String && right is String -> {
+                left + right
+            }
+
+            PLUS -> throw RuntimeError(expr.operator, "Operands must be two numbers or two strings.")
+            SLASH -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double / right as Double
+            }
+
+            STAR -> {
+                checkNumberOperands(expr.operator, left, right)
+                left as Double * right as Double
+            }
+
+            BANG_EQUAL -> {
+                !isEqual(left, right)
+            }
+
+            EQUAL_EQUAL -> {
+                isEqual(left, right)
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+
+    private fun checkNumberOperand(operator: Token, operand: Any?) {
+        if (operand is Double) return
+        throw RuntimeError(operator, "Operand must be a number.")
+    }
+
+    private fun checkNumberOperands(operator: Token, left: Any?, right: Any?) {
+        if (left is Double && right is Double) return
+        throw RuntimeError(operator, "Operands must be a numbers.")
+    }
+
+    private fun isEqual(a: Any?, b: Any?): Boolean = a == b // Kotlin should handle null case identically to Lox
+
+    private fun isTruthy(obj: Any?): Boolean = obj != null && obj != false
+
+    private fun stringify(obj: Any?): String = when (obj) {
+        null -> "nil"
+        is Double -> {
+            var text = obj.toString()
+            if (text.endsWith(".0")) {
+                text = text.substring(0, text.length - 2)
+            }
+            text
+        }
+
+        else -> obj.toString()
+    }
+
+    class RuntimeError(val token: Token, override val message: String) : RuntimeException()
+
+    internal class Return(val value: Any?) : RuntimeException(null, null)
+}

@@ -16,6 +16,7 @@ inline fun GUI.button(
     crossinline content: () -> Unit,
 ) {
     val color = colors.containerColor
+    //TODO center surface using a box layout
     surface(color, width, height, padding = 4) {
         val interaction = interactions.source()
         withContentColor(colors.contentColor) {

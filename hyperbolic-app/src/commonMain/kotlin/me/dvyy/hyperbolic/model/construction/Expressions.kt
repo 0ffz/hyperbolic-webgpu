@@ -39,17 +39,6 @@ object Expressions {
         Primitive.Geodesic(a, b)
     }
 
-    val triangleFromPoints = operation(point("A"), point("B"), point("C")) { a, b, c ->
-        Primitive.Triangle(a, b, c)
-    }
-
-    val midpoint = operation(point("A"), point("B")) { a, b ->
-        // TODO potentially possible to do with more type safety since a,b are positive time-like, which is closed under addition.
-        //  The division here is basically normalized time-like but that's also essentially projecting back onto the hyperboloid
-        val sum = a.toVector() + b.toVector()
-        (sum / sqrt(-(sum dotL sum))).asHyperbolic()
-    }
-
     val transform = operation(float("shift"), float("rot"), float("shift2")) { d1, r, d2 ->
         val transformation = LorentzMatrix.xAxisTranslation(d2) * LorentzMatrix.originRotation(r) * LorentzMatrix.xAxisTranslation(d1)
         Primitive.Isomorphism(transformation)
@@ -129,9 +118,10 @@ object Expressions {
 
     context(construction: Construction)
     fun <T> Parameter<T>.evaluate(handle: Atom<*>): T {
-        val resolved = construction[handle] ?: error("None")
+//        val resolved = construction[handle] ?: error("None")
         //TODO check kind here? error("Mismatched type, exprected ${type.classifier}, got ${resolved::class}")
-        return resolved as T
+//        return resolved as T
+        TODO()
     }
 
     interface Parameters {
@@ -161,7 +151,8 @@ data class Assignment<R>(
             val parameter = expression.type.parameters[i] as Parameter<Any?>
             val atom = expression.data[i] as Atom<Any?>
             block(Argument(parameter, atom) { new ->
-                construction[handle] = expression.copy(data = expression.data.set(i, new))
+                TODO()
+//                construction[handle] = expression.copy(data = expression.data.set(i, new))
             })
         }
     }

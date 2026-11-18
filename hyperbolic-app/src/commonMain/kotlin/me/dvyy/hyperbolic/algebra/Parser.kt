@@ -1,0 +1,246 @@
+package me.dvyy.hyperbolic.algebra
+
+import me.dvyy.hyperbolic.algebra.Expr.Binary
+import me.dvyy.hyperbolic.algebra.Expr.Logical
+import me.dvyy.hyperbolic.algebra.TokenType.*
+
+class Parser(val tokens: List<Token>) {
+    private var current = 0
+
+    fun parse(): List<Stmt?> = buildList {
+        while (!isAtEnd()) {
+            add(declaration())
+        }
+    }
+
+    private fun declaration(): Stmt? {
+        try {
+            return when {
+                match(FUN) -> function("function")
+                match(VAR) -> varDeclaration()
+                else -> statement()
+            }
+        } catch (error: ParseError) {
+            synchronize()
+            // TODO should we not raise the error here and stop execution?
+            return null
+        }
+    }
+
+    private fun function(kind: String): Stmt.Function {
+        val name = consume(IDENTIFIER, "Expect $kind name.")
+        consume(LEFT_PAREN, "Expect '(' after $kind name.")
+        val parameters = buildList {
+            if (!check(RIGHT_PAREN)) do {
+                if (size >= 255) AlgLang.error(peek(), "Can't have more than 255 parameters")
+                add(consume(IDENTIFIER, "Expect parameter name."))
+            } while (match(COMMA))
+        }
+        consume(RIGHT_PAREN, "Expect ')' after parameters.")
+        consume(LEFT_BRACE, "Expect '{' before $kind body.")
+        val body = block()
+        return Stmt.Function(name, parameters, body)
+    }
+
+    private fun varDeclaration(): Stmt {
+        val name = consume(IDENTIFIER, "Expect variable name.")
+        val initializer = if (match(EQUAL)) expression() else null
+        consume(SEMICOLON, "Expect ';' after variable declaration.")
+        return Stmt.Var(name, initializer)
+    }
+
+    private fun statement(): Stmt = when {
+        match(FOR) -> forStatement()
+        match(IF) -> ifStatement()
+        match(PRINT) -> printStatement()
+        match(RETURN) -> returnStatement()
+        match(WHILE) -> whileStatement()
+        match(LEFT_BRACE) -> Stmt.Block(block())
+        else -> expressionStatement()
+    }
+
+    private fun returnStatement(): Stmt {
+        val keyword = previous()
+        val value = if (!check(SEMICOLON)) expression() else null
+        consume(SEMICOLON, "Expect ';' after return value.")
+        return Stmt.Return(keyword, value)
+    }
+
+    private fun forStatement(): Stmt {
+        consume(LEFT_PAREN, "Expect '(' after 'for'.")
+        val initializer = when {
+            match(SEMICOLON) -> null
+            match(VAR) -> varDeclaration()
+            else -> expressionStatement()
+        }
+
+        val condition = if (check(SEMICOLON)) Expr.Literal(true) else expression()
+        consume(SEMICOLON, "Expect ';' after loop condition.")
+        val increment = if (check(SEMICOLON)) null else expression()
+        consume(RIGHT_PAREN, "Expect ')' after for clauses.")
+        var body = statement()
+        if (increment != null) body = Stmt.Block(listOf(body, Stmt.Expression(increment)))
+        body = Stmt.While(condition, body)
+        if (initializer != null) body = Stmt.Block(listOf(initializer, body))
+        return body
+    }
+
+    private fun whileStatement(): Stmt {
+        consume(LEFT_PAREN, "Expect '(' after 'while'.")
+        val condition = expression()
+        consume(RIGHT_PAREN, "Expect ')' after condition.")
+        val body = statement()
+
+        return Stmt.While(condition, body)
+    }
+
+    private fun block(): List<Stmt?> = buildList {
+        while (!check(RIGHT_BRACE) && !isAtEnd()) {
+            add(declaration())
+        }
+        consume(RIGHT_BRACE, "Expect '}' after block.")
+    }
+
+    private fun ifStatement(): Stmt {
+        consume(LEFT_PAREN, "Expect '(' after 'if'.")
+        val condition = expression()
+        consume(RIGHT_PAREN, "Expect ')' after if condition.")
+
+        val thenBranch = statement()
+        val elseBranch = if (match(ELSE)) statement() else null
+        return Stmt.If(condition, thenBranch, elseBranch)
+    }
+
+    private fun printStatement(): Stmt {
+        val value = expression()
+        consume(SEMICOLON, "Expect ';' after value.")
+        return Stmt.Print(value)
+    }
+
+    private fun expressionStatement(): Stmt {
+        val value = expression()
+        consume(SEMICOLON, "Expect ';' after expression.")
+        return Stmt.Expression(value)
+    }
+
+    private fun expression() = assignment()
+
+    private fun assignment(): Expr {
+        val expr = or()
+        if (match(EQUAL)) {
+            val equals = previous()
+            val value = assignment()
+            if (expr is Expr.Variable) {
+                val name = expr.name
+                return Expr.Assign(name, value)
+            }
+            AlgLang.error(equals, "Invalid assignment target.")
+        }
+        return expr
+    }
+
+    private inline fun binary(next: () -> Expr, wrap: (Expr, Token, Expr) -> Expr, vararg operators: TokenType): Expr {
+        var expr = next()
+        while (match(*operators)) {
+            val operator = previous()
+            val right = next()
+            expr = wrap(expr, operator, right)
+        }
+        return expr
+    }
+
+    private fun or(): Expr = binary(::and, ::Logical, OR)
+    private fun and(): Expr = binary(::equality, ::Logical, AND)
+
+    private fun equality(): Expr = binary(::comparison, ::Binary, BANG_EQUAL, EQUAL_EQUAL)
+    private fun comparison(): Expr = binary(::term, ::Binary, GREATER, GREATER_EQUAL, LESS, LESS_EQUAL)
+    private fun term(): Expr = binary(::factor, ::Binary, MINUS, PLUS)
+    private fun factor(): Expr = binary(::unary, ::Binary, SLASH, STAR)
+    private fun unary(): Expr {
+        if (match(BANG, MINUS)) {
+            val operator = previous()
+            val right = unary()
+            return Expr.Unary(operator, right)
+        }
+        return call()
+    }
+
+    fun call(): Expr {
+        var expr: Expr = primary()
+
+        while (true) {
+            if (match(LEFT_PAREN)) {
+                expr = finishCall(expr)
+            } else {
+                break
+            }
+        }
+
+        return expr
+
+    }
+
+    private fun finishCall(callee: Expr): Expr {
+        val arguments = buildList {
+            if (!check(RIGHT_PAREN)) do {
+                if (size >= 255) AlgLang.error(peek(), "Can't have more than 255 arguments.")
+                add(expression())
+            } while (match(COMMA))
+        }
+        val paren = consume(RIGHT_PAREN, "Expect ')' after arguments.")
+        return Expr.Call(callee, paren, arguments)
+    }
+
+    private fun primary(): Expr = when {
+        match(FALSE) -> Expr.Literal(false)
+        match(TRUE) -> Expr.Literal(true)
+        match(NIL) -> Expr.Literal(null)
+        match(NUMBER, STRING) -> Expr.Literal(previous().literal)
+        match(IDENTIFIER) -> Expr.Variable(previous())
+        match(LEFT_PAREN) -> {
+            val expr = expression()
+            consume(RIGHT_PAREN, "Expect ')' after expression.")
+            Expr.Grouping(expr)
+        }
+
+        else -> throw parseError(peek(), "Expect expression.")
+    }
+
+    private fun synchronize() {
+        if (previous().type == SEMICOLON) return
+        when (peek().type) {
+            CLASS, FUN, VAR, FOR, IF, WHILE, PRINT, RETURN -> return
+            else -> advance()
+        }
+    }
+
+    private fun consume(type: TokenType, message: String): Token {
+        if (check(type)) return advance()
+        throw parseError(peek(), message)
+    }
+
+    private fun parseError(token: Token, message: String): ParseError {
+        AlgLang.error(token, message)
+        return ParseError()
+    }
+
+    private fun match(vararg types: TokenType): Boolean {
+        return types.any { type -> check(type).also { if (it) advance() } }
+    }
+
+    private fun check(type: TokenType): Boolean {
+        if (isAtEnd()) return false
+        return peek().type == type
+    }
+
+    private fun advance(): Token {
+        if (!isAtEnd()) current++
+        return previous()
+    }
+
+    private fun isAtEnd() = peek().type == EOF
+    private fun peek() = tokens[current]
+    private fun previous() = tokens[current - 1]
+
+    class ParseError : RuntimeException()
+}

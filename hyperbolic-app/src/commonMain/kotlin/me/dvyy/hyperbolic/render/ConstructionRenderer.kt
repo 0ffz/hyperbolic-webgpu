@@ -11,7 +11,6 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.GUI
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
-import me.dvyy.hyperbolic.model.construction.Atom
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -44,7 +43,7 @@ class ConstructionRenderer(
         primitiveData.clear()
         hyperbolicQuads.clear()
         hyperbolicQuads.edit { buffer ->
-            fun renderPrimitive(primitive: Primitive, handle: Atom<HyperbolicPoint>? = null) {
+            fun renderPrimitive(primitive: Primitive, name: String? = null) {
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
@@ -58,7 +57,7 @@ class ConstructionRenderer(
                             val sizeNDC = bottomRight - topLeft
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
-                                val selected = handle in construction.selectedPoints
+                                val selected = name in construction.selectedPoints
                                 fill(if (selected) theme.secondary else theme.secondaryContainer)
                                 outline(theme.onSecondaryContainer)
                             }
@@ -128,11 +127,11 @@ class ConstructionRenderer(
             // Render non hyperbolic points
             construction.primitives.forEach {
                 if (it is HyperbolicPoint) return@forEach
-                renderPrimitive(it)
+                renderPrimitive(it, null)
             }
             // Render hyperbolic points as overlay
-            construction.forEach<HyperbolicPoint> { handle, name, primitive ->
-                renderPrimitive(primitive, handle)
+            construction.forEach<HyperbolicPoint> { name, primitive ->
+                renderPrimitive(primitive, name)
             }
 
             //TODO render other elements

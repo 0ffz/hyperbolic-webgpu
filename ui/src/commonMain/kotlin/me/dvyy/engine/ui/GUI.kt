@@ -14,6 +14,7 @@ import me.dvyy.engine.ui.layout.LayoutNode
 import me.dvyy.engine.ui.render.UiResources
 import me.dvyy.engine.ui.text.Font
 import me.dvyy.engine.ui.text.Fonts
+import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
 
@@ -78,11 +79,14 @@ class GUI(
         }
     }
 
-    inline fun provideTextStyle(font: Font, block: () -> Unit) {
+    inline fun provideTextStyle(font: TextStyle, crossinline  block: () -> Unit) {
         val prev = this.font
-        this.font = font
+        val size = this.fontSize
+        font.font?.let { this.font = it }
+        font.fontSize?.let { this.fontSize = it }
         block()
         this.font = prev
+        this.fontSize = size
     }
 
     inline fun withContentColor(color: Color, block: () -> Unit) {

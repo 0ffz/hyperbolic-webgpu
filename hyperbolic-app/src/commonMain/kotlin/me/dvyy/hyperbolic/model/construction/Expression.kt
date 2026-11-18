@@ -20,7 +20,7 @@ data class Argument<T>(
     val update: (new: Atom<T>) -> Unit,
 )
 
-context(construction: Construction)
-inline fun <reified T> Argument<*>.ifKind(block: (Argument<T>) -> Unit) {
-    if (construction[atom] is T) block(this as Argument<T>)
-}
+//context(construction: Construction)
+//inline fun <reified T> Argument<*>.ifKind(block: (Argument<T>) -> Unit) {
+//    if (construction[atom] is T) block(this as Argument<T>)
+//}

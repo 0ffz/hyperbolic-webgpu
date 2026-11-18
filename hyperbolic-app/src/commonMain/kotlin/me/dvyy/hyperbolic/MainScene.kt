@@ -16,12 +16,8 @@ import me.dvyy.engine.ui.render.UiResources
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.Expressions
-import me.dvyy.hyperbolic.model.construction.Expressions.invoke
 import me.dvyy.hyperbolic.model.construction.Tools
-import me.dvyy.hyperbolic.model.construction.lit
 import me.dvyy.hyperbolic.model.geometry.Projection
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.constructionLabels
@@ -32,17 +28,17 @@ fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
     val construction = Construction().apply {
         //TODO load from file/some default construction
-        val circleCenter = freePoint(HyperbolicPoint(-1f, -1f))
-        val circle = add("circle", Expressions.circleWithRadius(circleCenter, 1f.lit))
+//        val circleCenter = freePoint(HyperbolicPoint(-1f, -1f))
+//        val circle = add("circle", Expressions.circleWithRadius(circleCenter, 1f.lit))
 //        add("circle", Expressions.circleWithRadius(circleCenter, 2f.lit))
 //        add("circle", Expressions.circleWithRadius(circleCenter, 3f.lit))
 //        add("circle", Expressions.circleWithRadius(circleCenter, 4f.lit))
-        val geoA = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
-        val geoB = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 1f)), freePoint()))
-        add("intersection", Expressions.intersection(geoA, circle))
-        val transform = add("transform", Expressions.transform(0f.lit, 0f.lit, 0f.lit))
-        add("applyExpr", Expressions.applyTransform(transform, circle))
-        add("applyExpr", Expressions.applyTransform(transform, circleCenter))
+//        val geoA = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 0f)), freePoint()))
+//        val geoB = add("geodesic", Expressions.geodesicThroughPoints(freePoint(HyperbolicPoint(1f, 1f)), freePoint()))
+//        add("intersection", Expressions.intersection(geoA, circle))
+//        val transform = add("transform", Expressions.transform(0f.lit, 0f.lit, 0f.lit))
+//        add("applyExpr", Expressions.applyTransform(transform, circle))
+//        add("applyExpr", Expressions.applyTransform(transform, circleCenter))
         clearHistory()
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
@@ -63,7 +59,7 @@ fun Scene.hyperbolicGeometryScene() {
             ui.use(windowSize.x, windowSize.y) {
                 constructionLabels(construction)
                 // Left sidebar
-                surface(theme.surfaceContainer, width = 300.dp, height = Fill, cornerRadius = 0f, padding = 4) {
+                surface(theme.surfaceContainer, width = 400.dp, height = Fill, cornerRadius = 0f, padding = 4) {
                     constructionPanel(construction, viewport)
                 }
                 // Bottom toolbar

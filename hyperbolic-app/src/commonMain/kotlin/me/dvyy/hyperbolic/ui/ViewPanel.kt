@@ -7,7 +7,7 @@ import me.dvyy.engine.ui.components.foundation.text
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.hyperbolic.editor.Viewport
 
-var text = "Test"
+private var text = "Test"
 
 /** View settings (the projection switcher), laid out in the current container. */
 fun GUI.viewControls(viewport: Viewport) {
@@ -17,5 +17,5 @@ fun GUI.viewControls(viewport: Viewport) {
     text("Projection")
     comboBox(viewport.projectionNames, projections.indexOf(viewport.projection), onSelected = { viewport.setProjection(projections[it]) })
 
-    textField(text) { text = it }
+//    textField(text) { text = it }
 }

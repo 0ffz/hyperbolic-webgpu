@@ -72,10 +72,11 @@ class DrawScope(
         y: Float = 0f,
         start: Int = 0,
         end: Int = text.length,
-    ) {
+    ): Float {
         var penX = x
         val baseline = round(y + font.metrics.ascender * size)
         for (i in start until end) penX += glyph(penX, baseline, text[i], font, size, color)
+        return penX
     }
 
     /**

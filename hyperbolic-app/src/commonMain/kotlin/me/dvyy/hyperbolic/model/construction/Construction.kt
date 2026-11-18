@@ -1,12 +1,25 @@
 package me.dvyy.hyperbolic.model.construction
 
+import korlibs.io.async.launchUnscoped
+import korlibs.math.roundDecimalPlaces
+import korlibs.time.seconds
 import kotlinx.collections.immutable.mutate
-import kotlinx.collections.immutable.toPersistentList
-import me.dvyy.hyperbolic.model.construction.Expressions.invoke
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.delay
+import me.dvyy.engine.core.AppDispatchers
+import me.dvyy.hyperbolic.algebra.*
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.geometry.asHyperbolic
+import me.dvyy.hyperbolic.model.geometry.dotL
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import kotlin.math.exp
+import kotlin.math.sqrt
+
+data class CodeCell(val id: Int, val text: String) {
+    val tokens: List<Token> by lazy { Scanner(text).scanTokens() }
+    val parsed by lazy { Parser(tokens).parse() }
+    val declaration = parsed.filterIsInstance<Stmt.Var>().firstOrNull()
+}
 
 /**
  * A construction of hyperbolic shapes. This allows creating shapes in terms of previously constructed shapes.
@@ -18,90 +31,171 @@ class Construction {
     var state = ConstructionState()
         private set
 
+    val lines = mutableListOf<CodeCell>(
+        CodeCell(0, "var a = pt(0, 1);"),
+        CodeCell(1, "var transform = boost(1);"),
+        CodeCell(2, "var b = apply(transform, a);"),
+        CodeCell(3, "var l = line(a, b);"),
+        CodeCell(4, "var c = (0, 1);"),
+    )
+
+    data class VariableRef(val cell: CodeCell, val statement: Stmt.Var)
+
+    val declarations = lines.mapNotNull { cell ->
+        cell.declaration?.let { it.name.lexeme to VariableRef(cell, it) }
+    }.toMap()
+
+    fun updateCell(line: Int, text: String) {
+        lines[line] = CodeCell(line, text)
+    }
+    fun updateFreePoint(name: String, value: HyperbolicPoint) {
+        declarations[name]?.let { (cell, variable) ->
+            val call = variable.initializer  as Expr.Call
+            val startPoint = (call.callee as Expr.Variable).name.end
+            val endPoint = call.paren.end
+            val new = StringBuilder(cell.text)
+            new.setRange(startPoint, endPoint, "(${value.x.roundDecimalPlaces(2)}, ${value.y.roundDecimalPlaces(2)})")
+            updateCell(cell.id, new.toString())
+            evaluate()
+        }
+    }
+
+    fun evaluate() {
+        val interpreter = Interpreter().apply {
+            globals.apply {
+                define("pt", nativeLoxCallable(2) {
+                    HyperbolicPoint(it[0] as Double, it[1] as Double).also { println("Point $it") }
+                })
+                define("line", nativeLoxCallable(2) {
+                    Primitive.Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
+                })
+                define("midpoint", nativeLoxCallable(2) {
+                    val a = it[0] as HyperbolicPoint
+                    val b = it[1] as HyperbolicPoint
+                    val sum = a.toVector() + b.toVector()
+                    (sum / sqrt(-(sum dotL sum))).asHyperbolic()
+                })
+                define("triangle", nativeLoxCallable(3) {
+                    val a = it[0] as HyperbolicPoint
+                    val b = it[1] as HyperbolicPoint
+                    val c = it[2] as HyperbolicPoint
+                    Primitive.Triangle(a, b, c)
+                })
+                define("boost", nativeLoxCallable(1) {
+                    val length = it[0] as Double
+                    LorentzMatrix.xAxisTranslation(length)
+                })
+                define("apply", nativeLoxCallable(2) {
+                    val transform = it[0] as LorentzMatrix
+                    val shape = it[1] as HyperbolicPoint
+                    transform * shape
+                })
+            }
+        }
+        lines.forEach {
+            val parser = Parser(it.tokens)
+            val parsed = parser.parse().filterNotNull()
+            interpreter.interpret(parsed) //TODO catch errors on any line and stop
+        }
+        val mutated = state.expressions.mutate {
+            it.clear()
+            interpreter.globals.getAll().forEach { (key, value) ->
+                if (value is Primitive) it[key] = value
+            }
+        }
+        state = state.copy(expressions = mutated)
+    }
+    init {
+        AppDispatchers.Frontend.launchUnscoped {
+            evaluate()
+            delay(2.seconds)
+            updateFreePoint("a", HyperbolicPoint(10f, 10f))
+            evaluate()
+        }
+    }
+
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
     private var committed = state
     private val undoStack = ArrayDeque<ConstructionState>()
     private val redoStack = ArrayDeque<ConstructionState>()
 
     val primitives = mutableListOf<Primitive>()
-    val selectedPoints = mutableSetOf<Var<HyperbolicPoint>>()
+    val selectedPoints = mutableSetOf<String>()
 
     //TODO extend to any shape
-    fun select(point: Var<HyperbolicPoint>) {
-        selectedPoints += point
+    fun select(point: String) {
+//        selectedPoints += point
     }
 
     fun deselectAll() {
         selectedPoints.clear()
     }
 
-    inline fun <reified T : Primitive> forEach(block: (handle: Var<T>, name: String, constructed: T) -> Unit) {
-        for ((handle, entry) in state.expressions) {
-            val primitive = get(handle)
+    inline fun <reified T : Primitive> forEach(block: (name: String, primitive: T) -> Unit) {
+        for ((handle, primitive) in state.expressions) {
             if (primitive is T) {
-                block(handle as Var<T>, entry.name, primitive)
+                block(handle, primitive)
             }
         }
     }
 
-    fun nameOf(handle: Var<*>): String = state.expressions[handle]?.name ?: "?"
+//    fun nameOf(handle: Var<*>): String = state.expressions[handle]?.name ?: "?"
 
-    fun <T : Primitive> add(name: String, expression: Expression<*, T>): Var<T> {
-        val handle = Var<T>(state.nextId)
-        state = state.copy(expressions = state.expressions.put(handle, Assignment(handle, name, expression)), nextId = state.nextId + 1)
-        return handle
+    fun <T : Primitive> add(name: String, primitive: T) {
+        state = state.copy(expressions = state.expressions.put(name, primitive), nextId = state.nextId + 1)
     }
-
-    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): Var<HyperbolicPoint> {
-        val name = state.nextPoint
-        state = state.copy(nextPoint = name + 1)
-        return add(name.toString(), Expressions.freePoint(coordinates.x.lit, coordinates.y.lit))
-    }
+//
+//    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): Var<HyperbolicPoint> {
+//        val name = state.nextPoint
+//        state = state.copy(nextPoint = name + 1)
+//        return add(name.toString(), Expressions.freePoint(coordinates.x.lit, coordinates.y.lit))
+//    }
 
     //    fun triangle(a: ConstructionHandle<HyperbolicPoint>, b: ConstructionHandle<HyperbolicPoint>, c: ConstructionHandle<HyperbolicPoint>): ConstructionHandle<Triangle> {
 //        val name = state.nextTriangle
 //        state = state.copy(nextTriangle = name + 1)
 //        return add(name.toString(), Expression.Triangle(a, b, c))
 //    }
-    /**
-     * Values of each [Var] evaluated for [cachedFor]. States are immutable and every edit makes a new one,
-     * so comparing by identity is enough to know when the cache is stale. Each [Var] then evaluates once per edit
-     * instead of once per lookup (and once per path through the dependency graph).
-     */
-    private val cache = HashMap<Var<*>, Any?>()
-    private var cachedFor: ConstructionState? = null
+//    /**
+//     * Values of each [Var] evaluated for [cachedFor]. States are immutable and every edit makes a new one,
+//     * so comparing by identity is enough to know when the cache is stale. Each [Var] then evaluates once per edit
+//     * instead of once per lookup (and once per path through the dependency graph).
+//     */
+//    private val cache = HashMap<Var<*>, Any?>()
+//    private var cachedFor: ConstructionState? = null
+//
 
-    operator fun <T> get(handle: Atom<T>): T {
-        return when (handle) {
-            is Literal<T> -> handle.value
-            is Var<T> -> {
-                if (cachedFor !== state) {
-                    cache.clear()
-                    cachedFor = state
-                }
-                // Not getOrPut: evaluating recursively fills in dependencies, and the value may be null
-                if (handle in cache) cache[handle] as T
-                else (state.expressions[handle]?.expression?.evaluate() as T).also { cache[handle] = it }
-            }
-        }
-    }
-
-    operator fun <T> set(handle: Var<T>, expression: Expression<*, T>) {
-        state = state.copy(expressions = state.expressions.put(handle, Assignment(handle, nameOf(handle), expression)))
-    }
+//    operator fun <T> get(handle: Atom<T>): T {
+//        return when (handle) {
+//            is Literal<T> -> handle.value
+//            is Var<T> -> {
+//                if (cachedFor !== state) {
+//                    cache.clear()
+//                    cachedFor = state
+//                }
+//                // Not getOrPut: evaluating recursively fills in dependencies, and the value may be null
+//                if (handle in cache) cache[handle] as T
+//                else (state.expressions[handle]?.expression?.evaluate() as T).also { cache[handle] = it }
+//            }
+//        }
+//    }
+//
+//    operator fun <T> set(handle: Var<T>, expression: Expression<*, T>) {
+//        state = state.copy(expressions = state.expressions.put(handle, Assignment(handle, nameOf(handle), expression)))
+//    }
 
     /** Removes [handle] along with every shape that (transitively) depends on it. */
-    fun <T> remove(handle: Var<T>) {
-        val removed = mutableSetOf<Var<*>>(handle)
-        // Dependencies can point at later shapes (e.g. a slot reassigned by drag-and-drop), so loop until stable
-        do {
-            val before = removed.size
-            for ((other, entry) in state.expressions) {
-                if (other !in removed && entry.expression.uses.any { it in removed }) removed += other
-            }
-        } while (removed.size != before)
-        state = state.copy(expressions = state.expressions.mutate { shapes -> removed.forEach { shapes.remove(it) } })
-    }
+//    fun <T> remove(handle: Var<T>) {
+//        val removed = mutableSetOf<Var<*>>(handle)
+//        // Dependencies can point at later shapes (e.g. a slot reassigned by drag-and-drop), so loop until stable
+//        do {
+//            val before = removed.size
+//            for ((other, entry) in state.expressions) {
+//                if (other !in removed && entry.expression.uses.any { it in removed }) removed += other
+//            }
+//        } while (removed.size != before)
+//        state = state.copy(expressions = state.expressions.mutate { shapes -> removed.forEach { shapes.remove(it) } })
+//    }
 
     /** Records the current state as one undo step, if anything changed since the last commit. */
     fun commit() {
@@ -144,8 +238,8 @@ class Construction {
         primitives.clear()
         primitives.add(Primitive.Background)
         for ((_, entry) in state.expressions) {
-            val primitive = entry.expression.evaluate()
-            if(primitive is Primitive) primitives.add(primitive)
+            val primitive = entry
+            primitives.add(primitive)
         }
     }
 
@@ -157,6 +251,20 @@ class Construction {
 //        HyperbolicPoint(a.value.toFloat(), b.value.toFloat())
 //    })
 
+    fun drag(e: Expr) {
+        when (e) {
+            is Expr.Assign -> {
+                if (e.value is Expr.Call) {
+                    if (e.value.arguments.all { it is Expr.Literal }) {
+                        e.value.arguments.map { (it as Expr.Literal).value as Double }
+                    }
+                }
+            }
+
+            else -> {}
+        }
+    }
+
     fun applyTransform(rootHandle: Var<*>, original: ConstructionState, lorentzMatrix: LorentzMatrix) {
         val visited = mutableSetOf<Var<*>>()
         val leaves = mutableSetOf<Var<HyperbolicPoint>>()
@@ -165,24 +273,24 @@ class Construction {
         fun collectLeaves(handle: Var<*>) {
             if (visited.contains(handle)) return
             visited.add(handle)
-            val expr = state.expressions[handle]?.expression ?: return
-            if(expr.type == Expressions.freePoint) {
-//                TODO("Type safety")
-                leaves.add(handle as Var<HyperbolicPoint>)
-            }
-            expr.uses.forEach { collectLeaves(it) }
+//            val expr = state.expressions[handle]?.expression ?: return
+//            if (expr.type == Expressions.freePoint) {
+////                TODO("Type safety")
+//                leaves.add(handle as Var<HyperbolicPoint>)
+//            }
+//            expr.uses.forEach { collectLeaves(it) }
         }
         collectLeaves(rootHandle)
 
         // Apply our lorentz transform to any free points we found
-        state = original.copy(expressions = original.expressions.mutate { shapes ->
-            for (freePoint in leaves) {
-                val assignment = shapes[freePoint] ?: continue
-                val before = assignment.expression.evaluate() as HyperbolicPoint
-                val after = lorentzMatrix * before
-                shapes[freePoint] = Assignment(freePoint, assignment.name, Expressions.freePoint(after.x.lit, after.y.lit))
-            }
-        })
+//        state = original.copy(expressions = original.expressions.mutate { shapes ->
+//            for (freePoint in leaves) {
+//                val assignment = shapes[freePoint] ?: continue
+//                val before = assignment.expression.evaluate() as HyperbolicPoint
+//                val after = lorentzMatrix * before
+//                shapes[freePoint] = Assignment(freePoint, assignment.name, Expressions.freePoint(after.x.lit, after.y.lit))
+//            }
+//        })
     }
 }
 
