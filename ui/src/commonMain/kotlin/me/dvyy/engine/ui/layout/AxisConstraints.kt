@@ -9,5 +9,7 @@ value class AxisConstraints(val bits: Long) {
     val max: Int get() = bits.toInt()
 }
 
-fun AxisConstraints(min: Int, max: Int) = AxisConstraints((min.toLong() shl 32) or (max.toLong() and 0xFFFF_FFFFL))
+fun packInts(a: Int, b: Int): Long = (a.toLong() shl 32) or (b.toLong() and 0xFFFF_FFFFL)
+
+fun AxisConstraints(min: Int, max: Int) = AxisConstraints(packInts(min, max))
 fun AxisConstraints(exact: Int) = AxisConstraints(exact, exact)

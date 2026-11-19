@@ -10,6 +10,7 @@ import kotlin.math.min
  * Nodes refer to each other and to draw commands by index, never by reference, since objects get reused between frames.
  */
 class LayoutNode {
+    val reference get() = NodeReference(layer, index)
     var index = -1
 
     /** Position, relative to the parent until resolved, then absolute. */

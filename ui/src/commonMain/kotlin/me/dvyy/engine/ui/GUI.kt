@@ -54,6 +54,7 @@ class GUI(
             position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
             clicked = input.leftPressPos != null,
             typed = input.textInput,
+            keyPresses = input.keyPresses,
         )
         isFirstRun = false
     }

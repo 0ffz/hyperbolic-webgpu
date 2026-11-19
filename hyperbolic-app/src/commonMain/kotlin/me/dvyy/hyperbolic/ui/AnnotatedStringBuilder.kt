@@ -6,8 +6,9 @@ import androidx.collection.MutableObjectList
 import androidx.collection.ObjectList
 import me.dvyy.engine.ui.text.TextStyle
 
-data class Span(val start: Int, val end: Int, val style: TextStyle)
 data class StyleRun(val start: Int, val end: Int, val style: TextStyle)
+
+data class AnnotatedString(val text: String, val runs: ObjectList<StyleRun>)
 
 /**
  * Helper for building text with styles applied to ranges, mostly llm-generated, inspired by Compose
@@ -16,10 +17,7 @@ class AnnotatedStringBuilder(
     val base: TextStyle,
 ) {
     private val builder = StringBuilder()
-    val spans = mutableListOf<Span>()
     fun append(text: String) = builder.append(text)
-
-    fun text() = builder.toString()
 
     // Spans stored as parallel lists; a span's id is its insertion index,
     // which is also its priority (higher id wins when merging).
@@ -34,7 +32,11 @@ class AnnotatedStringBuilder(
         starts.add(s); ends.add(e); styles.add(style)
     }
 
-    fun build(): ObjectList<StyleRun> {
+    fun build() = AnnotatedString(buildText(), buildRuns())
+
+    private fun buildText() = builder.toString()
+
+    private fun buildRuns(): ObjectList<StyleRun> {
         val n = builder.length
         val count = starts.size
         val runs = MutableObjectList<StyleRun>()

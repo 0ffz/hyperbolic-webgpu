@@ -5,16 +5,13 @@ import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.scrollable
 import me.dvyy.engine.ui.components.foundation.surface
 import me.dvyy.engine.ui.components.foundation.text
-import me.dvyy.engine.ui.interaction.clicked
-import me.dvyy.engine.ui.interaction.focused
-import me.dvyy.engine.ui.interaction.hovered
-import me.dvyy.engine.ui.interaction.onTyped
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
 import me.dvyy.engine.ui.layout.dp
 
 object FocusedTextFieldState {
+    var cursorLocation = 0
     var scroll = 0
 }
 
@@ -51,7 +48,7 @@ inline fun GUI.inputSurface(
         peek.hovered -> theme.outline
         else -> theme.outlineVariant
     }
-    surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4) {
+    surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4.dp) {
         withContentColor(theme.onSurface) {
             block()
         }

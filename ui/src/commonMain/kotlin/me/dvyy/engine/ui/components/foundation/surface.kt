@@ -4,8 +4,7 @@ import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.layout.Length
-import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.*
 import kotlin.math.max
 
 inline fun GUI.surface(
@@ -15,9 +14,10 @@ inline fun GUI.surface(
     borderColor: Color = Colors.transparent,
     borderPx: Float = 0f,
     cornerRadius: Float = 6f,
-    padding: Int = 0,
+    padding: Dp = 0.dp,
     crossinline content: () -> Unit,
 ) = layout.node(width, height) {
+    val padding = padding.toPx()
     var maxW = 0
     var maxH = 0
     currentNode.onChildClosed = { w, h -> maxW = max(maxW, w); maxH = max(maxH, h) }

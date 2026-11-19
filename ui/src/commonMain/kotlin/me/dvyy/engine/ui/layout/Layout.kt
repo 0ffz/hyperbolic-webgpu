@@ -5,15 +5,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
 import korlibs.datastructure.iterators.fastForEach
 import me.dvyy.engine.helpers.ReusableList
-import kotlin.math.roundToInt
 
-class Layout {
+class Layout: DensityContext {
+    override var density: Float = 1f
+
     val layers = Array(10) { ReusableList(::LayoutNode) }
     var layer = 0
     var nodes: ReusableList<LayoutNode> = layers[0]
     var currentNode: LayoutNode = RootNode // avoid null boxing
     var currentAnchor: LayoutNode = RootNode
-    var density: Float = 1f
     var viewportConstraints = Constraints()
     var contentConstraints = Constraints()
 
@@ -43,33 +43,6 @@ class Layout {
 //        currentNode = prevNode
         if (!inheritConstraints) contentConstraints = prevConstraints
         layer = prevLayer
-    }
-
-    @PublishedApi
-    internal fun Constraints.calculate(width: Length, height: Length): Constraints {
-        fun constrainAxis(length: Length, inMin: Int, inMax: Int): AxisConstraints {
-            fun toPx(v: Int) = when {
-                v == UNBOUNDED -> Int.MAX_VALUE
-                length.isPx -> v
-                else -> (v * density).roundToInt()
-            }
-
-            val lo = toPx(length.min)
-            val hi = toPx(length.max)
-
-            if (length.kind == FILL && inMax != Int.MAX_VALUE) {
-                val v = inMax.coerceIn(lo, hi).coerceIn(inMin, inMax)
-                return AxisConstraints(v, v)
-            }
-            // RANGE, or FILL with no bound to fill: intersect with the incoming range
-            val a = lo.coerceIn(inMin, inMax)
-            val b = hi.coerceIn(a, inMax)
-            return AxisConstraints(a, b)
-        }
-
-        val w = constrainAxis(width, minWidth, maxWidth)
-        val h = constrainAxis(height, minHeight, maxHeight)
-        return Constraints(w.min, w.max, h.min, h.max)
     }
 
     context(self: LayoutNode)
@@ -103,7 +76,7 @@ class Layout {
 
     @PublishedApi
     internal fun open(width: Length, height: Length): LayoutNode {
-        val constraints = contentConstraints.calculate(width, height)
+        val constraints = contentConstraints.constrain(width, height)
         // Update info on parent, only if on the same layer
         if (currentNode.index != -1 && currentNode.layer == layer) {
             currentNode.childCount++

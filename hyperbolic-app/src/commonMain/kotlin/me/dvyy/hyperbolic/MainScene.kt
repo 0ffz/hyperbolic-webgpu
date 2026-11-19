@@ -59,7 +59,7 @@ fun Scene.hyperbolicGeometryScene() {
             ui.use(windowSize.x, windowSize.y) {
                 constructionLabels(construction)
                 // Left sidebar
-                surface(theme.surfaceContainer, width = 400.dp, height = Fill, cornerRadius = 0f, padding = 4) {
+                surface(theme.surfaceContainer, width = 400.dp, height = Fill, cornerRadius = 0f, padding = 4.dp) {
                     constructionPanel(construction, viewport)
                 }
                 // Bottom toolbar
@@ -96,7 +96,7 @@ fun Scene.hyperbolicGeometryScene() {
     input {
         // The GUI reads clicks, scrolling and key presses from the input state itself
         onKeyPress { press ->
-//            if (gui.wantsKeyboard) return@onKeyPress
+            if (ui.interactions.wantsKeyboard) return@onKeyPress
             // undo/redo
             if (press.primary && press.key == "z") {
                 if (press.shift) construction.redo() else construction.undo()

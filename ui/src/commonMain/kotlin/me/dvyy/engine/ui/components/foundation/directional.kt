@@ -1,14 +1,17 @@
 package me.dvyy.engine.ui.components.foundation
 
 import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.layout.Dp
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.dp
+import me.dvyy.engine.ui.layout.toPx
 import kotlin.math.max
 
 inline fun GUI.row(
     width: Length = Wrap,
     height: Length = Wrap,
-    gap: Int = 0,
+    gap: Dp = 0.dp,
     align: Align = Align.Start,
     crossinline content: () -> Unit,
 ) = directional(true, width, height, gap, align, content)
@@ -16,7 +19,7 @@ inline fun GUI.row(
 inline fun GUI.column(
     width: Length = Wrap,
     height: Length = Wrap,
-    gap: Int = 0,
+    gap: Dp = 0.dp,
     align: Align = Align.Start,
     crossinline content: () -> Unit,
 ) = directional(false, width, height, gap, align, content)
@@ -25,7 +28,7 @@ inline fun GUI.directional(
     horizontal: Boolean,
     width: Length = Wrap,
     height: Length = Wrap,
-    gap: Int = 0,
+    gap: Dp = 0.dp,
     align: Align = Align.Start,
     crossinline content: () -> Unit,
 ) = layout.node(width, height) { // allocates element
@@ -40,7 +43,7 @@ inline fun GUI.directional(
         maxSecondarySize = max(maxSecondarySize, if (horizontal) it.height else it.width)
         totalWeight += it.weight
     }
-    used += (currentNode.childCount - 1).coerceAtLeast(0) * gap
+    used += (currentNode.childCount - 1).coerceAtLeast(0) * gap.toPx()
     val leftover = if (totalWeight > 0) maxMainSize - used else 0
 
     // need to resolve actual width/height at this point (ex. we might choose to wrap children or fill max width, which can affect placement, ex. if placing evenly spaced items)
@@ -67,7 +70,7 @@ inline fun GUI.directional(
             Align.End -> crossSize - childCross
             Align.Center -> (crossSize - childCross) / 2
         }
-        currMain += gap
+        currMain += gap.toPx()
         if (horizontal) child.y = offset else child.x = offset
     }
 }

@@ -2,10 +2,9 @@ package me.dvyy.engine.ui.components.system
 
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.surface
-import me.dvyy.engine.ui.interaction.clicked
-import me.dvyy.engine.ui.interaction.hovered
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.theme.ButtonColors
 
 inline fun GUI.button(
@@ -17,7 +16,7 @@ inline fun GUI.button(
 ) {
     val color = colors.containerColor
     //TODO center surface using a box layout
-    surface(color, width, height, padding = 4) {
+    surface(color, width, height, padding = 4.dp) {
         val interaction = interactions.source()
         withContentColor(colors.contentColor) {
             content()

@@ -1,5 +1,7 @@
 package me.dvyy.engine.helpers
 
+import androidx.collection.MutableObjectList
+
 /**
  * Append-only list that keeps its objects alive across [clear]s and hands them out again with [append],
  * so after it has reached its largest size, filling it doesn't allocate.
@@ -9,7 +11,7 @@ package me.dvyy.engine.helpers
  */
 class ReusableList<T>(private val factory: () -> T) {
     @PublishedApi
-    internal val items = ArrayList<T>()
+    internal val items = MutableObjectList<T>()
 
     var size = 0
         private set

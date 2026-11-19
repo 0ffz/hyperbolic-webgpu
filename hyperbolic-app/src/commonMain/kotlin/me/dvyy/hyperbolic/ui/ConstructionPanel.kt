@@ -1,26 +1,30 @@
 package me.dvyy.hyperbolic.ui
 
+import androidx.compose.ui.unit.IntOffset
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
+import me.dvyy.engine.ui.components.system.FocusedTextFieldState
 import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.components.system.inputSurface
 import me.dvyy.engine.ui.layout.Wrap
+import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.hyperbolic.algebra.TokenType
 import me.dvyy.hyperbolic.editor.Viewport
-import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.CodeCell
+import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Var
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import kotlin.math.ceil
 import kotlin.math.max
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
-fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column(gap = 4) {
+fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = column(gap = 4.dp) {
     text("Construction") //TODO bold/title style
     viewControls(viewport)
-    row(gap = 4) {
+    row(gap = 4.dp) {
         button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
         button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
             text("${Lucide.Redo} Redo")
@@ -28,11 +32,13 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
     }
     //TODO scrollable on overflow
     column {
-        provideTextStyle(TextStyle(font= fonts.math, fontSize = 30f)) {
+        provideTextStyle(TextStyle(font = fonts.math, fontSize = 30f)) {
             construction.lines.forEach { line ->
-                surface(Colors.transparent, padding = 4) {
-                    row(align = Align.Center, gap = 4) {
-                        algebraLine(line)
+                surface(Colors.transparent, padding = 4.dp) {
+                    row(align = Align.Center, gap = 4.dp) {
+                        algebraLine(line, onTextChanged = {
+                            construction.updateCell(line.id, it)
+                        })
                         spacer(weight = 1f)
                         button(onClick = { }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                     }
@@ -42,8 +48,8 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
             return@provideTextStyle
             construction.state.expressions.forEach { (name, assignment) ->
 //                val name = assignment.name
-                surface(Colors.transparent, padding = 4) {
-                    row(align = Align.Center, gap = 4) {
+                surface(Colors.transparent, padding = 4.dp) {
+                    row(align = Align.Center, gap = 4.dp) {
 //                        val icon = when (assignment.expression.type) {
 //                            Expressions.geodesicThroughPoints -> Lucide.Spline
 //                            Expressions.freePoint -> Lucide.CircleDot
@@ -80,7 +86,7 @@ fun GUI.constructionPanel(construction: Construction, viewport: Viewport) = colu
     }
 }
 
-fun GUI.algebraLine(line: CodeCell) = row {
+fun GUI.algebraLine(line: CodeCell, onTextChanged: (String) -> Unit) = row {
     val builder = AnnotatedStringBuilder(base = TextStyle.Default)
     builder.append(line.text)
     for (token in line.tokens) {
@@ -91,9 +97,40 @@ fun GUI.algebraLine(line: CodeCell) = row {
         }
         if (color != null) builder.style(token.start, token.end, TextStyle(color = color))
     }
-    val runs = builder.build()
-    val text = builder.text()
-    //TODO move out into annotated string helper
+    inputSurface {
+        val source = interactions.source()
+        if (source.clicked) {
+            source.focused = true
+            FocusedTextFieldState.cursorLocation = 0
+            FocusedTextFieldState.scroll = 0
+        }
+
+        source.onKeyPress {
+            if (it.key == "Backspace") {
+                onTextChanged(StringBuilder(line.text).apply {
+                    val location = FocusedTextFieldState.cursorLocation--
+                    removeRange(location - 1, location)
+                }.toString())
+            }
+        }
+        source.onTyped {
+            FocusedTextFieldState.cursorLocation++
+            FocusedTextFieldState.scroll += 10
+            onTextChanged(line.text + it)
+        }
+        val offset = if (source.focused) FocusedTextFieldState.scroll else -1
+        scrollable(IntOffset(-offset, 0), vertical = false) {
+//        textCursor()
+            val annotatedString = builder.build()
+            annotatedText(annotatedString)
+        }
+    }
+}
+
+
+/** Single line of [text], drawn run by run with each [StyleRun]'s style over the current text style. */
+fun GUI.annotatedText(string: AnnotatedString) {
+    val (text, runs) = string
     layout.node(Wrap, Wrap) {
         var width = 0
         runs.forEach { width += ceil(font.textWidth(text, it.style.fontSize ?: fontSize, it.start, it.end)).toInt() }

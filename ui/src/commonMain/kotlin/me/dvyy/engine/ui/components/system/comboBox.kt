@@ -2,8 +2,6 @@ package me.dvyy.engine.ui.components.system
 
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
-import me.dvyy.engine.ui.interaction.clicked
-import me.dvyy.engine.ui.interaction.focused
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
@@ -30,9 +28,9 @@ fun GUI.comboBox(
             column {
                 spacer(height = 4.dp)
                 //TODO popup should be able to know parent's measured width once we implement multiple passes
-                surface(theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4) {
+                surface(theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4.dp) {
                     withContentColor(theme.onSurface) {
-                        column(gap = 4) {
+                        column(gap = 4.dp) {
                             options.forEachIndexed { index, string ->
                                 val colors = if (index == selected) theme.primarySurfaceButton else theme.iconButton
                                 button(width = Fill, colors = colors, onClick = {
