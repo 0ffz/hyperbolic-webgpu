@@ -65,19 +65,19 @@ class Engine(
         windowSize = size
     }
 
-    /** Number of [InputState.keyPresses] already sent to scenes, since they're kept until the end of the frame. */
-    private var dispatchedKeyPresses = 0
+    /** Number of [InputState.keyboardEvents] already sent to scenes, since they're kept until the end of the frame. */
+    private var dispatchedKeyboardEvents = 0
 
     fun processEvents() {
         inputState.events.forEach { event ->
             scenes.forEach { it.onInput[event]?.invoke(inputState) }
         }
         inputState.events.clear()
-        val presses = inputState.keyPresses
-        for (i in dispatchedKeyPresses until presses.size) {
-            scenes.forEach { it.onKeyPress?.invoke(inputState, presses[i]) }
+        val keyboardEvents = inputState.keyboardEvents
+        keyboardEvents.forEachFrom(dispatchedKeyboardEvents) { event ->
+            if (event.isKeyPress) scenes.forEach { it.onKeyPress?.invoke(inputState, event) }
         }
-        dispatchedKeyPresses = presses.size
+        dispatchedKeyboardEvents = keyboardEvents.size
     }
 
     fun update(currentTimeMillis: Long) {
@@ -89,7 +89,7 @@ class Engine(
             it.onUpdate.forEach { it(updateContext) }
         }
         inputState.endFrame()
-        dispatchedKeyPresses = 0
+        dispatchedKeyboardEvents = 0
         AppDispatchers.Sync.executeDispatchedTasks()
         AppDispatchers.Backend.executeDispatchedTasks()
         with(RenderStage(wgpuContext.device)) {
@@ -169,10 +169,11 @@ class RenderPassBuilder {
 @RenderGraphDSL
 class InputContext {
     val map = mutableMapOf<InputEvent, InputState.() -> Unit>()
-    var keyPress: (InputState.(KeyPress) -> Unit)? = null
+    var keyPress: (InputState.(KeyboardEvent) -> Unit)? = null
         private set
 
-    fun onKeyPress(block: InputState.(KeyPress) -> Unit) {
+    /** Runs [block] for each key press (not typed text), see [KeyboardEvent]. */
+    fun onKeyPress(block: InputState.(KeyboardEvent) -> Unit) {
         keyPress = block
     }
 

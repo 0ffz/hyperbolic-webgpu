@@ -16,7 +16,7 @@ data class Scene(
 
     //TODO multiple input declarations
     internal val onInput = mutableMapOf<InputEvent, InputState.() -> Unit>()
-    internal var onKeyPress: (InputState.(KeyPress) -> Unit)? = null
+    internal var onKeyPress: (InputState.(KeyboardEvent) -> Unit)? = null
 
     fun onUpdate(block: FrameContext.() -> Unit) {
         onUpdate += block

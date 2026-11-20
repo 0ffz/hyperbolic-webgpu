@@ -1,12 +1,12 @@
 package me.dvyy.hyperbolic.model.construction
 
-import korlibs.io.async.launchUnscoped
 import korlibs.math.roundDecimalPlaces
-import korlibs.time.seconds
 import kotlinx.collections.immutable.mutate
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.delay
-import me.dvyy.engine.core.AppDispatchers
+import kotlinx.collections.immutable.persistentMapOf
+import me.dvyy.engine.ui.text.AnnotatedString
+import me.dvyy.engine.ui.text.TextStyle
+import me.dvyy.engine.ui.text.buildAnnotatedString
+import me.dvyy.engine.ui.theme.ColorScheme
 import me.dvyy.hyperbolic.algebra.*
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.asHyperbolic
@@ -19,6 +19,27 @@ data class CodeCell(val id: Int, val text: String) {
     val tokens: List<Token> by lazy { Scanner(text).scanTokens() }
     val parsed by lazy { Parser(tokens).parse() }
     val declaration = parsed.filterIsInstance<Stmt.Var>().firstOrNull()
+
+    var cachedTheme: ColorScheme? = null
+    var cachedString: AnnotatedString? = null
+    fun annotatedString(theme: ColorScheme): AnnotatedString {
+        val cached = cachedString
+        if (cachedTheme == theme && cached != null) return cached
+        val new = buildAnnotatedString {
+            append(text)
+            for (token in tokens) {
+                val color = when (token.type) {
+                    TokenType.VAR -> theme.primary
+                    TokenType.LEFT_BRACE, TokenType.RIGHT_BRACE, TokenType.LEFT_PAREN, TokenType.RIGHT_PAREN, TokenType.SEMICOLON -> theme.outline
+                    else -> null
+                }
+                if (color != null) style(token.start, token.end, TextStyle(color = color))
+            }
+        }
+        cachedString = new
+        cachedTheme = theme
+        return new
+    }
 }
 
 /**
@@ -31,26 +52,30 @@ class Construction {
     var state = ConstructionState()
         private set
 
-    val lines = mutableListOf<CodeCell>(
-        CodeCell(0, "var a = pt(0, 1);"),
-        CodeCell(1, "var transform = boost(1);"),
-        CodeCell(2, "var b = apply(transform, a);"),
-        CodeCell(3, "var l = line(a, b);"),
-        CodeCell(4, "var c = (0, 1);"),
-    )
+    var nameToPrimitiveMap = persistentMapOf<String, Primitive>()
 
     data class VariableRef(val cell: CodeCell, val statement: Stmt.Var)
 
-    val declarations = lines.mapNotNull { cell ->
-        cell.declaration?.let { it.name.lexeme to VariableRef(cell, it) }
-    }.toMap()
+
+    fun addCells(vararg text: String) {
+        var nextId = state.nextCellId
+        state = state.copy(cells = state.cells.mutate { list ->
+            text.forEach {
+                list.add(CodeCell(nextId++, it))
+            }
+        }, nextCellId = nextId)
+    }
 
     fun updateCell(line: Int, text: String) {
-        lines[line] = CodeCell(line, text)
+        //TODO persistent ids for easier dependency recalculation
+//        val id = state.cells.getOrNull(line)?.id ?: state.nextCellId // keep same id if line exists, or get next one
+        val newList = state.cells.set(line, CodeCell(line, text))
+        state = state.copy(cells = newList)
     }
+
     fun updateFreePoint(name: String, value: HyperbolicPoint) {
-        declarations[name]?.let { (cell, variable) ->
-            val call = variable.initializer  as Expr.Call
+        state.declarations[name]?.let { (cell, variable) ->
+            val call = variable.initializer as Expr.Call
             val startPoint = (call.callee as Expr.Variable).name.end
             val endPoint = call.paren.end
             val new = StringBuilder(cell.text)
@@ -81,37 +106,46 @@ class Construction {
                     val c = it[2] as HyperbolicPoint
                     Primitive.Triangle(a, b, c)
                 })
+                define("circle", nativeLoxCallable(2) {
+                    val center = it[0] as HyperbolicPoint
+                    val rad = it[1] as Double
+                    Primitive.Circle(center, rad)
+                })
                 define("boost", nativeLoxCallable(1) {
                     val length = it[0] as Double
                     LorentzMatrix.xAxisTranslation(length)
                 })
-                define("apply", nativeLoxCallable(2) {
+                define("mul", nativeLoxCallable(2) {
                     val transform = it[0] as LorentzMatrix
-                    val shape = it[1] as HyperbolicPoint
+                    val shape = it[1] as Primitive
                     transform * shape
                 })
             }
         }
-        lines.forEach {
+        state.cells.forEach {
             val parser = Parser(it.tokens)
             val parsed = parser.parse().filterNotNull()
             interpreter.interpret(parsed) //TODO catch errors on any line and stop
         }
-        val mutated = state.expressions.mutate {
+        val mutated = nameToPrimitiveMap.mutate {
             it.clear()
             interpreter.globals.getAll().forEach { (key, value) ->
                 if (value is Primitive) it[key] = value
             }
         }
-        state = state.copy(expressions = mutated)
+        nameToPrimitiveMap = mutated
     }
+
     init {
-        AppDispatchers.Frontend.launchUnscoped {
-            evaluate()
-            delay(2.seconds)
-            updateFreePoint("a", HyperbolicPoint(10f, 10f))
-            evaluate()
-        }
+        addCells(
+            "var a = pt(0, 1);",
+            "var M = boost(1);",
+            "var b = mul(M, a);",
+            "var l = line(a, b);",
+            "var c = (0, 1);",
+        )
+
+        evaluate()
     }
 
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
@@ -132,7 +166,7 @@ class Construction {
     }
 
     inline fun <reified T : Primitive> forEach(block: (name: String, primitive: T) -> Unit) {
-        for ((handle, primitive) in state.expressions) {
+        for ((handle, primitive) in nameToPrimitiveMap) {
             if (primitive is T) {
                 block(handle, primitive)
             }
@@ -141,9 +175,9 @@ class Construction {
 
 //    fun nameOf(handle: Var<*>): String = state.expressions[handle]?.name ?: "?"
 
-    fun <T : Primitive> add(name: String, primitive: T) {
-        state = state.copy(expressions = state.expressions.put(name, primitive), nextId = state.nextId + 1)
-    }
+//    fun <T : Primitive> add(name: String, primitive: T) {
+//        state = state.copy(expressions = state.expressions.put(name, primitive), nextId = state.nextId + 1)
+//    }
 //
 //    fun freePoint(coordinates: HyperbolicPoint = HyperbolicPoint(0f, 0f)): Var<HyperbolicPoint> {
 //        val name = state.nextPoint
@@ -218,6 +252,7 @@ class Construction {
         redoStack.addLast(state)
         state = previous
         committed = previous
+        evaluate()
     }
 
     fun redo() {
@@ -227,6 +262,7 @@ class Construction {
         undoStack.addLast(state)
         state = next
         committed = next
+        evaluate()
     }
 
     private var builtFor: ConstructionState? = null
@@ -237,7 +273,7 @@ class Construction {
         builtFor = state
         primitives.clear()
         primitives.add(Primitive.Background)
-        for ((_, entry) in state.expressions) {
+        for ((_, entry) in nameToPrimitiveMap) {
             val primitive = entry
             primitives.add(primitive)
         }

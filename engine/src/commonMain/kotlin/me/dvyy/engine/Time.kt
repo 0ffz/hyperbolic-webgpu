@@ -87,4 +87,12 @@ object Time {
         frameCount++
     }
 
+/**
+     * References [gameTime] such that this returns true for [onTime] seconds and false for [offTime] seconds.
+     */
+    fun blink(onTime: Double, offTime: Double): Boolean {
+        val period = onTime + offTime
+        val time = gameTime % period
+        return time < onTime
+    }
 }

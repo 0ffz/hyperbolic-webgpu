@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic
 
 import me.dvyy.engine.Time
+import me.dvyy.engine.core.Key
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
@@ -9,10 +10,12 @@ import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.components.foundation.column
 import me.dvyy.engine.ui.components.foundation.spacer
 import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.system.basicTextField
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.render.UiRenderer
 import me.dvyy.engine.ui.render.UiResources
+import me.dvyy.engine.ui.text.AnnotatedString
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -98,8 +101,8 @@ fun Scene.hyperbolicGeometryScene() {
         onKeyPress { press ->
             if (ui.interactions.wantsKeyboard) return@onKeyPress
             // undo/redo
-            if (press.primary && press.key == "z") {
-                if (press.shift) construction.redo() else construction.undo()
+            if (press.modifiers.primary && press.key == Key.of('z')) {
+                if (press.modifiers.shift) construction.redo() else construction.undo()
             }
         }
         onScroll {

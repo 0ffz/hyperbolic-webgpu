@@ -9,6 +9,7 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.drawing.DrawCommand
 import me.dvyy.engine.ui.drawing.DrawScope
 import me.dvyy.engine.ui.interaction.Interactions
+import me.dvyy.engine.ui.layout.DensityContext
 import me.dvyy.engine.ui.layout.Layout
 import me.dvyy.engine.ui.layout.LayoutNode
 import me.dvyy.engine.ui.render.UiResources
@@ -21,7 +22,7 @@ import me.dvyy.generated.shaders.*
 class GUI(
     val input: InputState,
     val res: UiResources,
-) {
+) : DensityContext {
     // TODO automatic grow
     val drawCommands: ReusableList<DrawCommand> = ReusableList(::DrawCommand)
     val layout = Layout()
@@ -29,6 +30,7 @@ class GUI(
     val drawScope = DrawScope(drawCommands)
     var theme = Themes.dark
     var isFirstRun = true
+    override val density: Float get() = layout.density
 
     // ---- Fonts ----
     lateinit var fonts: Fonts
@@ -53,8 +55,7 @@ class GUI(
         interactions.updateState(
             position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
             clicked = input.leftPressPos != null,
-            typed = input.textInput,
-            keyPresses = input.keyPresses,
+            keyboardEvents = input.keyboardEvents,
         )
         isFirstRun = false
     }
@@ -80,7 +81,7 @@ class GUI(
         }
     }
 
-    inline fun provideTextStyle(font: TextStyle, crossinline  block: () -> Unit) {
+    inline fun provideTextStyle(font: TextStyle, crossinline block: () -> Unit) {
         val prev = this.font
         val size = this.fontSize
         font.font?.let { this.font = it }

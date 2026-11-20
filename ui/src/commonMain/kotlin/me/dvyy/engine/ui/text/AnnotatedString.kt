@@ -1,15 +1,18 @@
-package me.dvyy.hyperbolic.ui
+package me.dvyy.engine.ui.text
 
 import androidx.collection.MutableIntList
 import androidx.collection.MutableLongList
 import androidx.collection.MutableObjectList
 import androidx.collection.ObjectList
-import me.dvyy.engine.ui.text.TextStyle
+import androidx.collection.objectListOf
 
 data class StyleRun(val start: Int, val end: Int, val style: TextStyle)
 
-data class AnnotatedString(val text: String, val runs: ObjectList<StyleRun>)
+data class AnnotatedString internal constructor(val text: String, val runs: ObjectList<StyleRun>) {
+    val length get() = text.length
+}
 
+fun buildAnnotatedString(base: TextStyle = TextStyle.Default, builder: AnnotatedStringBuilder.() -> Unit): AnnotatedString = AnnotatedStringBuilder(base = base).apply(builder).build()
 /**
  * Helper for building text with styles applied to ranges, mostly llm-generated, inspired by Compose
  */
@@ -17,7 +20,10 @@ class AnnotatedStringBuilder(
     val base: TextStyle,
 ) {
     private val builder = StringBuilder()
-    fun append(text: String) = builder.append(text)
+    fun append(text: String): AnnotatedStringBuilder {
+        builder.append(text)
+        return this
+    }
 
     // Spans stored as parallel lists; a span's id is its insertion index,
     // which is also its priority (higher id wins when merging).
@@ -25,11 +31,12 @@ class AnnotatedStringBuilder(
     private val ends = MutableIntList()
     private val styles = MutableObjectList<TextStyle>()
 
-    fun style(start: Int, end: Int, style: TextStyle) {
+    fun style(start: Int, end: Int, style: TextStyle): AnnotatedStringBuilder {
         val s = start.coerceIn(0, builder.length)
         val e = end.coerceIn(0, builder.length)
-        if (s >= e) return
+        if (s >= e) return this
         starts.add(s); ends.add(e); styles.add(style)
+        return this
     }
 
     fun build() = AnnotatedString(buildText(), buildRuns())

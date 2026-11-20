@@ -199,6 +199,7 @@ class Parser(val tokens: List<Token>) {
         match(IDENTIFIER) -> Expr.Variable(previous())
         match(LEFT_PAREN) -> {
             val expr = expression()
+            //TODO match comma for (a, b) point syntax
             consume(RIGHT_PAREN, "Expect ')' after expression.")
             Expr.Grouping(expr)
         }

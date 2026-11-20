@@ -1,10 +1,8 @@
 package me.dvyy.engine.ui.interaction
 
-import androidx.collection.MutableObjectList
-import androidx.collection.ObjectList
 import androidx.collection.mutableLongLongMapOf
 import androidx.compose.ui.unit.IntOffset
-import me.dvyy.engine.core.KeyPress
+import me.dvyy.engine.core.KeyboardEvents
 import me.dvyy.engine.ui.layout.Layout
 import me.dvyy.engine.ui.layout.NodeReference
 
@@ -16,13 +14,11 @@ class Interactions(val layout: Layout) {
         private set
     internal var hoveredId: Long = -1
         private set
-    internal var typed: String? = null
-        private set
     internal var focusedId: Long = -1
+    internal var localClickPosition: IntOffset = IntOffset(0, 0)
 
-    /** Key presses from the last frame, read by the focused node through [Interaction.onKeyPress]. */
-    val keyPresses: ObjectList<KeyPress>
-        field = MutableObjectList<KeyPress>()
+    /** Key presses and typed text from the last frame, read by the focused node through [Interaction.onKeyboardEvent]. */
+    val keyboardEvents = KeyboardEvents()
 
     /** True while a node has keyboard focus, so key presses outside the GUI (e.g. shortcuts) should be ignored. */
     val wantsKeyboard: Boolean get() = focusedId != -1L
@@ -67,12 +63,10 @@ class Interactions(val layout: Layout) {
         return source
     }
 
-    private var prevFocused = focusedId
     fun updateState(
         position: IntOffset,
         clicked: Boolean,
-        typed: StringBuilder,
-        keyPresses: ObjectList<KeyPress>,
+        keyboardEvents: KeyboardEvents,
     ) {
         var lastIndex = -1
         var lastLayer = 0
@@ -89,12 +83,13 @@ class Interactions(val layout: Layout) {
                 interactionId = node.interactionId
             }
         }
-        this.typed = typed.toString()
-        this.keyPresses.clear()
-        this.keyPresses.addAll(keyPresses)
+        this.keyboardEvents.setFrom(keyboardEvents)
         clickedId = if (clicked) interactionId else -1
         hoveredId = interactionId
         if (clicked && clickedId == -1L) focusedId = -1L
-        prevFocused = focusedId
+        if (clicked && clickedId != -1L) {
+            val node = layout.layers[lastLayer][lastIndex]
+            localClickPosition = position - IntOffset(node.x, node.y)
+        }
     }
 }

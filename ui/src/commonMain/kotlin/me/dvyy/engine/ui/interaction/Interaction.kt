@@ -1,6 +1,7 @@
 package me.dvyy.engine.ui.interaction
 
-import me.dvyy.engine.core.KeyPress
+import androidx.compose.ui.unit.IntOffset
+import me.dvyy.engine.core.KeyboardEvent
 import me.dvyy.engine.ui.GUI
 import kotlin.jvm.JvmInline
 
@@ -20,18 +21,15 @@ value class Interaction(val id: Long) {
         }
 
     context(gui: GUI)
-    val typed: String? get() = if (!focused) null else gui.interactions.typed
+    val localClickPosition: IntOffset get() = if (clicked) gui.interactions.localClickPosition else IntOffset(0, 0)
 
+    /**
+     * Runs [block] for each key press and typed character from last frame while this node was focused, in the
+     * order they happened (so e.g. "b, Backspace, Left, c" within one frame applies correctly).
+     */
     context(gui: GUI)
-    inline fun onTyped(block: (String) -> Unit) {
-        val typed = typed
-        if (!typed.isNullOrEmpty()) block(typed)
-    }
-
-    /** Runs [block] for each key pressed last frame while this node was focused, in the order they were pressed. */
-    context(gui: GUI)
-    inline fun onKeyPress(block: (KeyPress) -> Unit) {
+    inline fun onKeyboardEvent(block: (KeyboardEvent) -> Unit) {
         if (!focused) return
-        gui.interactions.keyPresses.forEach(block)
+        gui.interactions.keyboardEvents.forEach(block)
     }
 }

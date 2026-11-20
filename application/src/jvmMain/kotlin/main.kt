@@ -64,29 +64,27 @@ fun main() {
 
             fun onKey(key: Int, scancode: Int, action: Int, mods: Int) {
                 if (action == GLFW_RELEASE) return
-                val name = glfwGetKeyName(key, scancode) ?: when (key) {
-                    GLFW_KEY_ESCAPE -> "Escape"
-                    GLFW_KEY_ENTER -> "Enter"
-                    GLFW_KEY_TAB -> "Tab"
-                    GLFW_KEY_BACKSPACE -> "Backspace"
-                    GLFW_KEY_DELETE -> "Delete"
-                    GLFW_KEY_LEFT -> "ArrowLeft"
-                    GLFW_KEY_RIGHT -> "ArrowRight"
-                    GLFW_KEY_UP -> "ArrowUp"
-                    GLFW_KEY_DOWN -> "ArrowDown"
-                    GLFW_KEY_HOME -> "Home"
-                    GLFW_KEY_END -> "End"
+                val keyName = glfwGetKeyName(key, scancode)
+                val mapped = if (keyName != null && keyName.length == 1) Key.of(keyName[0]) else when (key) {
+                    GLFW_KEY_ESCAPE -> Key.Escape
+                    GLFW_KEY_ENTER -> Key.Enter
+                    GLFW_KEY_TAB -> Key.Tab
+                    GLFW_KEY_BACKSPACE -> Key.Backspace
+                    GLFW_KEY_DELETE -> Key.Delete
+                    GLFW_KEY_LEFT -> Key.Left
+                    GLFW_KEY_RIGHT -> Key.Right
+                    GLFW_KEY_UP -> Key.Up
+                    GLFW_KEY_DOWN -> Key.Down
+                    GLFW_KEY_HOME -> Key.Home
+                    GLFW_KEY_END -> Key.End
                     else -> return
                 }
-                receiveKeyPress(
-                    KeyPress(
-                        name,
-                        ctrl = mods and GLFW_MOD_CONTROL != 0,
-                        shift = mods and GLFW_MOD_SHIFT != 0,
-                        alt = mods and GLFW_MOD_ALT != 0,
-                        meta = mods and GLFW_MOD_SUPER != 0,
-                    )
-                )
+                var modifiers = Modifiers.None
+                if (mods and GLFW_MOD_CONTROL != 0) modifiers = modifiers or Modifiers.Ctrl
+                if (mods and GLFW_MOD_SHIFT != 0) modifiers = modifiers or Modifiers.Shift
+                if (mods and GLFW_MOD_ALT != 0) modifiers = modifiers or Modifiers.Alt
+                if (mods and GLFW_MOD_SUPER != 0) modifiers = modifiers or Modifiers.Meta
+                receiveKeyPress(mapped, modifiers)
             }
         }
 

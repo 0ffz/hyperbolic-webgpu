@@ -1,7 +1,6 @@
 package me.dvyy.engine.core
 
 import androidx.collection.MutableObjectList
-import korlibs.math.geom.Vector2F
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 
@@ -10,6 +9,7 @@ abstract class InputState {
         protected set
     var cursorDelta: Vec2<Px> = Vec2()
         protected set
+
     /** Wheel movement of the latest scroll event. */
     var cursorScroll: Vec2<Px> = Vec2()
         protected set(value) {
@@ -36,8 +36,8 @@ abstract class InputState {
     var frameScroll: Vec2<Px> = Vec2()
         private set
 
-    /** Key presses (including held-key repeats) since the last frame. */
-    val keyPresses = MutableObjectList<KeyPress>()
+    /** Key presses (including held-key repeats) and typed text since the last frame, in the order they happened. */
+    val keyboardEvents = KeyboardEvents()
 
     val events = MutableObjectList<InputEvent>()
 
@@ -51,49 +51,25 @@ abstract class InputState {
         events += inputEvent
     }
 
-    fun receiveKeyPress(press: KeyPress) {
-        keyPresses += press
+    fun receiveKeyPress(key: Key, modifiers: Modifiers = Modifiers.None) {
+        keyboardEvents.add(KeyboardEvent.keyPress(key, modifiers))
     }
 
     /**
-     * Text typed since the last frame, as characters rather than keys (so Shift+9 is "(" on a US layout).
-     * Read by whatever has keyboard focus.
+     * Adds a typed Unicode [codepoint] (as a character rather than a key, so Shift+9 is "(" on a US layout),
+     * ignoring control characters.
      */
-    val textInput = StringBuilder()
+    fun receiveText(codepoint: Int) {
+        if (codepoint < 0x20 || codepoint == 0x7F) return
+        keyboardEvents.add(KeyboardEvent.text(codepoint))
+    }
 
     /** Clears what was accumulated since the last frame, called by [Engine.update] after the frame's update. */
     fun endFrame() {
         leftPressPos = null
         frameScroll = Vec2()
-        keyPresses.clear()
-        textInput.clear()
+        keyboardEvents.clear()
     }
-
-    /** Adds a typed Unicode [codepoint] to [textInput], ignoring control characters. */
-    fun receiveText(codepoint: Int) {
-        if (codepoint < 0x20 || codepoint == 0x7F) return
-        if (codepoint <= 0xFFFF) textInput.append(codepoint.toChar())
-        else {
-            // Outside the BMP, as a UTF-16 surrogate pair
-            val c = codepoint - 0x10000
-            textInput.append((0xD800 + (c shr 10)).toChar()).append((0xDC00 + (c and 0x3FF)).toChar())
-        }
-    }
-}
-
-/**
- * A key press, with [key] named like the DOM's `KeyboardEvent.key`: the layout's lowercase character for printable
- * keys (so shortcuts follow the user's keyboard layout), or a name like "Escape" or "Delete" otherwise.
- */
-data class KeyPress(
-    val key: String,
-    val ctrl: Boolean = false,
-    val shift: Boolean = false,
-    val alt: Boolean = false,
-    val meta: Boolean = false,
-) {
-    /** Ctrl, or Cmd on macOS. */
-    val primary get() = ctrl || meta
 }
 
 enum class InputEvent {
