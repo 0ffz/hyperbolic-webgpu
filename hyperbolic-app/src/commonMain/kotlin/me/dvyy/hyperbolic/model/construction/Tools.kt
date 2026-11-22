@@ -63,11 +63,11 @@ class Tools(
                     }
                     //TODO handle drag of entire plane when no shape found
                     if (handle == null) return@run
-                    val originalState = construction.state
+                    val originalState = construction.evaluated
                     dragCallback = callback@{ pos ->
                         val transformation = LorentzMatrix.translation(dragStartLocation, pos)
                         //TODO transforms
-//                        construction.applyTransform(handle, originalState, transformation)
+                        construction.applyTransform(handle, originalState, transformation)
                     }
                 }
 

@@ -7,6 +7,8 @@ import me.dvyy.hyperbolic.algebra.TokenType.*
 class Parser(val tokens: List<Token>) {
     private var current = 0
 
+    fun parseSingle(): Stmt? = parse().singleOrNull()
+
     fun parse(): List<Stmt?> = buildList {
         while (!isAtEnd()) {
             add(declaration())
@@ -17,7 +19,7 @@ class Parser(val tokens: List<Token>) {
         try {
             return when {
                 match(FUN) -> function("function")
-                match(VAR) -> varDeclaration()
+//                match(VAR) -> varDeclaration()
                 else -> statement()
             }
         } catch (error: ParseError) {
@@ -42,13 +44,6 @@ class Parser(val tokens: List<Token>) {
         return Stmt.Function(name, parameters, body)
     }
 
-    private fun varDeclaration(): Stmt {
-        val name = consume(IDENTIFIER, "Expect variable name.")
-        val initializer = if (match(EQUAL)) expression() else null
-        consume(SEMICOLON, "Expect ';' after variable declaration.")
-        return Stmt.Var(name, initializer)
-    }
-
     private fun statement(): Stmt = when {
         match(FOR) -> forStatement()
         match(IF) -> ifStatement()
@@ -70,7 +65,6 @@ class Parser(val tokens: List<Token>) {
         consume(LEFT_PAREN, "Expect '(' after 'for'.")
         val initializer = when {
             match(SEMICOLON) -> null
-            match(VAR) -> varDeclaration()
             else -> expressionStatement()
         }
 
@@ -119,25 +113,21 @@ class Parser(val tokens: List<Token>) {
 
     private fun expressionStatement(): Stmt {
         val value = expression()
+        if (match(EQUAL)) {
+            val equals = previous()
+            val assign = expression()
+            if (value is Expr.Variable) {
+                val name = value.name
+                consume(SEMICOLON, "Expect ';' after expression.")
+                return Stmt.Var(name, assign)
+            }
+            AlgLang.error(equals, "Invalid assignment target.")
+        }
         consume(SEMICOLON, "Expect ';' after expression.")
         return Stmt.Expression(value)
     }
 
-    private fun expression() = assignment()
-
-    private fun assignment(): Expr {
-        val expr = or()
-        if (match(EQUAL)) {
-            val equals = previous()
-            val value = assignment()
-            if (expr is Expr.Variable) {
-                val name = expr.name
-                return Expr.Assign(name, value)
-            }
-            AlgLang.error(equals, "Invalid assignment target.")
-        }
-        return expr
-    }
+    private fun expression() = or()
 
     private inline fun binary(next: () -> Expr, wrap: (Expr, Token, Expr) -> Expr, vararg operators: TokenType): Expr {
         var expr = next()
@@ -198,20 +188,33 @@ class Parser(val tokens: List<Token>) {
         match(NUMBER, STRING) -> Expr.Literal(previous().literal)
         match(IDENTIFIER) -> Expr.Variable(previous())
         match(LEFT_PAREN) -> {
-            val expr = expression()
-            //TODO match comma for (a, b) point syntax
-            consume(RIGHT_PAREN, "Expect ')' after expression.")
-            Expr.Grouping(expr)
+            val paren = previous()
+            val first = expression()
+            if (match(COMMA)) {
+                val elements = buildList {
+                    add(first)
+                    do add(expression()) while (match(COMMA))
+                }
+                val close = consume(RIGHT_PAREN, "Expect ')' after tuple elements.")
+                Expr.Tuple(paren, elements, close)
+            } else {
+                consume(RIGHT_PAREN, "Expect ')' after expression.")
+                Expr.Grouping(first)
+            }
         }
 
         else -> throw parseError(peek(), "Expect expression.")
     }
 
     private fun synchronize() {
-        if (previous().type == SEMICOLON) return
-        when (peek().type) {
-            CLASS, FUN, VAR, FOR, IF, WHILE, PRINT, RETURN -> return
-            else -> advance()
+        advance()
+        while (!isAtEnd()) {
+            if (previous().type == SEMICOLON) return
+            when (peek().type) {
+                CLASS, FUN, VAR, FOR, IF, WHILE, PRINT, RETURN -> return
+                else -> {}
+            }
+            advance()
         }
     }
 

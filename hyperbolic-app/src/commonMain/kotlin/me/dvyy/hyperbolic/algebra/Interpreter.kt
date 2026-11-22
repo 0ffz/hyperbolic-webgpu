@@ -1,8 +1,8 @@
 package me.dvyy.hyperbolic.algebra
 
 import me.dvyy.hyperbolic.algebra.TokenType.*
+import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import kotlin.time.Clock
 
 /**
  * Notes:
@@ -13,6 +13,29 @@ import kotlin.time.Clock
 class Interpreter {
     val globals = Environment()
     private var environment = globals
+    fun interpretCell(statements: List<Stmt>): CellResult {
+        try {
+            for (statement in statements.dropLast(1)) {
+                execute(statement)
+            }
+            return when (val last = statements.lastOrNull()) {
+                null -> CellResult.Unit
+                is Stmt.Expression -> CellResult.Value(evaluate(last.expression))
+                is Stmt.Var -> {
+                    execute(last)
+                    CellResult.Assignment(last.name, last.initializer, environment[last.name])
+                }
+                else -> {
+                    execute(last)
+                    CellResult.Unit
+                }
+            }
+        } catch (error: RuntimeError) {
+            AlgLang.runtimeError(error);
+            return CellResult.Unit
+        }
+    }
+
     fun interpret(statements: List<Stmt>) {
         try {
             for (statement in statements) {
@@ -59,11 +82,11 @@ class Interpreter {
         }
     }
 
-    private fun evaluate(expr: Expr): Any? = when (expr) {
+    fun evaluate(expr: Expr): Any? = when (expr) {
         is Expr.Literal -> expr.value
         is Expr.Grouping -> evaluate(expr.expression)
         is Expr.Unary if expr.operator.type == MINUS -> {
-            checkNumberOperand(expr.operator, expr.right)
+            checkNumberOperand(expr.operator, evaluate(expr.right))
             -(evaluate(expr.right) as Double)
         }
 
@@ -71,11 +94,12 @@ class Interpreter {
         is Expr.Unary -> {}
         is Expr.Binary -> evaluateBinaryExpr(expr)
         is Expr.Variable -> environment[expr.name]
-        is Expr.Assign -> {
-            val value = evaluate(expr.value)
-            environment.assign(expr.name, value)
-            value
-        }
+//        is Expr.Assign -> {
+//            val value = evaluate(expr.value)
+//            environment.define(expr.name.lexeme, value) //TODO this always sets in the current environment, never passes up
+//
+//            value
+//        }
 
         is Expr.Logical -> {
             val left = evaluate(expr.left)
@@ -92,6 +116,12 @@ class Interpreter {
             val function = callee as? LoxCallable ?: throw RuntimeError(expr.paren, "Can only call functions and classes.")
             if (arguments.size != function.arity) throw RuntimeError(expr.paren, "Expected ${function.arity} arguments but got ${arguments.size} instead.")
             function.call(this, arguments)
+        }
+
+        is Expr.Tuple -> {
+            if (expr.elements.size != 2) throw RuntimeError(expr.open, "Only two-element tuples representing points are currently supported.")
+            val elements = expr.elements.map { evaluate(it) }
+            HyperbolicPoint(elements[0] as Double, elements[1] as Double)
         }
     }
 

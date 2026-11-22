@@ -27,7 +27,10 @@ data class LoxFunction(
     override fun toString(): String = "<fn ${declaration.name.lexeme}>"
 }
 
-inline fun nativeLoxCallable(arity: Int, crossinline call: Interpreter.(arguments: List<Any?>) -> Any?) = object : LoxCallable {
+inline fun nativeLoxCallable(
+    arity: Int,
+    crossinline call: Interpreter.(arguments: List<Any?>) -> Any?,
+) = object : LoxCallable {
     override val arity: Int = arity
     override fun call(interpreter: Interpreter, arguments: List<Any?>): Any? {
         return call(interpreter, arguments)

@@ -8,6 +8,39 @@ import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.layout.toPx
 import kotlin.math.max
 
+inline fun GUI.box(
+    width: Length = Wrap,
+    height: Length = Wrap,
+    alignX: Align = Align.Start,
+    alignY: Align = Align.Start,
+    crossinline content: () -> Unit,
+)  = layout.node(width, height) {
+    content()
+    var maxW = 0
+    var maxH = 0
+    forEachChild {
+        maxW = max(maxW, it.width)
+        maxH = max(maxH, it.height)
+    }
+    layout(maxW, maxH)
+    val width = currentNode.width
+    val height = currentNode.height
+    forEachChild { child ->
+        val offsetX = when (alignX) {
+            Align.Start -> 0
+            Align.End -> width - child.width
+            Align.Center -> (width - child.width) / 2
+        }
+        val offsetY = when (alignY) {
+            Align.Start -> 0
+            Align.End -> height - child.height
+            Align.Center -> (height - child.height) / 2
+        }
+        child.x = offsetX
+        child.y = offsetY
+    }
+}
+
 inline fun GUI.row(
     width: Length = Wrap,
     height: Length = Wrap,

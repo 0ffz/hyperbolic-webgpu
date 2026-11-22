@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.model.primitive
 
+import korlibs.io.util.toStringDecimal
 import me.dvyy.engine.math.*
 import me.dvyy.hyperbolic.model.geometry.*
 import kotlin.jvm.JvmInline
@@ -47,4 +48,6 @@ value class HyperbolicPoint private constructor(
     operator fun component1() = x
     operator fun component2() = y
     operator fun component3() = t
+
+    override fun toString(): String = "(${x.toStringDecimal(1)}, ${y.toStringDecimal(1)})"
 }

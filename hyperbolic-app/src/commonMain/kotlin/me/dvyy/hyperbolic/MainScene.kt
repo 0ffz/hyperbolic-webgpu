@@ -58,12 +58,12 @@ fun Scene.hyperbolicGeometryScene() {
         constructionRenderer.updateConstructionBuffers()
 
         val t = Time.gameTime
-        context(viewport) {
+        context(viewport, construction) {
             ui.use(windowSize.x, windowSize.y) {
                 constructionLabels(construction)
                 // Left sidebar
                 surface(theme.surfaceContainer, width = 400.dp, height = Fill, cornerRadius = 0f, padding = 4.dp) {
-                    constructionPanel(construction, viewport)
+                    constructionPanel()
                 }
                 // Bottom toolbar
                 // TODO box layout to place this more nicely
