@@ -135,8 +135,8 @@ class Layout: DensityContext {
                 }
                 // Convert relative to absolute positions
                 if (p !== RootNode) {
-                    node.x += p.x + (node.parentAnchors.width * p.width).toInt()
-                    node.y += p.y + (node.parentAnchors.height * p.height).toInt()
+                    node.x += p.x + ((node.parentAnchors.width * p.width) + node.width * node.parentOffset.width).toInt()
+                    node.y += p.y + ((node.parentAnchors.height * p.height) + node.height * node.parentOffset.height).toInt()
                 }
             }
         }

@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic.ui
+package me.dvyy.hyperbolic.ui.construction
 
 import korlibs.io.util.toStringDecimal
 import me.dvyy.engine.ui.Colors
@@ -12,6 +12,8 @@ import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.ui.horizontalDivider
+import me.dvyy.hyperbolic.ui.viewControls
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
@@ -29,7 +31,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
         provideTextStyle(TextStyle(font = fonts.math, fontSize = 30f)) {
             construction.evaluated.results.forEach { (line, result) ->
                 column {
-                    surface(Colors.transparent, padding = 4.dp) {
+                    surface(color = Colors.transparent, padding = 4.dp) {
                         row(align = Align.Center, gap = 4.dp) {
                             algebraLine(line, onTextChanged = {
                                 construction.update {

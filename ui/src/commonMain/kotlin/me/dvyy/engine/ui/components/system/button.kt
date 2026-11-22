@@ -16,11 +16,9 @@ inline fun GUI.button(
 ) {
     val color = colors.containerColor
     //TODO center surface using a box layout
-    surface(color, width, height, padding = 4.dp) {
+    surface(width, height, color, colors.contentColor, padding = 4.dp) {
         val interaction = interactions.source()
-        withContentColor(colors.contentColor) {
-            content()
-        }
+        content()
         if (interaction.hovered) drawOver { rect(colors.contentColor.copy(a = 0.08), cornerRadius = 4f) }
         if (interaction.clicked) onClick()
     }

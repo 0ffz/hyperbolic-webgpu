@@ -74,7 +74,7 @@ inline fun GUI.inputSurface(
         peek.hovered -> theme.outline
         else -> theme.outlineVariant
     }
-    surface(theme.surface, width, height, borderColor = borderColor, borderPx = 2f, padding = 4.dp) {
+    surface(width, height, theme.surfaceContainerLow, borderColor = borderColor, borderPx = 2f, padding = 4.dp) {
         withContentColor(theme.onSurface) {
             block()
         }

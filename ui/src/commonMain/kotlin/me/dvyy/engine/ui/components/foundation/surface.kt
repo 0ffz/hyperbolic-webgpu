@@ -7,10 +7,13 @@ import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.layout.*
 import kotlin.math.max
 
+@PublishedApi
+internal var currentElevation = 0.dp
 inline fun GUI.surface(
-    color: Color, //TODO tonal elevation system
     width: Length = Wrap,
     height: Length = Wrap,
+    color: Color = theme.surface, //TODO tonal elevation system
+    contentColor: Color = theme.onSurface,
     borderColor: Color = Colors.transparent,
     borderPx: Float = 0f,
     cornerRadius: Float = 6f,
@@ -24,12 +27,14 @@ inline fun GUI.surface(
     // FIXME: this only gets applied to first child, since on close constraints are read back from parent, not here
     //  most likely update to a separate property on this node for children to read
     contentConstraints = Constraints(
-        0,
-        (contentConstraints.maxWidth - padding * 2).coerceAtLeast(0),
-        0,
-        (contentConstraints.maxHeight - padding * 2).coerceAtLeast(0)
+        0, (contentConstraints.maxWidth - padding * 2).coerceAtLeast(0),
+        0, (contentConstraints.maxHeight - padding * 2).coerceAtLeast(0)
     )
-    content()
+    currentElevation + currentElevation + 1.dp
+    withContentColor(contentColor) {
+        content()
+    }
+    currentElevation = (currentElevation.value - 1f).coerceAtLeast(0f).dp
     layout(maxW + 2 * padding, maxH + 2 * padding)
     forEachChild {
         it.x = padding

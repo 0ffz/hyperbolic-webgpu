@@ -2,6 +2,7 @@ package me.dvyy.engine.ui.layout
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.max
 import kotlin.math.min
 
@@ -28,6 +29,7 @@ class LayoutNode {
     var parent: LayoutNode = Layout.RootNode
     var layer: Int = -1
     var parentAnchors = Size(0f, 0f)
+    var parentOffset = Size(0f, 0f)
     var clipX = 0
     var clipY = 0
     var clipW = 0
@@ -108,6 +110,7 @@ class LayoutNode {
         interactionId = -1
         parent = Layout.RootNode
         parentAnchors = Size(0f, 0f)
+        parentOffset = Size(0f, 0f)
         layer = -1
         end = -1
         drawPre = -1

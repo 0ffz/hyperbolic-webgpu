@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic.ui
+package me.dvyy.hyperbolic.ui.construction
 
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.ui.GUI

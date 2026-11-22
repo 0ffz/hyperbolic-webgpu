@@ -1,4 +1,4 @@
-package me.dvyy.hyperbolic.ui
+package me.dvyy.hyperbolic.ui.construction
 
 import me.dvyy.engine.core.Key
 import me.dvyy.engine.ui.Colors
@@ -47,11 +47,11 @@ fun GUI.algebraLine(line: CodeCell, onTextChanged: (String) -> Unit) = row {
         popup {
             row {
                 spacer(width = start.dp)
-                surface(theme.surfaceContainerHigh, padding = 4.dp) {
+                surface(padding = 4.dp) {
                     column {
                         matches.forEachIndexed { index, element ->
                             val col = if (selected == index) theme.primaryContainer else Colors.transparent
-                            surface(col, width = Wrap.atLeast(120.dp)) {
+                            surface(color = col, width = Wrap.atLeast(120.dp)) {
                                 row {
                                     spacer(width = 4.dp)
                                     text(element)
