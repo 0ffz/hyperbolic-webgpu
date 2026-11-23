@@ -2,6 +2,10 @@ package me.dvyy.hyperbolic.algebra
 
 import me.dvyy.hyperbolic.algebra.TokenType.*
 import me.dvyy.hyperbolic.model.construction.CellResult
+import me.dvyy.hyperbolic.model.construction.CodeCell
+import me.dvyy.hyperbolic.model.construction.EvaluatedCell
+import me.dvyy.hyperbolic.model.construction.MutableIssues
+import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
 /**
@@ -13,37 +17,32 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 class Interpreter {
     val globals = Environment()
     private var environment = globals
-    fun interpretCell(statements: List<Stmt>): CellResult {
-        try {
+    fun interpretCell(cell: CodeCell): EvaluatedCell {
+        val runtimeIssues = MutableIssues()
+        val statement = cell.stmt ?: return EvaluatedCell(cell, CellResult.Unit, runtimeIssues)
+        val statements = listOf(statement)
+        val result = try {
             for (statement in statements.dropLast(1)) {
                 execute(statement)
             }
-            return when (val last = statements.lastOrNull()) {
+            when (val last = statements.lastOrNull()) {
                 null -> CellResult.Unit
                 is Stmt.Expression -> CellResult.Value(evaluate(last.expression))
                 is Stmt.Var -> {
                     execute(last)
                     CellResult.Assignment(last.name, last.initializer, environment[last.name])
                 }
+
                 else -> {
                     execute(last)
                     CellResult.Unit
                 }
             }
         } catch (error: RuntimeError) {
-            AlgLang.runtimeError(error);
-            return CellResult.Unit
+            runtimeIssues.runtimeError(error);
+            CellResult.Unit
         }
-    }
-
-    fun interpret(statements: List<Stmt>) {
-        try {
-            for (statement in statements) {
-                execute(statement)
-            }
-        } catch (error: RuntimeError) {
-            AlgLang.runtimeError(error);
-        }
+        return EvaluatedCell(cell, result, runtimeIssues)
     }
 
     private fun execute(stmt: Stmt) {
@@ -115,13 +114,21 @@ class Interpreter {
             val arguments = expr.arguments.map { evaluate(it) }
             val function = callee as? LoxCallable ?: throw RuntimeError(expr.paren, "Can only call functions and classes.")
             if (arguments.size != function.arity) throw RuntimeError(expr.paren, "Expected ${function.arity} arguments but got ${arguments.size} instead.")
-            function.call(this, arguments)
+            try {
+                function.call(this, arguments)
+            } catch (e: Exception) {
+                throw RuntimeError(expr.paren, e.message ?: e.toString())
+            }
         }
 
         is Expr.Tuple -> {
-            if (expr.elements.size != 2) throw RuntimeError(expr.open, "Only two-element tuples representing points are currently supported.")
+            if (expr.elements.size != 2) throw RuntimeError(expr.open, "Points can only have 2 parameters")
             val elements = expr.elements.map { evaluate(it) }
-            HyperbolicPoint(elements[0] as Double, elements[1] as Double)
+            val first = elements[0]
+            val second = elements[1]
+            if(first is Double && second is Double)
+                HyperbolicPoint(first, second)
+            else throw RuntimeError(expr.open, "Points must be a pair of two numbers.")
         }
     }
 
@@ -169,9 +176,11 @@ class Interpreter {
                 left as Double / right as Double
             }
 
-            STAR -> {
-                checkNumberOperands(expr.operator, left, right)
-                left as Double * right as Double
+            STAR -> when {
+                left is Double && right is Double -> left * right
+                left is LorentzMatrix && right is LorentzMatrix -> left * right
+                left is LorentzMatrix && right is HyperbolicPoint -> left * right
+                else -> throw RuntimeError(expr.operator, "Operands must be multipliable.")
             }
 
             BANG_EQUAL -> {

@@ -5,6 +5,7 @@ import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
@@ -29,11 +30,12 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
     //TODO scrollable on overflow
     column {
         provideTextStyle(TextStyle(font = fonts.math, fontSize = 30f)) {
-            construction.evaluated.results.forEach { (line, result) ->
+            construction.evaluated.results.forEach { cell ->
+                val (line, result, issues) = cell
                 column {
                     surface(color = Colors.transparent, padding = 4.dp) {
                         row(align = Align.Center, gap = 4.dp) {
-                            algebraLine(line, onTextChanged = {
+                            algebraLine(cell, onTextChanged = {
                                 construction.update {
                                     construction.updateCell(line.id, it)
                                 }
@@ -41,6 +43,20 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                             spacer(weight = 1f)
                             button(onClick = { }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                         }
+                    }
+                    if (line.issues.hasIssues || issues.hasIssues) {
+                        // TODO should really show these on hover instead since there can be quite a lot of text
+                        provideTextStyle(TextStyle(font = fonts.default, fontSize = 18f)) {
+                            surface(color = theme.errorContainer, contentColor = theme.onErrorContainer, padding = 4.dp, width = Fill, borderPx = 0f) {
+                                line.issues.forEachError {
+                                    text(it.message)
+                                }
+                                issues.forEachError {
+                                    text(it.message)
+                                }
+                            }
+                        }
+                        spacer(height = 4.dp)
                     }
                     when (result) {
                         is CellResult.Value -> when (val value = result.value) {
@@ -56,6 +72,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                                     text("]")
                                 }
                             }
+
                             is Double -> text("= " + result.value.toStringDecimal(1))
                             else -> text("= " + result.value)
                         }

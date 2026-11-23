@@ -73,15 +73,21 @@ class Tools(
 
                 Tool.Point -> {
                     val pt = viewport.pxToHyperbolic(click) ?: return@run
-//                    construction.freePoint(pt)
+                    construction.update {
+                        construction.addCells("new = (${pt.x}, ${pt.y})")
+                    }
                 }
 
                 Tool.Geodesic -> pick(2) { (a, b) ->
-//                    construction.add("geo", Expressions.geodesicThroughPoints(a, b))
+                    construction.update {
+                        construction.addCells("geo = line($a, $b)")
+                    }
                 }
 
                 Tool.Triangle -> pick(3) { (a, b, c) ->
-//                    construction.add("triangle", Expressions.triangleFromPoints(a, b, c))
+                    construction.update {
+                        construction.addCells("tri = triangle($a, $b, $c)")
+                    }
                 }
 
                 Tool.Transform -> {
@@ -100,7 +106,9 @@ class Tools(
                 }
 
                 Tool.Midpoint -> pick(2) { (a, b) ->
-//                    construction.add("mid", Expressions.midpoint(a, b))
+                    construction.update {
+                        construction.addCells("${construction.state.nextPoint} = midpoint($a, $b)")
+                    }
                 }
 
                 Tool.Intersect -> pick(2) { (a, b) ->

@@ -3,8 +3,9 @@ package me.dvyy.hyperbolic.algebra
 import me.dvyy.hyperbolic.algebra.Expr.Binary
 import me.dvyy.hyperbolic.algebra.Expr.Logical
 import me.dvyy.hyperbolic.algebra.TokenType.*
+import me.dvyy.hyperbolic.model.construction.MutableIssues
 
-class Parser(val tokens: List<Token>) {
+class Parser(val tokens: List<Token>, val issues: MutableIssues) {
     private var current = 0
 
     fun parseSingle(): Stmt? = parse().singleOrNull()
@@ -34,7 +35,7 @@ class Parser(val tokens: List<Token>) {
         consume(LEFT_PAREN, "Expect '(' after $kind name.")
         val parameters = buildList {
             if (!check(RIGHT_PAREN)) do {
-                if (size >= 255) AlgLang.error(peek(), "Can't have more than 255 parameters")
+                if (size >= 255) issues.error(peek(), "Can't have more than 255 parameters")
                 add(consume(IDENTIFIER, "Expect parameter name."))
             } while (match(COMMA))
         }
@@ -121,7 +122,7 @@ class Parser(val tokens: List<Token>) {
                 consume(SEMICOLON, "Expect ';' after expression.")
                 return Stmt.Var(name, assign)
             }
-            AlgLang.error(equals, "Invalid assignment target.")
+            issues.error(equals, "Invalid assignment target.")
         }
         consume(SEMICOLON, "Expect ';' after expression.")
         return Stmt.Expression(value)
@@ -173,7 +174,7 @@ class Parser(val tokens: List<Token>) {
     private fun finishCall(callee: Expr): Expr {
         val arguments = buildList {
             if (!check(RIGHT_PAREN)) do {
-                if (size >= 255) AlgLang.error(peek(), "Can't have more than 255 arguments.")
+                if (size >= 255) issues.error(peek(), "Can't have more than 255 arguments.")
                 add(expression())
             } while (match(COMMA))
         }
@@ -224,7 +225,7 @@ class Parser(val tokens: List<Token>) {
     }
 
     private fun parseError(token: Token, message: String): ParseError {
-        AlgLang.error(token, message)
+        issues.error(token, message)
         return ParseError()
     }
 

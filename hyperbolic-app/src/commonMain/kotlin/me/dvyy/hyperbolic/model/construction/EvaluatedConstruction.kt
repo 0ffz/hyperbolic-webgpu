@@ -1,7 +1,6 @@
 package me.dvyy.hyperbolic.model.construction
 
 import me.dvyy.hyperbolic.algebra.Interpreter
-import me.dvyy.hyperbolic.algebra.Parser
 import me.dvyy.hyperbolic.algebra.nativeLoxCallable
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.asHyperbolic
@@ -57,14 +56,12 @@ data class EvaluatedConstruction(
     val resolver = Resolver(interpreter).apply {
         state.cells.forEach { resolve(it) }
     }
-    val results: List<Pair<CodeCell, CellResult>> = state.cells.map {
-        val parser = Parser(it.tokens)
-        it to try {
-            val parsed = parser.parse().filterNotNull()
-            interpreter.interpretCell(parsed)
-        } catch (e: Exception) {
-            println(e.message)
-            CellResult.Unit
-        }
+    val results: List<EvaluatedCell> = state.cells.map {
+//        try {
+        interpreter.interpretCell(it)
+//        } catch (e: Exception) {
+//            println(e.message)
+//            CellResult.Unit
+//        }
     }
 }

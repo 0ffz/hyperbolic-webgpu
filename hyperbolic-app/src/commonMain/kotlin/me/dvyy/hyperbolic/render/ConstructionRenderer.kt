@@ -58,8 +58,8 @@ class ConstructionRenderer(
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
                                 val selected = name in construction.selectedPoints
-                                fill(if (selected) theme.secondary else theme.secondaryContainer)
-                                outline(theme.onSecondaryContainer)
+                                fill(if (selected) theme.primary else theme.surfaceContainer)
+                                outline(if (selected) theme.primary else theme.onSurface)
                             }
                         }
 

@@ -1,6 +1,8 @@
 package me.dvyy.hyperbolic.algebra
 
-class Scanner(val source: String) {
+import me.dvyy.hyperbolic.model.construction.MutableIssues
+
+class Scanner(val source: String, val issues: MutableIssues) {
     private val tokens = mutableListOf<Token>()
     private var start = 0
     private var current = 0
@@ -56,7 +58,7 @@ class Scanner(val source: String) {
             '"' -> string()
             else if c.isDigit() -> number()
             else if c.isAlpha() -> identifier()
-            else -> AlgLang.error(line, "Unexpected character '$c'")
+            else -> issues.error(line, "Unexpected character '$c'")
         }
     }
 
@@ -66,7 +68,7 @@ class Scanner(val source: String) {
             advance()
         }
         if (isAtEnd()) {
-            AlgLang.error(line, "Unterminated string")
+            issues.error(line, "Unterminated string")
             return
         }
         advance() // The closing "
