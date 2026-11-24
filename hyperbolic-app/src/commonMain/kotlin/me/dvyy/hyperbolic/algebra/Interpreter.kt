@@ -30,7 +30,8 @@ class Interpreter {
                 is Stmt.Expression -> CellResult.Value(evaluate(last.expression))
                 is Stmt.Var -> {
                     execute(last)
-                    CellResult.Assignment(last.name, last.initializer, environment[last.name])
+//                    CellResult.Assignment(last.name, last.initializer, environment[last.name])
+                    CellResult.Unit
                 }
 
                 else -> {
@@ -51,7 +52,22 @@ class Interpreter {
             is Stmt.Print -> println(stringify(evaluate(stmt.expression)))
             is Stmt.Var -> {
                 val value = stmt.initializer?.let { evaluate(it) }
-                environment.define(stmt.name.lexeme, value)
+                when {
+                    stmt.names.size == 1 -> {
+                        if (value is List<*>) throw RuntimeError(stmt.names.first(), "Got multiple values, expected multiple variables: 'a, b, c = ...'")
+                        else environment.define(stmt.names.first().lexeme, value)
+                    }
+
+                    value !is List<*> -> throw RuntimeError(stmt.names.first(), "Expected list for multiple declarations")
+                    stmt.names.size != value.size -> throw RuntimeError(
+                        stmt.names.first(),
+                        "Expected ${stmt.names.size} list values for multiple declarations, but got ${value.size}"
+                    )
+
+                    else -> stmt.names.forEachIndexed { index, token ->
+                        environment.define(token.lexeme, value[index])
+                    }
+                }
             }
 
             is Stmt.Block -> executeBlock(stmt.statements, Environment(environment))

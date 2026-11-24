@@ -29,7 +29,19 @@ import me.dvyy.hyperbolic.ui.tools.toolBar
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()
-    val construction = Construction()
+    val construction = Construction().apply {
+        update {
+            addCells(
+                "a = (0, 1)",
+                "M = boost(1)",
+                "b = M(a)",
+                "l = line(a, b)",
+                "cir = circle(a, 1)",
+                "(c, d) = intersect(l, cir)",
+            )
+            state = state.copy(nextPoint =  'C', nextTriangle = 'd')
+        }
+    }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
     val uiRenderer = UiRenderer(cameraUniforms, UiResources(gpuResources, resources))
     val ui = GUI(engine.inputState, uiRenderer.buffers)

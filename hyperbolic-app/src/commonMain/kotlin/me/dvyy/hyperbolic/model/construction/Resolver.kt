@@ -48,7 +48,10 @@ class Resolver(val interpreter: Interpreter) {
     fun resolve(cell: CodeCell) {
         when (val stmt = cell.stmt) {
             is Stmt.Var -> {
-                assignments[stmt.name.lexeme] = cell
+                stmt.names.forEach {
+                    assignments[it.lexeme] = cell
+                }
+
 //                val expr = stmt.initializer
 //                if(expr is Expr.Tuple && expr.elements.size == 2 && isNumber(expr.elements[0]) && isNumber(expr.elements[1])) {
 //                    val x = (expr.elements[0] as Expr.Literal).value as Double

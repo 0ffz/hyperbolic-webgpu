@@ -113,14 +113,20 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
     }
 
     private fun expressionStatement(): Stmt {
-        val value = expression()
+        val values = mutableListOf<Expr>()
+        // multiple assignments a, b, c = ...
+        do {
+            values += expression()
+        } while(match(COMMA))
+
         if (match(EQUAL)) {
             val equals = previous()
             val assign = expression()
-            if (value is Expr.Variable) {
-                val name = value.name
+
+            if (values.all { it is Expr.Variable }) {
+                val names = values.map { (it as Expr.Variable).name }
                 consume(SEMICOLON, "Expect ';' after expression.")
-                return Stmt.Var(name, assign)
+                return Stmt.Var(names, assign)
             }/* else if(value is Expr.Tuple) {
                 val name = (value.elements.first() as Expr.Variable).name
                 consume(SEMICOLON, "Expect ';' after expression.")
@@ -128,8 +134,9 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
             }*/
             issues.error(equals, "Invalid assignment target.")
         }
+        if(values.size != 1) throw parseError(peek(), "Comma separated expressions must precede an '=' assignment")
         consume(SEMICOLON, "Expect ';' after expression.")
-        return Stmt.Expression(value)
+        return Stmt.Expression(values.first())
     }
 
     private fun expression() = or()

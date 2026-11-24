@@ -21,9 +21,6 @@ data class EvaluatedConstruction(
 ) {
     val interpreter = Interpreter().apply {
         globals.apply {
-            define("pt", nativeLoxCallable(2) {
-                HyperbolicPoint(it[0] as Double, it[1] as Double).also { println("Point $it") }
-            })
             define("line", nativeLoxCallable(2) {
                 Primitive.Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
             })

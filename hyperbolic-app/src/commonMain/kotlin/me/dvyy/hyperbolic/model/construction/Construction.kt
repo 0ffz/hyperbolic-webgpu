@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.model.construction
 
+import androidx.collection.mutableIntIntMapOf
 import androidx.collection.objectListOf
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
@@ -16,7 +17,7 @@ import me.dvyy.hyperbolic.model.primitive.Primitive
  */
 class Construction {
     var state = ConstructionState()
-        private set
+        internal set
 
     var nameToPrimitiveMap = persistentMapOf<String, Primitive>()
     var evaluated = EvaluatedConstruction(state)
@@ -24,25 +25,28 @@ class Construction {
     val updateContext = UpdateContext()
 
     inner class UpdateContext() {
-        fun updateCell(line: Int, text: String): CodeCell {
-            //TODO persistent ids for easier dependency recalculation
-//        val id = state.cells.getOrNull(line)?.id ?: state.nextCellId // keep same id if line exists, or get next one
-            val newCell = CodeCell(line, text)
-            val newList = state.cells.set(line, newCell)
-            state = state.copy(cells = newList)
+        fun updateCell(cellId: Int, text: String): CodeCell? {
+            val newCell = CodeCell(cellId, text)
+            val index = state.idToIndex.getOrDefault(cellId, -1)
+            if(index == -1) return null
+            val newList = state.cells.set(cellId, newCell)
+            state = state.copy(cells = newList) // indices don't change since update doesn't reoder
             return newCell
         }
 
         fun addCells(vararg text: String) {
             var nextId = state.nextCellId
-            state = state.copy(cells = state.cells.mutate { list ->
+            val newList = state.cells.mutate { list ->
                 text.forEach {
                     list.add(CodeCell(nextId++, it))
                 }
-            }, nextCellId = nextId)
+            }
+            val newIndices = mutableIntIntMapOf()
+            newList.forEachIndexed { index, cell -> newIndices[cell.id] = index }
+            state = state.copy(cells = newList, idToIndex = newIndices, nextCellId = nextId)
         }
 
-        fun updateFreePoint(cell: CodeCell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): CodeCell {
+        fun updateFreePoint(cell: CodeCell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): CodeCell? {
             val sorted = expressions.sortedBy { it.first.open.start }
             var shift = 0
             val new = StringBuilder(cell.text)
@@ -88,26 +92,9 @@ class Construction {
             map.clear()
             evaluated.interpreter.globals.getAll().forEach { (key, value) ->
                 if (value is Primitive) map[key] = value
-                else if (value is List<*>) {
-                    value.forEachIndexed { index, it -> if (it is Primitive) map[key + "_$index"] = it }
-                }
             }
         }
         nameToPrimitiveMap = mutated
-    }
-
-    init {
-        update {
-            addCells(
-                "a = (0, 1)",
-                "M = boost(1)",
-                "b = M(a)",
-                "l = line(a, b)",
-                "cir = circle(a, 1)",
-                "(c, d) = intersect(l, cir)",
-            )
-            state = state.copy(nextPoint =  'C', nextTriangle = 'd')
-        }
     }
 
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */

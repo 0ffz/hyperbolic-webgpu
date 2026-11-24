@@ -122,6 +122,6 @@ class Scanner(val source: String, val issues: MutableIssues) {
     private fun peekNext() = if (current + 1 >= source.length) null else source[current + 1]
     private fun isAtEnd() = current >= source.length
 
-    private fun Char?.isAlpha() = (this in 'a'..'z') || (this in 'A'..'Z') || this == '_'
+    private fun Char?.isAlpha() = (this in 'a'..'z') || (this in 'A'..'Z') || this == '_' || (this in '0'..'9')
     private fun Char?.isDigit() = (this in '0'..'9')
 }
