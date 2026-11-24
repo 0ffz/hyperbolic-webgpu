@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic
 
+import korlibs.io.util.toStringDecimal
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.Key
 import me.dvyy.engine.core.Scene
@@ -10,6 +11,7 @@ import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.components.foundation.column
 import me.dvyy.engine.ui.components.foundation.spacer
 import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.text
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.render.UiRenderer

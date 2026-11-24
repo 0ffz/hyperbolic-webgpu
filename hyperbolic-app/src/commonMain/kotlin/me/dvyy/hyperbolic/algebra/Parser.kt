@@ -121,7 +121,11 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
                 val name = value.name
                 consume(SEMICOLON, "Expect ';' after expression.")
                 return Stmt.Var(name, assign)
-            }
+            }/* else if(value is Expr.Tuple) {
+                val name = (value.elements.first() as Expr.Variable).name
+                consume(SEMICOLON, "Expect ';' after expression.")
+                return Stmt.Var(name, Expr.Destructure(assign, 0))
+            }*/
             issues.error(equals, "Invalid assignment target.")
         }
         consume(SEMICOLON, "Expect ';' after expression.")

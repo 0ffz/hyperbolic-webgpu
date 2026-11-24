@@ -1,5 +1,7 @@
 package me.dvyy.hyperbolic.editor.tools
 
+import androidx.collection.ObjectList
+import androidx.collection.objectListOf
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.LucideIcon
 
@@ -8,9 +10,21 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Move(Lucide.Move, "Move"),
     Point(Lucide.CircleDot, "Point"),
     Midpoint(Lucide.CircleDot, "Midpoint"),
-    Geodesic(Lucide.Spline, "Geodesic"),
+    Line(Lucide.Spline, "Line"),
     Triangle(Lucide.TriangleRight, "Triangle"),
     Transform(Lucide.Move3D, "Transform"),
     CircleThroughPoints(Lucide.Circle, "Circle points"),
-    Intersect(Lucide.SquaresIntersect, "Intersection"),
+    Intersect(Lucide.SquaresIntersect, "Intersection");
+
+    companion object {
+        val toolPanel = listOf<Pair<Tool, ObjectList<Tool>>>(
+            Move to objectListOf(),
+            Point to objectListOf(Midpoint),
+            Line to objectListOf(),
+            Triangle to objectListOf(),
+            Transform to objectListOf(),
+            CircleThroughPoints to objectListOf(),
+            Intersect to objectListOf(),
+        )
+    }
 }

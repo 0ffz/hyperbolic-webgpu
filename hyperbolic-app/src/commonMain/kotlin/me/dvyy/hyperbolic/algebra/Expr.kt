@@ -10,6 +10,7 @@ sealed interface Expr {
     data class Logical(val left: Expr, val operator: Token, val right: Expr): Expr
     data class Unary(val operator: Token, val right: Expr): Expr
     data class Variable(val name: Token): Expr
+    data class Destructure(val callee: Expr, val index: Int): Expr
 
 }
 

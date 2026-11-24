@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic.model.construction
 
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 
 /**
@@ -12,5 +13,4 @@ data class ConstructionState(
     val nextCellId: Int = 0,
     val nextPoint: Char = 'A',
     val nextTriangle: Char = 'a',
-) {
-}
+)

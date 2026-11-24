@@ -74,19 +74,22 @@ class Tools(
                 Tool.Point -> {
                     val pt = viewport.pxToHyperbolic(click) ?: return@run
                     construction.update {
-                        construction.addCells("new = (${pt.x}, ${pt.y})")
+                        val name = incrementPointName()
+                        addCells("$name = (${pt.x}, ${pt.y})")
                     }
                 }
 
-                Tool.Geodesic -> pick(2) { (a, b) ->
+                Tool.Line -> pick(2) { (a, b) ->
                     construction.update {
-                        construction.addCells("geo = line($a, $b)")
+                        val name = incrementShapeName()
+                        addCells("$name = line($a, $b)")
                     }
                 }
 
                 Tool.Triangle -> pick(3) { (a, b, c) ->
                     construction.update {
-                        construction.addCells("tri = triangle($a, $b, $c)")
+                        val name = incrementShapeName()
+                        addCells("$name = triangle($a, $b, $c)")
                     }
                 }
 
@@ -102,12 +105,16 @@ class Tools(
                 }
 
                 Tool.CircleThroughPoints -> pick(2) { (a, b) ->
-//                    construction.add("circle", Expressions.circleThroughPoints(a, b))
+                    construction.update {
+                        val name = incrementShapeName()
+                        addCells("$name = circle($a, dist($a, $b))")
+                    }
                 }
 
                 Tool.Midpoint -> pick(2) { (a, b) ->
                     construction.update {
-                        construction.addCells("${construction.state.nextPoint} = midpoint($a, $b)")
+                        val name = incrementPointName()
+                        addCells("$name = midpoint($a, $b)")
                     }
                 }
 

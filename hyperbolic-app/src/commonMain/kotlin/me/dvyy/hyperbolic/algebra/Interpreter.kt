@@ -112,12 +112,26 @@ class Interpreter {
         is Expr.Call -> {
             val callee = evaluate(expr.callee)
             val arguments = expr.arguments.map { evaluate(it) }
-            val function = callee as? LoxCallable ?: throw RuntimeError(expr.paren, "Can only call functions and classes.")
-            if (arguments.size != function.arity) throw RuntimeError(expr.paren, "Expected ${function.arity} arguments but got ${arguments.size} instead.")
-            try {
-                function.call(this, arguments)
-            } catch (e: Exception) {
-                throw RuntimeError(expr.paren, e.message ?: e.toString())
+            when (callee) {
+                is LoxCallable -> {
+                    if (arguments.size != callee.arity) throw RuntimeError(expr.paren, "Expected ${callee.arity} arguments but got ${arguments.size} instead.")
+                    try {
+                        callee.call(this, arguments)
+                    } catch (e: Exception) {
+                        throw RuntimeError(expr.paren, e.message ?: e.toString())
+                    }
+                }
+
+                is LorentzMatrix -> {
+                    if (arguments.size != 1) throw RuntimeError(expr.paren, "Matrix multiplication expects one parameter.")
+                    when (val point = arguments[0]) {
+                        is HyperbolicPoint -> callee * point
+                        is LorentzMatrix -> callee * point
+                        else -> throw RuntimeError(expr.paren, "Matrix must be multiplied by vector or other matrix")
+                    }
+                }
+
+                else -> throw RuntimeError(expr.paren, "Can only call functions and classes.")
             }
         }
 
@@ -126,9 +140,16 @@ class Interpreter {
             val elements = expr.elements.map { evaluate(it) }
             val first = elements[0]
             val second = elements[1]
-            if(first is Double && second is Double)
+            if (first is Double && second is Double)
                 HyperbolicPoint(first, second)
             else throw RuntimeError(expr.open, "Points must be a pair of two numbers.")
+        }
+
+        is Expr.Destructure -> {
+            val list = evaluate(expr.callee)
+//       TODO add token     if(list !is List<*>) throw RuntimeError("Right hand side of destructure must be a list")
+            if (list !is List<*>) null
+            else list[expr.index]
         }
     }
 

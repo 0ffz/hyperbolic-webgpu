@@ -21,43 +21,76 @@ class Construction {
     var nameToPrimitiveMap = persistentMapOf<String, Primitive>()
     var evaluated = EvaluatedConstruction(state)
 
-    object UpdateContext
+    val updateContext = UpdateContext()
 
-    inline fun update(update: context(UpdateContext) () -> Unit) {
+    inner class UpdateContext() {
+        fun updateCell(line: Int, text: String): CodeCell {
+            //TODO persistent ids for easier dependency recalculation
+//        val id = state.cells.getOrNull(line)?.id ?: state.nextCellId // keep same id if line exists, or get next one
+            val newCell = CodeCell(line, text)
+            val newList = state.cells.set(line, newCell)
+            state = state.copy(cells = newList)
+            return newCell
+        }
+
+        fun addCells(vararg text: String) {
+            var nextId = state.nextCellId
+            state = state.copy(cells = state.cells.mutate { list ->
+                text.forEach {
+                    list.add(CodeCell(nextId++, it))
+                }
+            }, nextCellId = nextId)
+        }
+
+        fun updateFreePoint(cell: CodeCell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): CodeCell {
+            val sorted = expressions.sortedBy { it.first.open.start }
+            var shift = 0
+            val new = StringBuilder(cell.text)
+            sorted.forEach { (expr, value) ->
+                val startPoint = expr.open.start + shift
+                val endPoint = expr.close.end + shift
+                //TODO we want to round visually but store the true double internally, also kotlin will stringify with E scientific notation which our parser doesn't support
+                val newText = "(${value.x}, ${value.y})"
+                new.setRange(startPoint, endPoint, newText)
+                shift += newText.length - (endPoint - startPoint)
+            }
+            return updateCell(cell.id, new.toString())
+        }
+
+        fun incrementPointName(): Char {
+            state = state.copy(nextPoint = state.nextPoint + 1)
+            return state.nextPoint
+        }
+
+        fun incrementShapeName(): Char {
+            state = state.copy(nextTriangle = state.nextTriangle + 1)
+            return state.nextTriangle
+        }
+
+        /** Removes [handle] along with every shape that (transitively) depends on it. */
+        fun remove(cell: CodeCell) {
+            state = state.copy(cells = state.cells.remove(cell))
+        }
+    }
+
+    inline fun update(update: UpdateContext.() -> Unit) {
         try {
-            update(UpdateContext)
+            update(updateContext)
         } finally {
             evaluate()
         }
     }
 
-    context(ctx: UpdateContext)
-    fun addCells(vararg text: String) {
-        var nextId = state.nextCellId
-        state = state.copy(cells = state.cells.mutate { list ->
-            text.forEach {
-                list.add(CodeCell(nextId++, it))
-            }
-        }, nextCellId = nextId)
-    }
-
-    context(ctx: UpdateContext)
-    fun updateCell(line: Int, text: String): CodeCell {
-        //TODO persistent ids for easier dependency recalculation
-//        val id = state.cells.getOrNull(line)?.id ?: state.nextCellId // keep same id if line exists, or get next one
-        val newCell = CodeCell(line, text)
-        val newList = state.cells.set(line, newCell)
-        state = state.copy(cells = newList)
-        return newCell
-    }
-
     val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul")
     fun evaluate() {
         evaluated = EvaluatedConstruction(state)
-        val mutated = nameToPrimitiveMap.mutate {
-            it.clear()
+        val mutated = nameToPrimitiveMap.mutate { map ->
+            map.clear()
             evaluated.interpreter.globals.getAll().forEach { (key, value) ->
-                if (value is Primitive) it[key] = value
+                if (value is Primitive) map[key] = value
+                else if (value is List<*>) {
+                    value.forEachIndexed { index, it -> if (it is Primitive) map[key + "_$index"] = it }
+                }
             }
         }
         nameToPrimitiveMap = mutated
@@ -68,14 +101,13 @@ class Construction {
             addCells(
                 "a = (0, 1)",
                 "M = boost(1)",
-                "b = mul(M, a)",
+                "b = M(a)",
                 "l = line(a, b)",
-//            "c = (0, 0)",
+                "cir = circle(a, 1)",
+                "(c, d) = intersect(l, cir)",
             )
+            state = state.copy(nextPoint =  'C', nextTriangle = 'd')
         }
-
-//        updateFreePoint(state.cells.first(), HyperbolicPoint(1.0, 1.0))
-        evaluate()
     }
 
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
@@ -102,36 +134,6 @@ class Construction {
             }
         }
     }
-
-    context(ctx: UpdateContext)
-    fun updateFreePoint(cell: CodeCell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): CodeCell {
-        val sorted = expressions.sortedBy { it.first.open.start }
-        var shift = 0
-        val new = StringBuilder(cell.text)
-        sorted.forEach { (expr, value) ->
-            val startPoint = expr.open.start + shift
-            val endPoint = expr.close.end + shift
-            //TODO we want to round visually but store the true double internally, also kotlin will stringify with E scientific notation which our parser doesn't support
-            val newText = "(${value.x}, ${value.y})"
-            new.setRange(startPoint, endPoint, newText)
-            shift += newText.length - (endPoint - startPoint)
-        }
-        return updateCell(cell.id, new.toString())
-    }
-
-    /** Removes [handle] along with every shape that (transitively) depends on it. */
-//    fun remove(handle: String) {
-//        state.cells.minus()
-//        val removed = mutableSetOf<Var<*>>(handle)
-//        // Dependencies can point at later shapes (e.g. a slot reassigned by drag-and-drop), so loop until stable
-//        do {
-//            val before = removed.size
-//            for ((other, entry) in state.expressions) {
-//                if (other !in removed && entry.expression.uses.any { it in removed }) removed += other
-//            }
-//        } while (removed.size != before)
-//        state = state.copy(expressions = state.expressions.mutate { shapes -> removed.forEach { shapes.remove(it) } })
-//    }
 
     /** Records the current state as one undo step, if anything changed since the last commit. */
     fun commit() {
@@ -180,14 +182,6 @@ class Construction {
             primitives.add(primitive)
         }
     }
-
-//    fun <T : Primitive> expressionFor(handle: ConstructionHandle<T>): Expression<T> {
-//        return state.expressions[handle]?.expression as Expression<T>
-//    }
-
-    //    val freePoint = expr2({ a: Variable, b: Variable ->
-//        HyperbolicPoint(a.value.toFloat(), b.value.toFloat())
-//    })
 
     fun applyTransform(rootHandle: String, original: EvaluatedConstruction, lorentzMatrix: LorentzMatrix) {
         val cell = original.resolver.assignments[rootHandle] ?: return

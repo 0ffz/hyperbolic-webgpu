@@ -38,6 +38,7 @@ data class EvaluatedCell(
                 }
                 if (color != null) style(token.start, token.end, TextStyle(color = color))
             }
+            // TODO color calls vs variable references differently, requires walking the parsed Stmt, would like some helpers to make it more clean first
             cell.issues.forEachError { issue ->
                 style(issue.token.start, issue.token.end, TextStyle(underline = theme.error))
             }

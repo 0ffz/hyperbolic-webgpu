@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic.ui.construction
 
 import korlibs.io.util.toStringDecimal
+import me.dvyy.engine.Time
 import me.dvyy.engine.ui.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
@@ -37,22 +38,24 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                         row(align = Align.Center, gap = 4.dp) {
                             algebraLine(cell, onTextChanged = {
                                 construction.update {
-                                    construction.updateCell(line.id, it)
+                                    updateCell(line.id, it)
                                 }
                             })
                             spacer(weight = 1f)
-                            button(onClick = { }, colors = theme.iconButton) { text(Lucide.X.toString()) }
+                            button(onClick = { construction.update { remove(cell.cell) } }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                         }
                     }
                     if (line.issues.hasIssues || issues.hasIssues) {
                         // TODO should really show these on hover instead since there can be quite a lot of text
                         provideTextStyle(TextStyle(font = fonts.default, fontSize = 18f)) {
                             surface(color = theme.errorContainer, contentColor = theme.onErrorContainer, padding = 4.dp, width = Fill, borderPx = 0f) {
-                                line.issues.forEachError {
-                                    text(it.message)
-                                }
-                                issues.forEachError {
-                                    text(it.message)
+                                column {
+                                    line.issues.forEachError {
+                                        text(it.message)
+                                    }
+                                    issues.forEachError {
+                                        text(it.message)
+                                    }
                                 }
                             }
                         }
@@ -85,7 +88,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                 horizontalDivider()
 
             }
-            button(onClick = { construction.update { construction.addCells("") } }) { text("${Lucide.Plus}") }
+            button(onClick = { construction.update { addCells("") } }) { text("${Lucide.Plus}") }
         }
     }
 }

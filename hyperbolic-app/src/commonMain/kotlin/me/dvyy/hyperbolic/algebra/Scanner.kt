@@ -86,8 +86,15 @@ class Scanner(val source: String, val issues: MutableIssues) {
 
             while (peek().isDigit()) advance()
         }
-
-        addToken(TokenType.NUMBER, source.substring(start, current).toDouble())
+        if (peek() == 'E') {
+            // Consume exponent E
+            advance()
+            if (peek() == '-') advance() // consume negative sign if it's there
+            while (peek().isDigit()) advance() // consume power
+        }
+        val substring = source.substring(start, current)
+        val valid = !substring.endsWith('E') // exponent without anything after is an error. TODO actually output an error token, not just null
+        addToken(TokenType.NUMBER, if(valid) source.substring(start, current).toDouble() else null)
     }
 
     private fun identifier() {

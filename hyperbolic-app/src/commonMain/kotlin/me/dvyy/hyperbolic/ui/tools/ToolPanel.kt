@@ -1,42 +1,46 @@
 package me.dvyy.hyperbolic.ui.tools
 
+import androidx.collection.ObjectList
 import androidx.compose.ui.geometry.Size
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
 import me.dvyy.engine.ui.layout.Fill
-import me.dvyy.engine.ui.layout.LayoutNode
 import me.dvyy.engine.ui.layout.Wrap
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.hyperbolic.editor.tools.Tool
 
 fun GUI.toolBar(currentTool: Tool, onChangeTool: (Tool) -> Unit) {
-    val tools = Tool.entries
     surface(padding = 4.dp, color = theme.surfaceContainerHigh) {
         withContentColor(theme.onSurface) {
             row(gap = 4.dp) {
-                for (tool in tools) toolTile(tool, selected = tool == currentTool) { onChangeTool(tool) }
+                for ((tool, subtools) in Tool.toolPanel) {
+                    toolTile(tool, subtools, selected = tool == currentTool, onChangeTool)
+                }
             }
         }
     }
 }
 
-private inline fun GUI.toolTile(tool: Tool, selected: Boolean, crossinline onClick: () -> Unit) {
+private inline fun GUI.toolTile(tool: Tool, subtools: ObjectList<Tool>, selected: Boolean, crossinline onChangeTool: (Tool) -> Unit) {
     val colors = if (selected) theme.secondaryButton else theme.iconButton
     val source = interactions.peek()
     button(onClick = {
         if (selected) source.focused = !source.focused
-        else onClick()
+        else onChangeTool(tool)
     }, colors = colors) {
 //    box {
-        if (source.focused && selected) {
+        if (source.focused && selected && subtools.isNotEmpty()) {
             toolPopup {
                 surface(padding = 4.dp, color = theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f) {
                     column(gap = 4.dp) {
-                        //TODO subtools
-                        button(onClick = {}, colors = theme.iconButton, width = Fill) { text("Geodesic") }
-                        button(onClick = {}, colors = theme.iconButton, width = Fill) { text("Arc") }
-                        button(onClick = {}, colors = theme.iconButton, width = Fill) { text("Segment") }
+                        subtools.forEach { sub ->
+                            //FIXME seems we get a cpu spike when this popup opens?
+                            button(onClick = {
+                                onChangeTool(sub)
+                                source.focused = false
+                            }, colors = theme.iconButton, width = Fill) { text("${sub.icon} ${sub.label}") }
+                        }
                     }
                 }
             }

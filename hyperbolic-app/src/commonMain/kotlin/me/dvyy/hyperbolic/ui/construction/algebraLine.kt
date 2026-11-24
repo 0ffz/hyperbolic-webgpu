@@ -33,6 +33,7 @@ fun GUI.algebraLine(line: EvaluatedCell, onTextChanged: (String) -> Unit) = row 
         val matches = buildList {
             construction.functions.forEach { if (typed.isEmpty() || it.startsWith(typed)) add(it) }
         }
+        if(matches.isEmpty()) return@row
         source.onKeyboardEvent { event ->
             when (event.key) {
                 Key.Down -> selected++
