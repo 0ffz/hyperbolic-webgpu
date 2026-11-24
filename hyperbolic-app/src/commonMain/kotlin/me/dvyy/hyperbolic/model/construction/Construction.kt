@@ -85,7 +85,7 @@ class Construction {
         }
     }
 
-    val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul")
+    val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul", "intersect") //TODO find these automatically
     fun evaluate() {
         evaluated = EvaluatedConstruction(state)
         val mutated = nameToPrimitiveMap.mutate { map ->

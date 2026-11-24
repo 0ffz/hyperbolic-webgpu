@@ -14,7 +14,8 @@ fun GUI.annotatedText(string: AnnotatedString) {
     layout.node(Wrap, Wrap) {
         var width = 0
         runs.forEach { width += ceil(font.textWidth(text, it.style.fontSize ?: fontSize, it.start, it.end)).toInt() }
-        var height = 0
+        // An empty line still takes up a line's height (e.g. so an empty text field keeps its size and shows a cursor)
+        var height = ceil(font.lineHeight(fontSize)).toInt()
         runs.forEach {
             height =
                 max(height, ceil((it.style.font ?: font).lineHeight(it.style.fontSize ?: fontSize)).toInt())

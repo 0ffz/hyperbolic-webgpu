@@ -37,7 +37,7 @@ fun Scene.hyperbolicGeometryScene() {
                 "b = M(a)",
                 "l = line(a, b)",
                 "cir = circle(a, 1)",
-                "(c, d) = intersect(l, cir)",
+                "I1, I2 = intersect(l, cir)",
             )
             state = state.copy(nextPoint =  'C', nextTriangle = 'd')
         }
