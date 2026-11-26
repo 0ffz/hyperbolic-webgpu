@@ -1,34 +1,31 @@
 package me.dvyy.engine.ui.layout
 
+import androidx.collection.mutableObjectListOf
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrain
-import korlibs.datastructure.iterators.fastForEach
 import me.dvyy.engine.helpers.ReusableList
 
-class Layout: DensityContext {
+class Layout : DensityContext {
     override var density: Float = 1f
-
-    val layers = Array(10) { ReusableList(::LayoutNode) }
+    val layers = mutableObjectListOf(ReusableList(::LayoutNode))
     var layer = 0
     var nodes: ReusableList<LayoutNode> = layers[0]
-    var currentNode: LayoutNode = RootNode // avoid null boxing
+    var currentNode: LayoutNode = RootNode
     var currentAnchor: LayoutNode = RootNode
     var viewportConstraints = Constraints()
     var contentConstraints = Constraints()
 
-    inline fun use(width: Int, height: Int, block: Layout.() -> Unit) {
-        layers.fastForEach { it.clear() }
-        layer = 0
-        nodes = layers[0]
-        currentNode = RootNode
-        viewportConstraints = Constraints(0, width, 0, height)
-        contentConstraints = viewportConstraints
-        block()
+    inline fun use(width: Int, height: Int, crossinline block: Layout.() -> Unit) {
+        reset(Constraints(0, width, 0, height))
+        layer(0, inheritConstraints = false) {
+            block()
+        }
         resolve()
     }
 
     inline fun layer(id: Int, inheritConstraints: Boolean, crossinline block: () -> Unit) {
+        ensureLayerCapacity(id)
         val currLayer = nodes
         val prevLayer = layer
         layer = id
@@ -114,6 +111,18 @@ class Layout: DensityContext {
         }
     }
 
+
+    @PublishedApi
+    internal fun reset(constraints: Constraints) {
+        layers.forEach { it.clear() }
+        RootNode.apply { // reset in case anything updated root node
+            reset()
+            interactionId = mix(-1, 0)
+        }
+        viewportConstraints = constraints
+        currentNode = RootNode
+    }
+
     /**
      * Converts relative positions to absolute ones.
      *
@@ -142,11 +151,16 @@ class Layout: DensityContext {
         }
     }
 
+    @PublishedApi
+    internal fun ensureLayerCapacity(size: Int) {
+        while (layers.size <= size) {
+            layers.add(ReusableList(::LayoutNode))
+        }
+    }
+
     companion object {
         val EmptyOnChildClosed = OnChildClosed { _, _ -> }
-        val RootNode = LayoutNode().apply {
-            interactionId = mix(-1, 0)
-        }
+        val RootNode = LayoutNode()
 
         fun mix(parent: Long, value: Long): Long {
             var h = parent xor (value * -0x61c8864680b583ebL)

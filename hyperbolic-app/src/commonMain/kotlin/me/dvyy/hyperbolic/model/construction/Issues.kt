@@ -1,37 +1,29 @@
 package me.dvyy.hyperbolic.model.construction
 
+import androidx.collection.ObjectList
+import androidx.collection.mutableObjectListOf
 import me.dvyy.hyperbolic.algebra.Interpreter
 import me.dvyy.hyperbolic.algebra.Token
 import me.dvyy.hyperbolic.algebra.TokenType
 
 abstract class Issues {
-    abstract val errors: List<MutableIssues.CodeError>
-    abstract val runtimeErrors: List<MutableIssues.CodeError>
+    abstract val errors: ObjectList<MutableIssues.CodeError>
+    //TODO warnings and suggestions
 
-    val hasIssues get() = errors.isNotEmpty() || runtimeErrors.isNotEmpty()
-
-    inline fun forEachError(block: (MutableIssues.CodeError) -> Unit) {
-        errors.forEach { block(it) }
-        runtimeErrors.forEach { block(it) }
-    }
-
+    val hasIssues get() = errors.isNotEmpty()
 }
 
 class MutableIssues : Issues() {
     data class CodeError(val token: Token, val message: String)
 
-    override val errors = mutableListOf<CodeError>()
-    override val runtimeErrors = mutableListOf<CodeError>()
+    override val errors = mutableObjectListOf<CodeError>()
 
 
     fun runtimeError(error: Interpreter.RuntimeError) {
-        //TODO print as error
-//        println("${error.message}\n[line ${error.token.line}]")
-        runtimeErrors += CodeError(error.token, error.message)
+        errors += CodeError(error.token, error.message)
     }
 
     fun error(line: Int, message: String?) {
-        //TODO
 //        parseError += CodeError(token, message)
     }
 

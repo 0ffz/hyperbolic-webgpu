@@ -1,7 +1,7 @@
 package me.dvyy.hyperbolic.ui.construction
 
 import me.dvyy.engine.core.Key
-import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.column
 import me.dvyy.engine.ui.components.foundation.popup
@@ -15,7 +15,6 @@ import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.Wrap
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.TextHelpers
-import me.dvyy.hyperbolic.model.construction.CodeCell
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
 
@@ -31,7 +30,7 @@ fun GUI.algebraLine(line: EvaluatedCell, onTextChanged: (String) -> Unit) = row 
         val start = TextHelpers.textWidth(annotated, font, fontSize, 0, cursorToken.start)
         val typed = cursorToken.lexeme
         val matches = buildList {
-            construction.functions.forEach { if (typed.isEmpty() || it.startsWith(typed)) add(it) }
+            construction.evaluated.globalNames.forEach { if (typed.isEmpty() || it.startsWith(typed)) add(it) }
         }
         if(matches.isEmpty()) return@row
         source.onKeyboardEvent { event ->

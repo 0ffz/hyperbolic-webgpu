@@ -1,6 +1,5 @@
 package me.dvyy.hyperbolic
 
-import korlibs.io.util.toStringDecimal
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.Key
 import me.dvyy.engine.core.Scene
@@ -11,7 +10,6 @@ import me.dvyy.engine.ui.components.foundation.Align
 import me.dvyy.engine.ui.components.foundation.column
 import me.dvyy.engine.ui.components.foundation.spacer
 import me.dvyy.engine.ui.components.foundation.surface
-import me.dvyy.engine.ui.components.foundation.text
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.render.UiRenderer
@@ -57,10 +55,10 @@ fun Scene.hyperbolicGeometryScene() {
 
         val t = Time.gameTime
         context(viewport, construction) {
-            ui.use(windowSize.x, windowSize.y) {
+            ui.use(windowSize.width, windowSize.height) {
                 constructionLabels(construction)
                 // Left sidebar
-                surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f, padding = 4.dp) {
+                surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
                     constructionPanel()
                 }
                 // Bottom toolbar
@@ -91,7 +89,7 @@ fun Scene.hyperbolicGeometryScene() {
             cameraUniforms.edit {
                 modelViewProjectionMatrix.write(viewport.viewProjectionMatrix)
                 invViewProjMat.write(viewport.viewProjectionInverse)
-                viewport(windowSize.x.toFloat(), windowSize.y.toFloat())
+                viewport(windowSize.width.toFloat(), windowSize.height.toFloat())
             }
         }
     }

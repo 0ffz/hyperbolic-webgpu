@@ -5,6 +5,7 @@ import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import me.dvyy.engine.core.*
+import me.dvyy.engine.core.resources.Size
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
@@ -155,7 +156,7 @@ fun main() {
                 canvas.width = width
                 canvas.height = height
             }
-            engine.resizeWindow(Vector2I(width, height))
+            engine.resizeWindow(Size.Fixed(width, height))
         }
         resizeCanvas()
         // Also fires when the browser zoom (and so devicePixelRatio) changes

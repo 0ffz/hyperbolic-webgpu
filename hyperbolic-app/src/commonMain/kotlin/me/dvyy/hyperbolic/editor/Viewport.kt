@@ -1,8 +1,8 @@
 package me.dvyy.hyperbolic.editor
 
-import korlibs.math.geom.Vector2I
 import me.dvyy.engine.math.*
-import me.dvyy.hyperbolic.model.geometry.*
+import me.dvyy.hyperbolic.model.geometry.Projection
+import me.dvyy.hyperbolic.model.geometry.Ray3
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import kotlin.math.PI
 import kotlin.math.cos
@@ -42,9 +42,9 @@ class Viewport {
         this.projection = projection
     }
 
-    fun update(windowSize: Vector2I) {
-        width = windowSize.x.toDouble()
-        height = windowSize.y.toDouble()
+    fun update(windowSize: me.dvyy.engine.core.resources.Size.Fixed) {
+        width = windowSize.width.toDouble()
+        height = windowSize.height.toDouble()
         when (projection) {
             Projection.Hyperboloid -> {
                 projectionMatrix = Mat4.perspective(fovY = 70.0 * PI / 180, aspect = aspect, near = 0.1, far = 100.0)

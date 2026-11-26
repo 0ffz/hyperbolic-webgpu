@@ -41,7 +41,7 @@ class GUI(
     var defaultFontSize = 24f
     var contentColor: Color = theme.onSurface
 
-    inline fun use(width: Int, height: Int, block: GUI.() -> Unit) {
+    inline fun use(width: Int, height: Int, crossinline block: GUI.() -> Unit) {
         if (!prepare()) return
         res.drawData.clear()
         drawCommands.clear()

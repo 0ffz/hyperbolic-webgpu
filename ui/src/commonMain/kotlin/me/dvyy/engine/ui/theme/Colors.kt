@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.theme
 
 object Colors {
     //TODO remove when migrating to custom Color class

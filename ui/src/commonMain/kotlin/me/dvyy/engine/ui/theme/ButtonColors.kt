@@ -2,7 +2,7 @@ package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
 
-class ButtonColors(
+data class ButtonColors(
     val containerColor: Color,
     val contentColor: Color,
     val disabledContainerColor: Color,

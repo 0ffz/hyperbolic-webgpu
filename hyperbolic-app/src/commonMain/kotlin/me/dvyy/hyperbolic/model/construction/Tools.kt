@@ -24,7 +24,7 @@ class Tools(
     fun pointNear(px: Vec2<Px>, radius: Double = 24.0): String? {
         var closest: String? = null
         var closestDist = radius
-        construction.forEach<HyperbolicPoint> { name, point ->
+        construction.forEach<HyperbolicPoint> { name, _, point ->
             val dist = viewport.hyperbolicToPx(point).distanceTo(px)
             if (dist <= closestDist) {
                 closest = name
@@ -54,7 +54,7 @@ class Tools(
                     var handle = pointNear(click)
                     var minDist = Double.MAX_VALUE
                     // Point near always takes priority, if none were found then find closest SDF
-                    if (handle == null) construction.forEach<Primitive> { name, constructed ->
+                    if (handle == null) construction.forEach<Primitive> { name, _, constructed ->
                         val dist = constructed.signedDistance(clickHyp)
                         if (abs(dist) < minDist && dist > -0.1f) { //TODO hardcoded constant
                             handle = name
@@ -96,7 +96,7 @@ class Tools(
                 Tool.Transform -> {
                     // TODO Create copy when selecting triangle
                     var triangle: String? = null
-                    construction.forEach<Primitive.Triangle> { name, constructed ->
+                    construction.forEach<Primitive.Triangle> { name, _, constructed ->
                         triangle = name
                     }
                     triangle ?: return@run

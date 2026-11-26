@@ -1,7 +1,5 @@
 package me.dvyy.engine.ui.theme
 
-import me.dvyy.engine.ui.hexColor
-
 fun Color(value: Long) = hexColor(value)
 
 val primaryLight = Color(0xFF32628D)

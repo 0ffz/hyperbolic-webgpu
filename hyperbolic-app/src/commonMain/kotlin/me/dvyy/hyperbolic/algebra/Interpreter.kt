@@ -2,7 +2,7 @@ package me.dvyy.hyperbolic.algebra
 
 import me.dvyy.hyperbolic.algebra.TokenType.*
 import me.dvyy.hyperbolic.model.construction.CellResult
-import me.dvyy.hyperbolic.model.construction.CodeCell
+import me.dvyy.hyperbolic.model.construction.Cell
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
 import me.dvyy.hyperbolic.model.construction.MutableIssues
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
@@ -17,7 +17,7 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 class Interpreter {
     val globals = Environment()
     private var environment = globals
-    fun interpretCell(cell: CodeCell): EvaluatedCell {
+    fun interpretCell(cell: Cell): EvaluatedCell {
         val runtimeIssues = MutableIssues()
         val statement = cell.stmt ?: return EvaluatedCell(cell, CellResult.Unit, runtimeIssues)
         val statements = listOf(statement)
@@ -30,8 +30,7 @@ class Interpreter {
                 is Stmt.Expression -> CellResult.Value(evaluate(last.expression))
                 is Stmt.Var -> {
                     execute(last)
-//                    CellResult.Assignment(last.name, last.initializer, environment[last.name])
-                    CellResult.Unit
+                    CellResult.Assignment(last.names.first(), last.initializer, environment[last.names.first()])
                 }
 
                 else -> {

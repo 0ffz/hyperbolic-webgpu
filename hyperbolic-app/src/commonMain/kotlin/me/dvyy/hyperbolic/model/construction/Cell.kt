@@ -6,7 +6,11 @@ import me.dvyy.engine.ui.text.buildAnnotatedString
 import me.dvyy.engine.ui.theme.ColorScheme
 import me.dvyy.hyperbolic.algebra.*
 
-data class CodeCell(val id: Int, val text: String) {
+data class Cell(
+    val id: Int,
+    val text: String,
+    val render: RenderOptions,
+) {
     val parsingText = if (text.endsWith(";")) text else "$text;"
     val issues: Issues
         field = MutableIssues()
@@ -15,13 +19,18 @@ data class CodeCell(val id: Int, val text: String) {
 }
 
 data class EvaluatedCell(
-    val cell: CodeCell,
+    val cell: Cell,
     val result: CellResult,
     val runtimeIssues: Issues,
 ) {
+    //TODO feels like this shouldn't be owned by this class, move to a viewmodel of sorts?
+    private var cachedTheme: ColorScheme? = null
+    private var cachedString: AnnotatedString? = null
 
-    var cachedTheme: ColorScheme? = null
-    var cachedString: AnnotatedString? = null
+    inline fun forEachError(block: (MutableIssues.CodeError) -> Unit) {
+        cell.issues.errors.forEach { block(it) }
+        runtimeIssues.errors.forEach { block(it) }
+    }
 
     fun annotatedString(
         theme: ColorScheme,
@@ -39,10 +48,7 @@ data class EvaluatedCell(
                 if (color != null) style(token.start, token.end, TextStyle(color = color))
             }
             // TODO color calls vs variable references differently, requires walking the parsed Stmt, would like some helpers to make it more clean first
-            cell.issues.forEachError { issue ->
-                style(issue.token.start, issue.token.end, TextStyle(underline = theme.error))
-            }
-            runtimeIssues.forEachError { issue ->
+            forEachError { issue ->
                 style(issue.token.start, issue.token.end, TextStyle(underline = theme.error))
             }
         }

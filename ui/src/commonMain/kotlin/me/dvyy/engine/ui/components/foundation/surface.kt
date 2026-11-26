@@ -2,7 +2,7 @@ package me.dvyy.engine.ui.components.foundation
 
 import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
-import me.dvyy.engine.ui.Colors
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.layout.*
 import kotlin.math.max

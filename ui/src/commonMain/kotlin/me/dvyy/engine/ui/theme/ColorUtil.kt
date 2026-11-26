@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
 import kotlin.math.pow

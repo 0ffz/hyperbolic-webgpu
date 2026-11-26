@@ -2,12 +2,20 @@ package me.dvyy.hyperbolic.model.construction
 
 import androidx.collection.mutableIntIntMapOf
 import androidx.collection.objectListOf
+import io.ygdrasil.webgpu.Color
 import kotlinx.collections.immutable.mutate
-import kotlinx.collections.immutable.persistentMapOf
+import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+
+data class RenderOptions(
+    val color: Color,
+    val borderWidth: Float = 2f,
+)
+
+data class ColoredPrimitive(val primitive: Primitive, val renderOpts: RenderOptions)
 
 /**
  * A construction of hyperbolic shapes. This allows creating shapes in terms of previously constructed shapes.
@@ -19,16 +27,40 @@ class Construction {
     var state = ConstructionState()
         internal set
 
-    var nameToPrimitiveMap = persistentMapOf<String, Primitive>()
     var evaluated = EvaluatedConstruction(state)
+        internal set
 
     val updateContext = UpdateContext()
 
+
+    val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul", "intersect") //TODO find these automatically
+
+    @PublishedApi
+    internal fun evaluate() {
+        evaluated = EvaluatedConstruction(state)
+//        val mutated = nameToPrimitiveMap.mutate { map ->
+//            map.clear()
+//            evaluated.interpreter.globals.getAll().forEach { (key, value) ->
+//                if (value is Primitive) map[key] = value
+//            }
+//        }
+//        nameToPrimitiveMap = mutated
+    }
+
+    inline fun update(update: UpdateContext.() -> Unit) {
+        try {
+            update(updateContext)
+        } finally {
+            evaluate()
+        }
+    }
+
     inner class UpdateContext() {
-        fun updateCell(cellId: Int, text: String): CodeCell? {
-            val newCell = CodeCell(cellId, text)
+        fun updateCell(cellId: Int, text: String? = null, render: RenderOptions? = null): Cell? {
+            val oldCell = state.cells[cellId]
+            val newCell = Cell(cellId, text ?: oldCell.text, render ?: oldCell.render)
             val index = state.idToIndex.getOrDefault(cellId, -1)
-            if(index == -1) return null
+            if (index == -1) return null
             val newList = state.cells.set(cellId, newCell)
             state = state.copy(cells = newList) // indices don't change since update doesn't reoder
             return newCell
@@ -38,7 +70,7 @@ class Construction {
             var nextId = state.nextCellId
             val newList = state.cells.mutate { list ->
                 text.forEach {
-                    list.add(CodeCell(nextId++, it))
+                    list.add(Cell(nextId++, it, RenderOptions(Tailwind.blue.s500)))
                 }
             }
             val newIndices = mutableIntIntMapOf()
@@ -46,7 +78,7 @@ class Construction {
             state = state.copy(cells = newList, idToIndex = newIndices, nextCellId = nextId)
         }
 
-        fun updateFreePoint(cell: CodeCell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): CodeCell? {
+        fun updateFreePoint(cell: Cell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): Cell? {
             val sorted = expressions.sortedBy { it.first.open.start }
             var shift = 0
             val new = StringBuilder(cell.text)
@@ -72,29 +104,9 @@ class Construction {
         }
 
         /** Removes [handle] along with every shape that (transitively) depends on it. */
-        fun remove(cell: CodeCell) {
+        fun remove(cell: Cell) {
             state = state.copy(cells = state.cells.remove(cell))
         }
-    }
-
-    inline fun update(update: UpdateContext.() -> Unit) {
-        try {
-            update(updateContext)
-        } finally {
-            evaluate()
-        }
-    }
-
-    val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul", "intersect") //TODO find these automatically
-    fun evaluate() {
-        evaluated = EvaluatedConstruction(state)
-        val mutated = nameToPrimitiveMap.mutate { map ->
-            map.clear()
-            evaluated.interpreter.globals.getAll().forEach { (key, value) ->
-                if (value is Primitive) map[key] = value
-            }
-        }
-        nameToPrimitiveMap = mutated
     }
 
     /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
@@ -102,7 +114,6 @@ class Construction {
     private val undoStack = ArrayDeque<ConstructionState>()
     private val redoStack = ArrayDeque<ConstructionState>()
 
-    val primitives = mutableListOf<Primitive>()
     val selectedPoints = mutableSetOf<String>()
 
     //TODO extend to any shape
@@ -114,10 +125,10 @@ class Construction {
         selectedPoints.clear()
     }
 
-    inline fun <reified T : Primitive> forEach(block: (name: String, primitive: T) -> Unit) {
-        for ((handle, primitive) in nameToPrimitiveMap) {
-            if (primitive is T) {
-                block(handle, primitive)
+    inline fun <reified T : Primitive> forEach(block: (name: String, color: RenderOptions, primitive: T) -> Unit) {
+        evaluated.primitives.forEach { (cell, result) ->
+            if (result is T) {
+                block((cell.result as CellResult.Assignment).name.lexeme, cell.cell.render, result)
             }
         }
     }
@@ -162,12 +173,6 @@ class Construction {
     fun build() {
         if (builtFor === state) return
         builtFor = state
-        primitives.clear()
-        primitives.add(Primitive.Background)
-        for ((_, entry) in nameToPrimitiveMap) {
-            val primitive = entry
-            primitives.add(primitive)
-        }
     }
 
     fun applyTransform(rootHandle: String, original: EvaluatedConstruction, lorentzMatrix: LorentzMatrix) {

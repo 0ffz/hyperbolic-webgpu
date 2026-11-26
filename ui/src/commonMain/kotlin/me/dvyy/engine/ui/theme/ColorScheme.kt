@@ -1,7 +1,6 @@
 package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
-import me.dvyy.engine.ui.Colors
 
 class ColorScheme(
     val primary: Color,

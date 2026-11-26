@@ -1,4 +1,4 @@
-package me.dvyy.engine.ui
+package me.dvyy.engine.ui.theme
 
 import io.ygdrasil.webgpu.Color
 
@@ -53,5 +53,20 @@ object Tailwind {
         val s800: Color = hexColor(s800)
         val s900: Color = hexColor(s900)
         val s950: Color = hexColor(s950)
+
+        fun tone(tone: Int) = when(tone) {
+            0 -> s50
+            1 -> s100
+            2 -> s200
+            3 -> s300
+            4 -> s400
+            5 -> s500
+            6 -> s600
+            7 -> s700
+            8 -> s800
+            9 -> s900
+            10 -> s950
+            else -> s500
+        }
     }
 }

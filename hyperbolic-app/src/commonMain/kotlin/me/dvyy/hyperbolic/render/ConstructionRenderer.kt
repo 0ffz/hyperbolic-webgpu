@@ -8,10 +8,13 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.structs.invoke
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.construction.RenderOptions
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
@@ -43,7 +46,12 @@ class ConstructionRenderer(
         primitiveData.clear()
         hyperbolicQuads.clear()
         hyperbolicQuads.edit { buffer ->
-            fun renderPrimitive(primitive: Primitive, name: String? = null) {
+            fun renderPrimitive(
+                primitive: Primitive,
+                options: RenderOptions,
+                name: String? = null,
+            ) {
+                if(options.color == Colors.transparent) return
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
@@ -78,8 +86,10 @@ class ConstructionRenderer(
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
-                                fill(theme.primaryContainer.copy(a = 0.1))
-                                outline(theme.primaryContainer)
+//                                fill(theme.primaryContainer.copy(a = 0.1))
+//                                outline(theme.primaryContainer)
+                                fill(options.color.copy(a=0.1))
+                                outline(options.color)
                             }
                         }
 
@@ -90,8 +100,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
                             style {
-                                fill(theme.onPrimaryContainer)
-                                outline(theme.onPrimaryContainer)
+                                fill(options.color.copy(a=0.1))
+                                outline(options.color)
                             }
                         }
 
@@ -112,8 +122,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO bound
                             style {
-                                fill(theme.primary.copy(a = 0.1))
-                                outline(theme.primary)
+                                fill(options.color.copy(a=0.1))
+                                outline(options.color)
                             }
                         }
 
@@ -124,22 +134,16 @@ class ConstructionRenderer(
                     }
                 }
             }
+            renderPrimitive(Primitive.Background, RenderOptions(Tailwind.black), null)
             // Render non hyperbolic points
-            construction.primitives.forEach {
-                if (it is HyperbolicPoint) return@forEach
-                renderPrimitive(it, null)
+            construction.forEach<Primitive> { name, opts, primitive ->
+                if (primitive is HyperbolicPoint) return@forEach
+                renderPrimitive(primitive, opts, null)
             }
             // Render hyperbolic points as overlay
-            construction.forEach<HyperbolicPoint> { name, primitive ->
-                renderPrimitive(primitive, name)
+            construction.forEach<HyperbolicPoint> { name, opts, primitive ->
+                renderPrimitive(primitive, opts, name)
             }
-
-            //TODO render other elements
-//            for(x in -10..10) {
-//                for (y in -10..10) {
-//                    renderPrimitive(HyperbolicPoint(x.toDouble(), y.toDouble()))
-//                }
-//            }
         }
     }
 

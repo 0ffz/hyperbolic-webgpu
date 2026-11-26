@@ -1,7 +1,7 @@
 package me.dvyy.hyperbolic.model.construction
 
-import korlibs.math.squared
-import me.dvyy.engine.math.cross
+import androidx.collection.ObjectList
+import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.math.times
 import me.dvyy.hyperbolic.algebra.Interpreter
 import me.dvyy.hyperbolic.algebra.nativeLoxCallable
@@ -11,10 +11,7 @@ import me.dvyy.hyperbolic.model.geometry.crossL
 import me.dvyy.hyperbolic.model.geometry.dotL
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-import kotlin.math.acosh
-import kotlin.math.cosh
-import kotlin.math.sinh
-import kotlin.math.sqrt
+import kotlin.math.*
 
 data class EvaluatedConstruction(
     val state: ConstructionState,
@@ -58,12 +55,13 @@ data class EvaluatedConstruction(
             define("intersect", nativeLoxCallable(2) {
                 val a = it[0]
                 val b = it[1]
-                when  {
+                when {
                     a is Primitive.Geodesic && b is Primitive.Geodesic -> {
                         val cross = (a.normal crossL b.normal)
                         val point = (-cross / sqrt(-cross.dotL(cross))).asHyperbolic()
                         point
                     }
+
                     a is Primitive.Geodesic && b is Primitive.Circle -> {
                         val coshR = cosh(b.radius)
                         val c = b.center
@@ -72,7 +70,7 @@ data class EvaluatedConstruction(
                         val cPrime = c.toVector() - (s * n)
                         val x = (cPrime / sqrt(1 + s * s))
                         val y = x crossL n
-                        val coshT = coshR / sqrt(1 + b.center.toVector().dotL(a.normal).squared())
+                        val coshT = coshR / sqrt(1 + b.center.toVector().dotL(a.normal).pow(2))
                         val t = acosh(coshT)
                         fun lambda(t: Double) = cosh(t) * x + sinh(t) * y
                         val point1 = lambda(-t).asHyperbolic()
@@ -85,15 +83,26 @@ data class EvaluatedConstruction(
             })
         }
     }
+
+    val globalNames = (interpreter.globals.getAll().map { it.key })
+
     val resolver = Resolver(interpreter).apply {
         state.cells.forEach { resolve(it) }
     }
-    val results: List<EvaluatedCell> = state.cells.map {
-//        try {
-        interpreter.interpretCell(it)
-//        } catch (e: Exception) {
-//            println(e.message)
-//            CellResult.Unit
-//        }
+    val results: ObjectList<EvaluatedCell>
+    val primitives: ObjectList<Pair<EvaluatedCell, Primitive>>
+
+    init {
+        val results = mutableObjectListOf<EvaluatedCell>()
+        val primitives = mutableObjectListOf<Pair<EvaluatedCell, Primitive>>()
+        state.cells.forEach {
+            val result = interpreter.interpretCell(it)
+            results += result
+            if (result.result is CellResult.Assignment && result.result.value is Primitive) {
+                primitives += result to result.result.value
+            }
+        }
+        this.results = results
+        this.primitives = primitives
     }
 }

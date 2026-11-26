@@ -1,9 +1,9 @@
 package me.dvyy.hyperbolic.ui.construction
 
-import korlibs.io.util.toStringDecimal
-import me.dvyy.engine.Time
-import me.dvyy.engine.ui.Colors
+import androidx.collection.objectListOf
+import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
 import me.dvyy.engine.ui.layout.Fill
@@ -13,7 +13,10 @@ import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
+import me.dvyy.hyperbolic.model.construction.RenderOptions
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.ui.horizontalDivider
 import me.dvyy.hyperbolic.ui.viewControls
 
@@ -34,26 +37,34 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
             construction.evaluated.results.forEach { cell ->
                 val (line, result, issues) = cell
                 column {
-                    surface(color = Colors.transparent, padding = 4.dp) {
-                        row(align = Align.Center, gap = 4.dp) {
-                            algebraLine(cell, onTextChanged = {
-                                construction.update {
-                                    updateCell(line.id, it)
+                    row(align = Align.Center, gap = 4.dp) {
+                        //TODO want to fill height of row
+                        surface(color = theme.surfaceContainerHigh, height = 48.dp, width = 48.dp, cornerRadius = 0f) {
+                            if (result is CellResult.Assignment && result.value is Primitive && result.value !is HyperbolicPoint) {
+                                box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) {
+                                    colorSelector(
+                                        color = line.render.color,
+                                        onChangeColor = {
+                                            construction.update { updateCell(line.id, render = RenderOptions(it)) }
+                                        }
+                                    )
                                 }
-                            })
-                            spacer(weight = 1f)
-                            button(onClick = { construction.update { remove(cell.cell) } }, colors = theme.iconButton) { text(Lucide.X.toString()) }
+                            }
                         }
+                        algebraLine(cell, onTextChanged = {
+                            construction.update {
+                                updateCell(line.id, text = it)
+                            }
+                        })
+                        spacer(weight = 1f)
+                        button(onClick = { construction.update { remove(cell.cell) } }, colors = theme.iconButton) { text(Lucide.X.toString()) }
                     }
                     if (line.issues.hasIssues || issues.hasIssues) {
                         // TODO should really show these on hover instead since there can be quite a lot of text
                         provideTextStyle(TextStyle(font = fonts.default, fontSize = 18f)) {
                             surface(color = theme.errorContainer, contentColor = theme.onErrorContainer, padding = 4.dp, width = Fill, borderPx = 0f) {
                                 column {
-                                    line.issues.forEachError {
-                                        text(it.message)
-                                    }
-                                    issues.forEachError {
+                                    cell.forEachError {
                                         text(it.message)
                                     }
                                 }
@@ -93,4 +104,43 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
     }
 }
 
+private var tone = 5
+private val colors = objectListOf(
+    Tailwind.red,
+    Tailwind.orange,
+    Tailwind.yellow,
+    Tailwind.emerald,
+    Tailwind.blue,
+    Tailwind.violet,
+    Tailwind.zinc,
+)
 
+private inline fun GUI.colorSelector(color: Color, crossinline onChangeColor: (Color) -> Unit) {
+    surface(color = color, width = 40.dp, height = 40.dp) {
+        val source = interactions.source()
+        if (source.clicked) source.focused = !source.focused //TODO reuse this kind of popup element
+        if (source.focused) popup(inheritConstraints = false) {
+            surface(color = theme.surfaceContainer, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4.dp) {
+                column(gap = 4.dp) {
+                    row(gap = 4.dp) {
+                        colors.forEach {
+                            button(onClick = { onChangeColor(it.tone(tone)) }, width = 40.dp, height = 40.dp, colors = theme.primaryButton.copy(containerColor = it.tone(tone))) { }
+                        }
+                    }
+                    row(gap = 4.dp) {
+                        //TODO int slider element
+                        button(onClick = { tone = 3 }) { text("300") }
+                        button(onClick = { tone = 4 }) { text("400") }
+                        button(onClick = { tone = 5 }) { text("500") }
+                        button(onClick = { tone = 6 }) { text("600") }
+                        button(onClick = { tone = 7 }) { text("700") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun Double.toStringDecimal(decimalPlaces: Int, skipTrailingZeros: Boolean = false): String {
+    return this.toString()
+}

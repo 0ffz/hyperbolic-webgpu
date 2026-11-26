@@ -1,8 +1,8 @@
 import ffi.LibraryLoader
 import io.ygdrasil.webgpu.glfwContextRenderer
-import korlibs.math.geom.Vector2I
 import kotlinx.coroutines.runBlocking
 import me.dvyy.engine.core.*
+import me.dvyy.engine.core.resources.Size
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.hyperbolic.hyperbolicGeometryScene
@@ -90,7 +90,7 @@ fun main() {
 
         val engine = Engine(glfwContext.wgpuContext, glfwInputState)
 
-        engine.resizeWindow(Vector2I(glfwContext.wgpuContext.renderingContext.width.toInt(), glfwContext.wgpuContext.renderingContext.height.toInt()))
+        engine.resizeWindow(Size.Fixed(glfwContext.wgpuContext.renderingContext.width.toInt(), glfwContext.wgpuContext.renderingContext.height.toInt()))
         // Handle inputs
         glfwSetMouseButtonCallback(glfwContext.windowHandler) { _, button, action, modifiers -> glfwInputState.onMouseButton(button, action) }
         glfwSetCursorPosCallback(glfwContext.windowHandler) { _, x, y -> glfwInputState.onMouseMove(x, y) }
@@ -114,7 +114,7 @@ fun main() {
 //                    alphaMode = CompositeAlphaMode.Opaque
 //                )
 //            )
-            engine.resizeWindow(Vector2I(wgpuContext.renderingContext.width.toInt(), wgpuContext.renderingContext.height.toInt()))
+            engine.resizeWindow(Size.Fixed(wgpuContext.renderingContext.width.toInt(), wgpuContext.renderingContext.height.toInt()))
         }
 
         engine.scene(Scene::hyperbolicGeometryScene)

@@ -6,22 +6,22 @@ import me.dvyy.hyperbolic.algebra.Stmt
 import me.dvyy.hyperbolic.algebra.Token
 
 class Resolver(val interpreter: Interpreter) {
-    val assignments = mutableMapOf<String, CodeCell>()
+    val assignments = mutableMapOf<String, Cell>()
 //    val freePoints  = mutableMapOf<String, FreePoint>()
 
-    fun cellFor(name: Token): CodeCell? {
+    fun cellFor(name: Token): Cell? {
         return assignments[name.lexeme]
     }
 
-    fun freePoints(cell: CodeCell): Set<Pair<CodeCell, Expr.Tuple>> {
+    fun freePoints(cell: Cell): Set<Pair<Cell, Expr.Tuple>> {
         val stmt = cell.stmt as? Stmt.Var ?: return setOf()
         return freePoints(cell, stmt.initializer ?: return setOf())
     }
 
     private fun freePoints(
-        cell: CodeCell,
+        cell: Cell,
         expr: Expr,
-    ): Set<Pair<CodeCell, Expr.Tuple>> {
+    ): Set<Pair<Cell, Expr.Tuple>> {
         return when (expr) {
             // Base case: a free point is a tuple of two numbers
             is Expr.Tuple if expr.elements.size == 2 && isNumber(expr.elements[0]) && isNumber(expr.elements[1]) -> {
@@ -45,7 +45,7 @@ class Resolver(val interpreter: Interpreter) {
 
     fun isNumber(expr: Expr): Boolean = (expr is Expr.Literal && expr.value is Double) || (expr is Expr.Unary && isNumber(expr.right))
 
-    fun resolve(cell: CodeCell) {
+    fun resolve(cell: Cell) {
         when (val stmt = cell.stmt) {
             is Stmt.Var -> {
                 stmt.names.forEach {

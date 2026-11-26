@@ -1,12 +1,12 @@
 package me.dvyy.engine.core
 
 import io.ygdrasil.webgpu.*
-import korlibs.math.geom.Vector2I
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.coroutines.TriggeredCoroutineDispatcher
 import me.dvyy.engine.core.resources.GPUResourceManager
+import me.dvyy.engine.core.resources.Size
 import me.dvyy.engine.core.resources.TextureHandle
 import me.dvyy.engine.core.resources.srgbVariant
 import kotlin.coroutines.CoroutineContext
@@ -62,11 +62,11 @@ class Engine(
         return SceneHandle(scenes.lastIndex.toLong()) //TODO generations
     }
 
-    var windowSize: Vector2I = Vector2I.ZERO //TODO single source of truth for this is lower down
+    var windowSize: Size.Fixed = Size.Fixed(0, 0) //TODO single source of truth for this is lower down
         private set
 
-    fun resizeWindow(size: Vector2I) { // TODO not sure if this can be called off thread, maybe resize in update loop?
-        if (size.x <= 0 || size.y <= 0) return // Ignore minimization
+    fun resizeWindow(size: Size.Fixed) { // TODO not sure if this can be called off thread, maybe resize in update loop?
+        if (size.width <= 0 || size.height <= 0) return // Ignore minimization
 //        val wgpuContext = glfwContext.wgpuContext
         configureSurface(CompositeAlphaMode.Opaque)
         windowSize = size
@@ -110,7 +110,7 @@ class Engine(
 }
 
 data class FrameContext(
-    val windowSize: Vector2I,
+    val windowSize: Size.Fixed,
     val frame: Int,
 )
 

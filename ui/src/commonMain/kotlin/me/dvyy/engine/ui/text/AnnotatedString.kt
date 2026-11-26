@@ -8,6 +8,7 @@ import androidx.collection.objectListOf
 
 data class StyleRun(val start: Int, val end: Int, val style: TextStyle)
 
+@ConsistentCopyVisibility
 data class AnnotatedString internal constructor(val text: String, val runs: ObjectList<StyleRun>) {
     val length get() = text.length
 }
