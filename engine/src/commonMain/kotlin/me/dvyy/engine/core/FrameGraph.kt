@@ -4,6 +4,7 @@ import io.ygdrasil.webgpu.*
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.ResolvedTexture
 import me.dvyy.engine.core.resources.ResourceOwner
+import me.dvyy.engine.core.resources.srgbVariant
 import me.dvyy.engine.core.resources.unaryPlus
 import me.dvyy.engine.helpers.encodeCommand
 import me.dvyy.engine.helpers.renderPass
@@ -99,7 +100,9 @@ class FrameGraph(
         // Note: If two passes use the same virtual resource, we currently assume this implies potential reads or writes to it.
         //       Thus, this defines our lifetime, i.e. a virtual resource *always* references a single physical resource in a frame,
         //       but a physical resource may be referenced by multiple virtual resources if the graph figures out aliasing is possible.
-        resolvedSwapchain = swapchainImage.let { ResolvedTexture(it, it.createView()) }
+        // Render through an sRGB view so linear shader output gets encoded for display (see Engine.configureSurface)
+        val swapchainFormat = swapchainImage.format.srgbVariant()
+        resolvedSwapchain = swapchainImage.let { ResolvedTexture(it, it.createView(TextureViewDescriptor(format = swapchainFormat)), swapchainFormat) }
         if (prevWindowSize != windowSize) {
             resolvedDepth?.view?.close()
             resolvedDepth?.texture?.close()

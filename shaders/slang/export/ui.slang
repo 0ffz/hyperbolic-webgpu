@@ -71,40 +71,31 @@ VertexOutput vertexMain(uint instanceId: SV_InstanceID, uint idx: SV_VertexID) {
 
 [shader("fragment")]
 float4 fragmentMain(VertexOutput input) : SV_Target {
+    // IMPORTANT: Sample() and fwidth() need derivatives, which WebGPU only allows in uniform control flow, i.e. not
+    // inside a branch on a per-fragment value like atlasUV. So do all derivative work for both paths up front and
+    // only branch afterwards (naga/wgpu on desktop doesn't enforce this, Chrome's Tint does).
+    float4 msdf = material.texture.Sample(material.sampler, input.atlasUV);
+    let pxRange = 8; // TODO hardcoded, switch to uniform defined in the MSDF json file
+    float range = screenPxRange(input.atlasUV, pxRange);
+
+    float2 halfSize = input.rect.zw * 0.5;
+    float2 center = input.rect.xy + halfSize;
+    float2 p = input.position.xy - center;
+    float radius = min(input.cornerRadius, min(halfSize.x, halfSize.y));
+    float d = roundedBoxSDF(p, halfSize, radius);
+    float aa = max(fwidth(d), 1e-5);
+
     // Render primitives
     if (input.atlasUV.equals(float2(0, 0))) {
-        float2 halfSize = input.rect.zw * 0.5;
-        float2 center = input.rect.xy + halfSize;
-        float2 p = input.position.xy - center;
-        float radius = min(input.cornerRadius, min(halfSize.x, halfSize.y));
-        float d = roundedBoxSDF(p, halfSize, radius);
-        float aa = max(fwidth(d), 1e-5);
         float outer = saturate(0.5 - d / aa); // whole shape
         float inner = saturate(0.5 - (d + input.borderWidth) / aa);
-        // float4 fill = float4(input.color.rgb * input.color.a, input.color.a);
-        // float4 border = float4(input.borderColor.rgb * input.borderColor.a, input.borderColor.a);
-        // return lerp(border, fill, inner) * outer;
-        float4 fill = input.color;
-        float4 border = input.borderColor;
-        float4 col = lerp(border, fill, inner);
+        float4 col = lerp(input.borderColor, input.color, inner);
         return float4(col.rgb, col.a * outer);
-        // float4 color = input.color;
-        // color.a *= alpha;
-        // return color;
     }
 
     // Render text with MSDF sampling
-    float4 msdf = material.texture.Sample(material.sampler, input.atlasUV);
     float sd = median(msdf.rgb);
-    // float screenPxDistance = 8 * (sd - 0.5); // TODO the 8 is hardcoded right now, switch to uniform defined in MSDF json file
-    // float opacity = clamp(screenPxDistance + 0.5, 0, 1);
-    // float4 bgColor = float4(input.color.rgb, 0);
-    // float4 fgColor = input.color;
-    // return lerp(bgColor, fgColor, opacity);
-    let pxRange = 8;
-    float range = screenPxRange(input.atlasUV, pxRange);
     float opacity = saturate(range * (sd - 0.5) + 0.5);
-    // opacity = pow(opacity, 2.2)
     return float4(input.color.rgb, input.color.a * opacity);
 }
 

@@ -8,6 +8,7 @@ import me.dvyy.engine.Time
 import me.dvyy.engine.core.coroutines.TriggeredCoroutineDispatcher
 import me.dvyy.engine.core.resources.GPUResourceManager
 import me.dvyy.engine.core.resources.TextureHandle
+import me.dvyy.engine.core.resources.srgbVariant
 import kotlin.coroutines.CoroutineContext
 import kotlin.jvm.JvmInline
 
@@ -29,17 +30,30 @@ class Engine(
 
 
     init {
-        with(wgpuContext) {
-            val alphaMode = CompositeAlphaMode.Inherit.takeIf { surface.supportedAlphaMode.contains(it) } ?: CompositeAlphaMode.Opaque
-            surface.configure(
-                SurfaceConfiguration(
-                    device = device,
-                    format = renderingContext.textureFormat,
-                    usage = setOf(GPUTextureUsage.RenderAttachment),
-                    alphaMode = alphaMode
-                )
+        val alphaMode = CompositeAlphaMode.Inherit.takeIf { wgpuContext.surface.supportedAlphaMode.contains(it) } ?: CompositeAlphaMode.Opaque
+        configureSurface(alphaMode)
+    }
+
+    /**
+     * Shaders output linear colors, which need an sRGB swapchain (view) to display correctly.
+     *
+     * - Desktop: wgpu usually offers an `-srgb` surface format first, so [srgbVariant] is a no-op.
+     *   (wgpu4k's native surface ignores `viewFormats`, so a non-sRGB desktop surface would fail on the view.)
+     * - Browser: canvases only accept `bgra8unorm`/`rgba8unorm`, but can allow an `-srgb` view via `viewFormats`,
+     *   which [FrameGraph.compile] then creates.
+     */
+    private fun configureSurface(alphaMode: CompositeAlphaMode) {
+        val format = wgpuContext.renderingContext.textureFormat
+        val viewFormat = format.srgbVariant()
+        wgpuContext.surface.configure(
+            SurfaceConfiguration(
+                device = wgpuContext.device,
+                format = format,
+                usage = setOf(GPUTextureUsage.RenderAttachment),
+                viewFormats = if (viewFormat != format) setOf(viewFormat) else emptySet(),
+                alphaMode = alphaMode
             )
-        }
+        )
     }
 
     fun scene(builder: Scene.() -> Unit): SceneHandle {
@@ -54,14 +68,7 @@ class Engine(
     fun resizeWindow(size: Vector2I) { // TODO not sure if this can be called off thread, maybe resize in update loop?
         if (size.x <= 0 || size.y <= 0) return // Ignore minimization
 //        val wgpuContext = glfwContext.wgpuContext
-        wgpuContext.surface.configure(
-            SurfaceConfiguration(
-                device = wgpuContext.device,
-                format = wgpuContext.renderingContext.textureFormat,
-                usage = setOf(GPUTextureUsage.RenderAttachment),
-                alphaMode = CompositeAlphaMode.Opaque
-            )
-        )
+        configureSurface(CompositeAlphaMode.Opaque)
         windowSize = size
     }
 
