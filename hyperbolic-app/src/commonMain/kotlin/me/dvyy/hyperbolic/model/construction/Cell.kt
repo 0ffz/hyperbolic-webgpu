@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.model.construction
 
+import androidx.collection.ObjectList
 import me.dvyy.engine.ui.text.AnnotatedString
 import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.text.buildAnnotatedString
@@ -58,8 +59,9 @@ data class EvaluatedCell(
     }
 }
 
+data class Assignment(val name: Token, val init: Expr?, val value: Any?)
 sealed interface CellResult {
-    data class Assignment(val name: Token, val init: Expr?, val value: Any?) : CellResult
+    data class Assignments(val assignments: ObjectList<Assignment>) : CellResult
     data class Value(val value: Any?) : CellResult
     object Unit : CellResult
 }

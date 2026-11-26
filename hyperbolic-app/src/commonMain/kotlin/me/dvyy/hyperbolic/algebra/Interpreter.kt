@@ -1,6 +1,8 @@
 package me.dvyy.hyperbolic.algebra
 
+import androidx.collection.MutableObjectList
 import me.dvyy.hyperbolic.algebra.TokenType.*
+import me.dvyy.hyperbolic.model.construction.Assignment
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Cell
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
@@ -30,7 +32,12 @@ class Interpreter {
                 is Stmt.Expression -> CellResult.Value(evaluate(last.expression))
                 is Stmt.Var -> {
                     execute(last)
-                    CellResult.Assignment(last.names.first(), last.initializer, environment[last.names.first()])
+                    val list = MutableObjectList<Assignment>().apply {
+                        last.names.forEach {
+                            add(Assignment(it, last.initializer, environment[it]))
+                        }
+                    }
+                    CellResult.Assignments(list)
                 }
 
                 else -> {

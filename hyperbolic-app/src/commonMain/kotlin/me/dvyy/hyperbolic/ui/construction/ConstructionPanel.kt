@@ -40,7 +40,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                     row(align = Align.Center, gap = 4.dp) {
                         //TODO want to fill height of row
                         surface(color = theme.surfaceContainerHigh, height = 48.dp, width = 48.dp, cornerRadius = 0f) {
-                            if (result is CellResult.Assignment && result.value is Primitive && result.value !is HyperbolicPoint) {
+                            if (result is CellResult.Assignments && result.assignments.any { it.value is Primitive && it.value !is HyperbolicPoint }) {
                                 box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) {
                                     colorSelector(
                                         color = line.render.color,
@@ -92,7 +92,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                         }
 
                         CellResult.Unit -> {}
-                        is CellResult.Assignment -> {}
+                        is CellResult.Assignments -> {}
                     }
 
                 }

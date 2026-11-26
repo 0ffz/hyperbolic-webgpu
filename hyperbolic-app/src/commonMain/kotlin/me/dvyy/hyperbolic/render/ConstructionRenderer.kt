@@ -52,6 +52,7 @@ class ConstructionRenderer(
                 name: String? = null,
             ) {
                 if(options.color == Colors.transparent) return
+                val selected = name in construction.selectedPoints
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
@@ -88,8 +89,8 @@ class ConstructionRenderer(
                             style {
 //                                fill(theme.primaryContainer.copy(a = 0.1))
 //                                outline(theme.primaryContainer)
-                                fill(options.color.copy(a=0.1))
-                                outline(options.color)
+                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
+                                outline(if (selected) theme.primary else options.color)
                             }
                         }
 
@@ -100,8 +101,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
                             style {
-                                fill(options.color.copy(a=0.1))
-                                outline(options.color)
+                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
+                                outline(if (selected) theme.primary else options.color)
                             }
                         }
 
@@ -122,8 +123,8 @@ class ConstructionRenderer(
                             }.offset
                             rect(-1f, -1f, 2f, 2f) //TODO bound
                             style {
-                                fill(options.color.copy(a=0.1))
-                                outline(options.color)
+                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
+                                outline(if (selected) theme.primary else options.color)
                             }
                         }
 
@@ -138,7 +139,7 @@ class ConstructionRenderer(
             // Render non hyperbolic points
             construction.forEach<Primitive> { name, opts, primitive ->
                 if (primitive is HyperbolicPoint) return@forEach
-                renderPrimitive(primitive, opts, null)
+                renderPrimitive(primitive, opts, name)
             }
             // Render hyperbolic points as overlay
             construction.forEach<HyperbolicPoint> { name, opts, primitive ->

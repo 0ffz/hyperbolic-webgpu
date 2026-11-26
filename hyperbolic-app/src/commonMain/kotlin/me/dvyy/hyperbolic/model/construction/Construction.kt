@@ -126,10 +126,8 @@ class Construction {
     }
 
     inline fun <reified T : Primitive> forEach(block: (name: String, color: RenderOptions, primitive: T) -> Unit) {
-        evaluated.primitives.forEach { (cell, result) ->
-            if (result is T) {
-                block((cell.result as CellResult.Assignment).name.lexeme, cell.cell.render, result)
-            }
+        evaluated.primitives.forEach {
+            if (it.primitive is T) block(it.name, it.renderOptions, it.primitive)
         }
     }
 

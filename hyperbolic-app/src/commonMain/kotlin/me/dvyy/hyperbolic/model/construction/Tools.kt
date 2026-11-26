@@ -62,8 +62,14 @@ class Tools(
                         }
                     }
                     //TODO handle drag of entire plane when no shape found
-                    if (handle == null) return@run
+                    if (handle == null) {
+                        construction.deselectAll()
+                        return@run
+                    }
                     val originalState = construction.evaluated
+                    // TODO if shift clicking, don't deselect
+                    if(handle !in construction.selectedPoints) construction.deselectAll()
+                    construction.select(handle)
                     dragCallback = callback@{ pos ->
                         val transformation = LorentzMatrix.translation(dragStartLocation, pos)
                         //TODO transforms
