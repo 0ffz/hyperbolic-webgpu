@@ -8,6 +8,12 @@
 // reads "Guide 2.1" and can't be mistaken for the notes' Section 2.1.
 
 #let parts = (
+  introduction: (
+    title: "Introduction",
+    heading-numbering: "1.1",
+    supplement: [Intro],
+    files: ("intro.typ",),
+  ),
   // For students using the app.
   usage: (
     title: "Usage",
@@ -28,9 +34,9 @@
   ),
   // Exploring hyperbolic geometry with the app, for learners and as a reference for teachers.
   guide: (
-    title: "Guide",
+    title: "The Hyperbolic Plane",
     heading-numbering: "1.1",
-    supplement: [Guide §],
+    supplement: [Materials §],
     files: (
       "guide/introduction.typ",
       "guide/models.typ",
