@@ -26,7 +26,7 @@ fun GUI.algebraLine(line: EvaluatedCell, onTextChanged: (String) -> Unit) = row 
     val annotated = line.annotatedString(theme)
     basicTextField(annotated, height = Wrap.atLeast(40.dp), width = Fill, onTextChanged = onTextChanged)
     val cursorToken = line.cell.tokens.firstOrNull { FocusedTextFieldState.cursorLocation in it.start..it.end }
-    if (source.focused && cursorToken != null && cursorToken.lexeme !in construction.functions) {
+    if (source.focused && cursorToken != null && cursorToken.lexeme !in construction.evaluated.globalNames) {
         val start = TextHelpers.textWidth(annotated, font, fontSize, 0, cursorToken.start)
         val typed = cursorToken.lexeme
         val matches = buildList {

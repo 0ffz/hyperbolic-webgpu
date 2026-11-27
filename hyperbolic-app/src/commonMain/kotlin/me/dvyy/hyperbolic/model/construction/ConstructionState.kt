@@ -15,4 +15,7 @@ data class ConstructionState(
     val nextCellId: Int = 0,
     val nextPoint: Char = 'A',
     val nextTriangle: Char = 'a',
-)
+) {
+    operator fun get(id: Int) = cells[idToIndex[id]]
+    operator fun set(id: Int, value: Cell) = cells.set(idToIndex[id], value)
+}

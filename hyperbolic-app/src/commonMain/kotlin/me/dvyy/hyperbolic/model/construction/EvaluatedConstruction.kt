@@ -11,6 +11,7 @@ import me.dvyy.hyperbolic.model.geometry.crossL
 import me.dvyy.hyperbolic.model.geometry.dotL
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.model.primitive.isometry
 import kotlin.math.*
 
 data class EvaluatedConstruction(
@@ -81,10 +82,18 @@ data class EvaluatedConstruction(
                     else -> error("Unsupported types")
                 }
             })
+            define("reflect", nativeLoxCallable(2) {
+                val line = it[0] as Primitive.Geodesic
+                val shape = it[1] as Primitive
+                fun reflect(line: Primitive.Geodesic, point: HyperbolicPoint): HyperbolicPoint {
+                    val dot = point.toVector().dotL(line.normal)
+                    return (point.toVector() - 2 * dot * line.normal).asHyperbolic()
+                }
+                isometry(shape) { reflect(line, it) }
+            })
         }
     }
 
-    val globalNames = (interpreter.globals.getAll().map { it.key })
 
     val resolver = Resolver(interpreter).apply {
         state.cells.forEach { resolve(it) }
@@ -113,4 +122,5 @@ data class EvaluatedConstruction(
         this.results = results
         this.primitives = primitives
     }
+    val globalNames = (interpreter.globals.getAll().map { it.key })
 }

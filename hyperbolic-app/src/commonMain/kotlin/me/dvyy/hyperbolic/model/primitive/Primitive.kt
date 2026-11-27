@@ -55,3 +55,11 @@ sealed interface Primitive {
 /** Signed hyperbolic distance from [point] to the geodesic whose (Lorentzian unit, space-like) plane normal is [normal]. */
 fun distanceToLine(point: HyperbolicPoint, normal: Vec3<Lorentz>): Double =
     asinh(point.toVector().dotL(normal))
+
+inline fun isometry(shape: Primitive, definition: (HyperbolicPoint) -> HyperbolicPoint): Primitive = when(shape) {
+    is HyperbolicPoint -> definition(shape)
+    is Primitive.Circle -> Primitive.Circle(definition(shape.center), shape.radius)
+    is Primitive.Triangle -> Primitive.Triangle(definition(shape.a), definition(shape.b), definition(shape.c))
+    is Primitive.Geodesic -> Primitive.Geodesic(definition(shape.a), definition(shape.b))
+    else -> error("Unsupported shape")
+}

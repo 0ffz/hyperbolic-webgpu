@@ -1,21 +1,12 @@
 package me.dvyy.hyperbolic.model.construction
 
 import androidx.collection.mutableIntIntMapOf
-import androidx.collection.objectListOf
-import io.ygdrasil.webgpu.Color
 import kotlinx.collections.immutable.mutate
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
-
-data class RenderOptions(
-    val color: Color,
-    val borderWidth: Float = 2f,
-)
-
-data class ColoredPrimitive(val primitive: Primitive, val renderOpts: RenderOptions)
 
 /**
  * A construction of hyperbolic shapes. This allows creating shapes in terms of previously constructed shapes.
@@ -31,20 +22,17 @@ class Construction {
         internal set
 
     val updateContext = UpdateContext()
+    val selectedPoints = mutableSetOf<String>()
 
+    /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
+    private var committed = state
+    private val undoStack = ArrayDeque<ConstructionState>()
+    private val redoStack = ArrayDeque<ConstructionState>()
 
-    val functions = objectListOf("line", "midpoint", "triangle", "circle", "boost", "mul", "intersect") //TODO find these automatically
 
     @PublishedApi
     internal fun evaluate() {
         evaluated = EvaluatedConstruction(state)
-//        val mutated = nameToPrimitiveMap.mutate { map ->
-//            map.clear()
-//            evaluated.interpreter.globals.getAll().forEach { (key, value) ->
-//                if (value is Primitive) map[key] = value
-//            }
-//        }
-//        nameToPrimitiveMap = mutated
     }
 
     inline fun update(update: UpdateContext.() -> Unit) {
@@ -55,13 +43,13 @@ class Construction {
         }
     }
 
-    inner class UpdateContext() {
+    inner class UpdateContext {
         fun updateCell(cellId: Int, text: String? = null, render: RenderOptions? = null): Cell? {
-            val oldCell = state.cells[cellId]
-            val newCell = Cell(cellId, text ?: oldCell.text, render ?: oldCell.render)
+            val oldCell = state[cellId]
             val index = state.idToIndex.getOrDefault(cellId, -1)
+            val newCell = Cell(cellId, text ?: oldCell.text, render ?: oldCell.render)
             if (index == -1) return null
-            val newList = state.cells.set(cellId, newCell)
+            val newList = state.set(cellId, newCell)
             state = state.copy(cells = newList) // indices don't change since update doesn't reoder
             return newCell
         }
@@ -75,7 +63,7 @@ class Construction {
             }
             val newIndices = mutableIntIntMapOf()
             newList.forEachIndexed { index, cell -> newIndices[cell.id] = index }
-            state = state.copy(cells = newList, idToIndex = newIndices, nextCellId = nextId)
+            state = state.copy(cells = newList, idToIndex = newIndices, nextCellId = nextId + 1)
         }
 
         fun updateFreePoint(cell: Cell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): Cell? {
@@ -105,16 +93,13 @@ class Construction {
 
         /** Removes [handle] along with every shape that (transitively) depends on it. */
         fun remove(cell: Cell) {
-            state = state.copy(cells = state.cells.remove(cell))
+            val newList = state.cells.remove(cell)
+            val newIndices = mutableIntIntMapOf()
+            // TODO type safety, this should really be calculated within the cell state
+            newList.forEachIndexed { index, cell -> newIndices[cell.id] = index }
+            state = state.copy(cells = newList, idToIndex = newIndices)
         }
     }
-
-    /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
-    private var committed = state
-    private val undoStack = ArrayDeque<ConstructionState>()
-    private val redoStack = ArrayDeque<ConstructionState>()
-
-    val selectedPoints = mutableSetOf<String>()
 
     //TODO extend to any shape
     fun select(point: String) {

@@ -65,7 +65,7 @@ fun Scene.hyperbolicGeometryScene() {
                 // TODO box layout to place this more nicely
                 column(width = Fill, align = Align.Center) {
                     spacer(weight = 1f)
-                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it })
+                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
                     spacer(height = 4.dp)
                 }
             }

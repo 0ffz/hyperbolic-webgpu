@@ -1,9 +1,9 @@
 package me.dvyy.hyperbolic.model.geometry
 
-import me.dvyy.engine.math.*
-import me.dvyy.generated.shaders.Circle
+import me.dvyy.engine.math.Mat3
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.model.primitive.isometry
 import kotlin.jvm.JvmInline
 import kotlin.math.cos
 import kotlin.math.cosh
@@ -32,14 +32,7 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
         return matrix.times(point.toVector()).asHyperbolic()
     }
 
-    operator fun times(shape: Primitive): Primitive = when(shape) {
-        is HyperbolicPoint -> this * shape
-        Primitive.Background -> TODO()
-        is Primitive.Circle -> Primitive.Circle(this * shape.center, shape.radius)
-        is Primitive.Geodesic -> Primitive.Geodesic(this * shape.a, this * shape.b)
-        is Primitive.Isomorphism -> TODO()
-        is Primitive.Triangle -> Primitive.Triangle(this * shape.a, this * shape.b, this * shape.c)
-    }
+    operator fun times(shape: Primitive): Primitive = isometry(shape) { this * it }
 
     companion object {
         private val J = Mat3.diagonal<Lorentz>(1.0, 1.0, -1.0)
