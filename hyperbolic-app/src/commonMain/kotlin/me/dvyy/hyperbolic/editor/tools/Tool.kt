@@ -12,6 +12,7 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Midpoint(Lucide.CircleDot, "Midpoint"),
     Line(Lucide.Spline, "Line"),
     Triangle(Lucide.TriangleRight, "Triangle"),
+    Reflect(Lucide.MirrorRectangular, "Reflect"),
     Transform(Lucide.Move3D, "Transform"),
     CircleThroughPoints(Lucide.Circle, "Circle points"),
     Intersect(Lucide.SquaresIntersect, "Intersection");
@@ -22,6 +23,7 @@ enum class Tool(val icon: LucideIcon, val label: String) {
             Point to objectListOf(Midpoint),
             Line to objectListOf(),
             Triangle to objectListOf(),
+            Reflect to objectListOf(),
             Transform to objectListOf(),
             CircleThroughPoints to objectListOf(),
             Intersect to objectListOf(),

@@ -3,17 +3,18 @@ package me.dvyy.hyperbolic.ui.construction
 import androidx.collection.objectListOf
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.components.system.intSlider
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
+import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.RenderOptions
+import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -45,7 +46,7 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                                     colorSelector(
                                         color = line.render.color,
                                         onChangeColor = {
-                                            construction.update { updateCell(line.id, render = RenderOptions(it)) }
+                                            construction.update { updateCell(line.id, render = DisplayOptions(it)) }
                                         }
                                     )
                                 }
@@ -128,12 +129,13 @@ private inline fun GUI.colorSelector(color: Color, crossinline onChangeColor: (C
                         }
                     }
                     row(gap = 4.dp) {
-                        //TODO int slider element
-                        button(onClick = { tone = 3 }) { text("300") }
-                        button(onClick = { tone = 4 }) { text("400") }
-                        button(onClick = { tone = 5 }) { text("500") }
-                        button(onClick = { tone = 6 }) { text("600") }
-                        button(onClick = { tone = 7 }) { text("700") }
+                        text("Tone $tone")
+                        // TODO should update current color if it's equal to a tailwind one, need to know the current color's pallet!
+                        intSlider(tone, min = 3, max = 7, onValueChange = { tone = it })
+                    }
+                    row(gap = 4.dp) {
+                        text("Opacity")
+                        intSlider(100, min = 0, max = 100, onValueChange = { })
                     }
                 }
             }

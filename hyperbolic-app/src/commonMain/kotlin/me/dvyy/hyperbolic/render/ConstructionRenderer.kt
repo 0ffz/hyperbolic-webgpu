@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.render
 
+import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.*
 import me.dvyy.engine.core.resources.GPUResourceManager
@@ -8,13 +9,14 @@ import me.dvyy.engine.core.resources.ResourceScope
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.structs.invoke
-import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.theme.Tailwind
+import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
-import me.dvyy.hyperbolic.model.construction.RenderOptions
+import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
@@ -48,11 +50,11 @@ class ConstructionRenderer(
         hyperbolicQuads.edit { buffer ->
             fun renderPrimitive(
                 primitive: Primitive,
-                options: RenderOptions,
+                options: DisplayOptions,
                 name: String? = null,
             ) {
                 if(options.color == Colors.transparent) return
-                val selected = name in construction.selectedPoints
+                val selected = name != null && name in construction.selectedShapes
                 buffer.append {
                     when (primitive) {
                         is HyperbolicPoint -> {
@@ -66,7 +68,6 @@ class ConstructionRenderer(
                             val sizeNDC = bottomRight - topLeft
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
-                                val selected = name in construction.selectedPoints
                                 fill(if (selected) theme.primary else theme.surfaceContainer)
                                 outline(if (selected) theme.primary else theme.onSurface)
                             }
@@ -111,7 +112,7 @@ class ConstructionRenderer(
                             rect(-1f, -1f, 2f, 2f)
                             style {
                                 fill(theme.surfaceContainerLow)
-                                outline(theme.surfaceContainerLow)
+                                outline(if (theme == Themes.light) Color(0.1, 0.1, 0.1, 0.3) else theme.surfaceContainerHigh)
                             }
                         }
 
@@ -135,14 +136,14 @@ class ConstructionRenderer(
                     }
                 }
             }
-            renderPrimitive(Primitive.Background, RenderOptions(Tailwind.black), null)
+            renderPrimitive(Primitive.Background, DisplayOptions(Tailwind.black), null)
             // Render non hyperbolic points
-            construction.forEach<Primitive> { name, opts, primitive ->
+            construction.forEach<Primitive> { (name, primitive, opts) ->
                 if (primitive is HyperbolicPoint) return@forEach
                 renderPrimitive(primitive, opts, name)
             }
             // Render hyperbolic points as overlay
-            construction.forEach<HyperbolicPoint> { name, opts, primitive ->
+            construction.forEach<HyperbolicPoint> { (name, primitive, opts) ->
                 renderPrimitive(primitive, opts, name)
             }
         }

@@ -99,11 +99,10 @@ class Layout : DensityContext {
         // set constraints back to parent's
         if (parent !== RootNode) {
             currentNode = parent //step back up so next items get correct parent
-            val parent = parent
             if (parent.layer == node.layer) {
                 parent.end = node.end // update end as we go so forEachChild works while not all children have been emitted
-                parent.onChildClosed.next(node.width, node.height)
                 contentConstraints = Constraints(0, parent.constraints.maxWidth, 0, parent.constraints.maxHeight)
+                parent.onChildClosed.next(node.width, node.height)
             }
         } else {
             currentNode = RootNode

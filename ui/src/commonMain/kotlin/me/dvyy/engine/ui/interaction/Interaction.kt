@@ -11,6 +11,9 @@ value class Interaction(val id: Long) {
     val clicked: Boolean get() = gui.interactions.clickedId == id
 
     context(gui: GUI)
+    val dragged: Boolean get() = gui.interactions.draggedId == id
+
+    context(gui: GUI)
     val hovered: Boolean get() = gui.interactions.hoveredId == id
 
     context(gui: GUI)
@@ -21,7 +24,7 @@ value class Interaction(val id: Long) {
         }
 
     context(gui: GUI)
-    val localClickPosition: IntOffset get() = if (clicked) gui.interactions.localClickPosition else IntOffset(0, 0)
+    val localClickPosition: IntOffset get() = if (clicked || dragged) gui.interactions.localClickPosition else IntOffset(0, 0)
 
     /**
      * Runs [block] for each key press and typed character from last frame while this node was focused, in the

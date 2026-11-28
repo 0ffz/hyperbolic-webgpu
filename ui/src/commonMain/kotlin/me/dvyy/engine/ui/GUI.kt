@@ -1,10 +1,11 @@
 package me.dvyy.engine.ui
 
+import androidx.collection.MutableIntList
 import androidx.compose.ui.unit.IntOffset
 import io.ygdrasil.webgpu.Color
 import me.dvyy.engine.core.InputState
-import me.dvyy.engine.helpers.IntStack
 import me.dvyy.engine.helpers.ReusableList
+import me.dvyy.engine.helpers.pop
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.ui.drawing.DrawCommand
 import me.dvyy.engine.ui.drawing.DrawScope
@@ -55,6 +56,7 @@ class GUI(
         interactions.updateState(
             position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
             clicked = input.leftPressPos != null,
+            dragging = input.isLeftClick,
             keyboardEvents = input.keyboardEvents,
         )
         isFirstRun = false
@@ -107,14 +109,17 @@ class GUI(
      * For front draws we add the current node id to a stack.
      * This is also where objects that are fully clipped get ignored.
      */
+    /** Stack of node indices whose post draws are pending, reused across frames. */
+    private val drawPost = MutableIntList()
+
     @PublishedApi
     internal fun resolve() {
-        val drawPost = IntStack()
+        drawPost.clear()
         layout.layers.forEach { nodes ->
             nodes.forEachIndexed { n, node ->
                 //TODO if node.clipEmpty, we can skip right to end since children will all be clipped,
                 // draw previous node's post children if we're past its end (i.e. all its children have been drawn)
-                while (drawPost.isNotEmpty() && nodes[drawPost.peek()].end <= n) {
+                while (drawPost.isNotEmpty() && nodes[drawPost.last()].end <= n) {
                     val postNode = drawPost.pop()
                     drawList(nodes[postNode].drawPost, nodes[postNode])
                 }
@@ -124,7 +129,7 @@ class GUI(
 
                 // Add our post draw to the stack if we have any
                 if (node.drawPost != -1) {
-                    drawPost.push(n)
+                    drawPost.add(n)
                 }
             }
             // Draw any remaining post calls that haven't been drawn yet

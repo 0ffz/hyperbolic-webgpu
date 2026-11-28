@@ -212,7 +212,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
         bool shaded = material.projection == ProjectionType.Hyperboloid;
         float aligned = shaded ? pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2) : 1;
-        return lerp(float4(0, 0, 0, 0.3), fillColor, aligned);
+        return lerp(borderColor, fillColor, aligned);
     }
     return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
 }

@@ -99,14 +99,12 @@ data class EvaluatedConstruction(
         state.cells.forEach { resolve(it) }
     }
     val results: ObjectList<EvaluatedCell>
-
-    data class DisplayedPrimitive(val primitive: Primitive, val renderOptions: RenderOptions, val name: String)
-
-    val primitives: ObjectList<DisplayedPrimitive>
+    val primitives: ObjectList<DisplayedPrimitive<*>>
+    val primitivesByName: Map<String, DisplayedPrimitive<*>>
 
     init {
-        val results = mutableObjectListOf<EvaluatedCell>()
-        val primitives = mutableObjectListOf<DisplayedPrimitive>()
+        results = mutableObjectListOf()
+        primitives = mutableObjectListOf()
         state.cells.forEach {
             val evaluated = interpreter.interpretCell(it)
             results += evaluated
@@ -114,13 +112,14 @@ data class EvaluatedConstruction(
             if (result is CellResult.Assignments) {
                 result.assignments.forEach { assignment ->
                     if (assignment.value is Primitive) {
-                        primitives += DisplayedPrimitive(assignment.value, evaluated.cell.render, assignment.name.lexeme)
+                        primitives += DisplayedPrimitive(assignment.name.lexeme, assignment.value, evaluated.cell.render)
                     }
                 }
             }
         }
-        this.results = results
-        this.primitives = primitives
+        primitivesByName = primitives.asList().associateBy { it.name }
     }
-    val globalNames = (interpreter.globals.getAll().map { it.key })
+
+    val globalNames = interpreter.globals.getAll().map { it.key }
 }
+

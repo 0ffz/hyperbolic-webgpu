@@ -1,7 +1,7 @@
 package me.dvyy.hyperbolic.model.construction
 
-import androidx.collection.mutableIntIntMapOf
-import kotlinx.collections.immutable.mutate
+import androidx.collection.ObjectList
+import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
@@ -15,26 +15,43 @@ import me.dvyy.hyperbolic.model.primitive.Primitive
  * so a continuous edit like a drag can update every frame and still undo as one step.
  */
 class Construction {
+    /**
+     * Current parsed construction source code. May or may not have been evaluated.
+     *
+     * [update] allows changing this value several times before calling [evaluate] at the end.
+     */
     var state = ConstructionState()
         internal set
 
+    /** Evaluated state, contains runtime error info and calculated values. */
     var evaluated = EvaluatedConstruction(state)
         internal set
 
-    val updateContext = UpdateContext()
-    val selectedPoints = mutableSetOf<String>()
+    /** Shapes the user has selected in order of first selection. Used for rendering and in order by [Tools.PickScope]. */
+    val selectedShapes: ObjectList<String>
+        field = mutableObjectListOf<String>()
 
-    /** State at the last [commit], what [undo] returns to while there are uncommitted edits. */
+    @PublishedApi
+    internal val updateContext = UpdateContext() // Single instance of object so we avoid alloc
+
+    /** State at the last [commit], what [undo] returns to while there are uncommitted edits.
+     * Used to prevent user drag updates from polluting the undo stack, only committing once let go. */
     private var committed = state
     private val undoStack = ArrayDeque<ConstructionState>()
     private val redoStack = ArrayDeque<ConstructionState>()
-
+    private var evaluatedFor: ConstructionState? = null
 
     @PublishedApi
     internal fun evaluate() {
-        evaluated = EvaluatedConstruction(state)
+        if (evaluatedFor !== state) {
+            evaluated = EvaluatedConstruction(state)
+            evaluatedFor = state
+        }
     }
 
+    /**
+     * Context for updating [state], makes sure [evaluate] runs after the block finishes if changes were made.
+     */
     inline fun update(update: UpdateContext.() -> Unit) {
         try {
             update(updateContext)
@@ -43,76 +60,19 @@ class Construction {
         }
     }
 
-    inner class UpdateContext {
-        fun updateCell(cellId: Int, text: String? = null, render: RenderOptions? = null): Cell? {
-            val oldCell = state[cellId]
-            val index = state.idToIndex.getOrDefault(cellId, -1)
-            val newCell = Cell(cellId, text ?: oldCell.text, render ?: oldCell.render)
-            if (index == -1) return null
-            val newList = state.set(cellId, newCell)
-            state = state.copy(cells = newList) // indices don't change since update doesn't reoder
-            return newCell
-        }
+    fun get(name: String) = evaluated.primitivesByName[name]
 
-        fun addCells(vararg text: String) {
-            var nextId = state.nextCellId
-            val newList = state.cells.mutate { list ->
-                text.forEach {
-                    list.add(Cell(nextId++, it, RenderOptions(Tailwind.blue.s500)))
-                }
-            }
-            val newIndices = mutableIntIntMapOf()
-            newList.forEachIndexed { index, cell -> newIndices[cell.id] = index }
-            state = state.copy(cells = newList, idToIndex = newIndices, nextCellId = nextId + 1)
-        }
-
-        fun updateFreePoint(cell: Cell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): Cell? {
-            val sorted = expressions.sortedBy { it.first.open.start }
-            var shift = 0
-            val new = StringBuilder(cell.text)
-            sorted.forEach { (expr, value) ->
-                val startPoint = expr.open.start + shift
-                val endPoint = expr.close.end + shift
-                //TODO we want to round visually but store the true double internally, also kotlin will stringify with E scientific notation which our parser doesn't support
-                val newText = "(${value.x}, ${value.y})"
-                new.setRange(startPoint, endPoint, newText)
-                shift += newText.length - (endPoint - startPoint)
-            }
-            return updateCell(cell.id, new.toString())
-        }
-
-        fun incrementPointName(): Char {
-            state = state.copy(nextPoint = state.nextPoint + 1)
-            return state.nextPoint
-        }
-
-        fun incrementShapeName(): Char {
-            state = state.copy(nextTriangle = state.nextTriangle + 1)
-            return state.nextTriangle
-        }
-
-        /** Removes [handle] along with every shape that (transitively) depends on it. */
-        fun remove(cell: Cell) {
-            val newList = state.cells.remove(cell)
-            val newIndices = mutableIntIntMapOf()
-            // TODO type safety, this should really be calculated within the cell state
-            newList.forEachIndexed { index, cell -> newIndices[cell.id] = index }
-            state = state.copy(cells = newList, idToIndex = newIndices)
-        }
-    }
-
-    //TODO extend to any shape
     fun select(point: String) {
-        selectedPoints += point
+        selectedShapes += point
     }
 
-    fun deselectAll() {
-        selectedPoints.clear()
-    }
+    fun deselectAll() = selectedShapes.clear()
 
-    inline fun <reified T : Primitive> forEach(block: (name: String, color: RenderOptions, primitive: T) -> Unit) {
+    /** Loop over all visible primitives of type [T]. */
+    inline fun <reified T : Primitive> forEach(block: (DisplayedPrimitive<T>) -> Unit) {
         evaluated.primitives.forEach {
-            if (it.primitive is T) block(it.name, it.renderOptions, it.primitive)
+            @Suppress("UNCHECKED_CAST")
+            if (it.displayOptions.isVisible && it.primitive is T) block(it as DisplayedPrimitive<T>)
         }
     }
 
@@ -150,14 +110,6 @@ class Construction {
         evaluate()
     }
 
-    private var builtFor: ConstructionState? = null
-
-    /** Rebuilds [primitives], only when [state] changed since the last build. */
-    fun build() {
-        if (builtFor === state) return
-        builtFor = state
-    }
-
     fun applyTransform(rootHandle: String, original: EvaluatedConstruction, lorentzMatrix: LorentzMatrix) {
         val cell = original.resolver.assignments[rootHandle] ?: return
         val freePoints = original.resolver.freePoints(cell)
@@ -172,30 +124,52 @@ class Construction {
                 )
             }
         }
-//        val visited = mutableSetOf<Var<*>>()
-//        val leaves = mutableSetOf<Var<HyperbolicPoint>>()
-//
-//        // Collect all free points, we call them "leaves" here
-//        fun collectLeaves(handle: Var<*>) {
-//            if (visited.contains(handle)) return
-//            visited.add(handle)
-////            val expr = state.expressions[handle]?.expression ?: return
-////            if (expr.type == Expressions.freePoint) {
-//////                TODO("Type safety")
-////                leaves.add(handle as Var<HyperbolicPoint>)
-////            }
-////            expr.uses.forEach { collectLeaves(it) }
-//        }
-//        collectLeaves(rootHandle)
-
-//        state = original.copy(expressions = original.expressions.mutate { shapes ->
-//            for (freePoint in leaves) {
-//                val assignment = shapes[freePoint] ?: continue
-//                val before = assignment.expression.evaluate() as HyperbolicPoint
-//                val after = lorentzMatrix * before
-//                shapes[freePoint] = Assignment(freePoint, assignment.name, Expressions.freePoint(after.x.lit, after.y.lit))
-//            }
-//        })
     }
+
+    inner class UpdateContext {
+        fun updateCell(cellId: Int, text: String? = null, render: DisplayOptions? = null): Cell? {
+            val oldCell = state[cellId] ?: return null
+            val newCell = oldCell.update(text, render)
+            state = state.copy(cells = state.cells.update(newCell))
+            return newCell
+        }
+
+        fun addCells(vararg text: String) {
+            var nextId = state.nextCellId
+            val newCells = text.map { Cell(nextId++, it, DisplayOptions(Tailwind.blue.s500)) }
+            state = state.copy(cells = state.cells.add(newCells), nextCellId = nextId)
+        }
+
+        fun updateFreePoint(cell: Cell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): Cell? {
+            val sorted = expressions.sortedBy { it.first.open.start }
+            var shift = 0
+            val new = StringBuilder(cell.text)
+            sorted.forEach { (expr, value) ->
+                val startPoint = expr.open.start + shift
+                val endPoint = expr.close.end + shift
+                //TODO we want to round visually but store the true double internally, also kotlin will stringify with E scientific notation which our parser doesn't support
+                val newText = "(${value.x}, ${value.y})"
+                new.setRange(startPoint, endPoint, newText)
+                shift += newText.length - (endPoint - startPoint)
+            }
+            return updateCell(cell.id, new.toString())
+        }
+
+        fun incrementPointName(): Char {
+            state = state.copy(nextPoint = state.nextPoint + 1)
+            return state.nextPoint
+        }
+
+        fun incrementShapeName(): Char {
+            state = state.copy(nextTriangle = state.nextTriangle + 1)
+            return state.nextTriangle
+        }
+
+        /** Removes [cell], cells referencing it are left as is. */
+        fun remove(cell: Cell) {
+            state = state.copy(cells = state.cells.remove(cell.id))
+        }
+    }
+
 }
 

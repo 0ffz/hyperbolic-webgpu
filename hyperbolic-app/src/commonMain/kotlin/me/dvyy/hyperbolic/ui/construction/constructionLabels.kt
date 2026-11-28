@@ -20,7 +20,7 @@ fun GUI.constructionLabels(construction: Construction) {
     // could be emitted from anywhere not just root
     row(Fill, Fill) {
         drawBehind {
-            construction.forEach<Primitive> { name, _, constructed ->
+            construction.forEach<Primitive> { (name, constructed) ->
                 when (constructed) {
                     is HyperbolicPoint -> {
                         val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)

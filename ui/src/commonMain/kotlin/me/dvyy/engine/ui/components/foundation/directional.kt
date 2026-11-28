@@ -1,11 +1,7 @@
 package me.dvyy.engine.ui.components.foundation
 
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.layout.Dp
-import me.dvyy.engine.ui.layout.Length
-import me.dvyy.engine.ui.layout.Wrap
-import me.dvyy.engine.ui.layout.dp
-import me.dvyy.engine.ui.layout.toPx
+import me.dvyy.engine.ui.layout.*
 import kotlin.math.max
 
 inline fun GUI.box(
@@ -14,7 +10,7 @@ inline fun GUI.box(
     alignX: Align = Align.Start,
     alignY: Align = Align.Start,
     crossinline content: () -> Unit,
-)  = layout.node(width, height) {
+) = layout.node(width, height) {
     content()
     var maxW = 0
     var maxH = 0

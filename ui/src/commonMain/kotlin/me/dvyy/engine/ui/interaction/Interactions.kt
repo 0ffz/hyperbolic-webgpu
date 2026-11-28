@@ -2,6 +2,7 @@ package me.dvyy.engine.ui.interaction
 
 import androidx.collection.mutableLongLongMapOf
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import me.dvyy.engine.core.KeyboardEvents
 import me.dvyy.engine.ui.layout.Layout
 import me.dvyy.engine.ui.layout.NodeReference
@@ -12,10 +13,14 @@ class Interactions(val layout: Layout) {
     private val nameToId = mutableLongLongMapOf()
     internal var clickedId: Long = -1
         private set
+    internal var draggedId: Long = -1
+        private set
     internal var hoveredId: Long = -1
         private set
     internal var focusedId: Long = -1
     internal var localClickPosition: IntOffset = IntOffset(0, 0)
+    var clickedNodeSize: IntSize = IntSize(0, 0)
+        internal set
 
     /** Key presses and typed text from the last frame, read by the focused node through [Interaction.onKeyboardEvent]. */
     val keyboardEvents = KeyboardEvents()
@@ -63,9 +68,11 @@ class Interactions(val layout: Layout) {
         return source
     }
 
+    //TODO we should really rework to a state machine where we're aware of click start pos/start node and click only goes through after letting go, drag only after some size
     fun updateState(
         position: IntOffset,
         clicked: Boolean,
+        dragging: Boolean,
         keyboardEvents: KeyboardEvents,
     ) {
         var lastIndex = -1
@@ -85,11 +92,13 @@ class Interactions(val layout: Layout) {
         }
         this.keyboardEvents.setFrom(keyboardEvents)
         clickedId = if (clicked) interactionId else -1
+        draggedId = if (dragging) interactionId else -1
         hoveredId = interactionId
         if (clicked && clickedId == -1L) focusedId = -1L
-        if (clicked && clickedId != -1L) {
+        if (lastIndex != -1/*(clicked && clickedId != -1L) || (dragging && draggedId != -1L)*/) {
             val node = layout.layers[lastLayer][lastIndex]
             localClickPosition = position - IntOffset(node.x, node.y)
+            clickedNodeSize = IntSize(node.width, node.height)
         }
     }
 }

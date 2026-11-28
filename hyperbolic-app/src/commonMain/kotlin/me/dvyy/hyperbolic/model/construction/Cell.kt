@@ -10,13 +10,17 @@ import me.dvyy.hyperbolic.algebra.*
 data class Cell(
     val id: Int,
     val text: String,
-    val render: RenderOptions,
+    val render: DisplayOptions,
 ) {
     val parsingText = if (text.endsWith(";")) text else "$text;"
     val issues: Issues
         field = MutableIssues()
     val tokens: List<Token> = Scanner(parsingText, issues).scanTokens()
     val stmt = Parser(tokens, issues).parseSingle()
+
+    fun update(text: String? = null, render: DisplayOptions? = null): Cell {
+        return Cell(id, text ?: this.text, render ?: this.render)
+    }
 }
 
 data class EvaluatedCell(

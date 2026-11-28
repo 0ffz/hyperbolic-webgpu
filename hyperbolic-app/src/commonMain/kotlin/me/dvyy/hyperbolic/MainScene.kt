@@ -50,7 +50,6 @@ fun Scene.hyperbolicGeometryScene() {
     val tools = Tools(viewport, construction)
     onUpdate {
         viewport.update(windowSize)
-        construction.build()
         constructionRenderer.updateConstructionBuffers()
 
         val t = Time.gameTime
