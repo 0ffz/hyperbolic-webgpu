@@ -3,11 +3,14 @@ package me.dvyy.hyperbolic.model.construction
 import me.dvyy.engine.core.Scene
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
+import me.dvyy.engine.math.distanceTo
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.primitive.Circle
+import me.dvyy.hyperbolic.model.primitive.Geodesic
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import kotlin.math.abs
 
 class Tools(
@@ -27,31 +30,44 @@ class Tools(
         private var index = 0
 
         fun hasSelected() = index < construction.selectedShapes.size
+        fun alreadySelected() = index == -1
 
-        fun point(): DisplayedPrimitive<HyperbolicPoint> = type<HyperbolicPoint>(24.0) ?: throw PickedDifferentType()
+        fun point(): DisplayedPrimitive<HyperbolicPoint> = type<HyperbolicPoint>(12.0) ?: throw PickedDifferentType()
 
-        fun line() = type<Primitive.Geodesic>() ?: throw PickedDifferentType()
-        fun circle() = type<Primitive.Circle>() ?: throw PickedDifferentType()
+        fun line() = type<Geodesic>() ?: throw PickedDifferentType()
+        fun circle() = type<Circle>() ?: throw PickedDifferentType()
 
-        fun shape() = type<Primitive>()
+        fun shape(): DisplayedPrimitive<out HyperbolicShape> {
+            return try {
+                type<HyperbolicPoint>(14.0)
+            } catch (_: PickedDifferentType) {
+                type<HyperbolicShape>()
+            }
+        }
 
-        inline fun <reified T : Primitive> findClosest(maxDist: Double = Double.MAX_VALUE): DisplayedPrimitive<T>? {
+        /**
+         * Gets the closest shape to the cursor of type [T] whose closest point is within [maxDist] px away from teh cursor.
+         */
+        inline fun <reified T : HyperbolicShape> findClosest(maxDist: Double = 12.0): DisplayedPrimitive<T>? {
             var closest: DisplayedPrimitive<T>? = null
-            var closestDist = maxDist
+            var closestDist = Double.MAX_VALUE
             val clickHyp = viewport.pxToHyperbolic(clickPos) ?: return null
             construction.forEach<T> {
-                var dist = it.primitive.signedDistance(clickHyp)
-                if (it.primitive is HyperbolicPoint)
-                    dist = (dist + 0.1).coerceAtMost(0.0) //TODO prefer points in terms of px not hyperbolic distance
-                if (abs(dist) < closestDist && dist > -0.1f) { //TODO hardcoded constant
+                val signedDist = it.primitive.signedDistance(clickHyp)
+                val closestPt = it.primitive.closestPoint(clickHyp)
+                val visualDist = viewport.hyperbolicToPx(closestPt).distanceTo(clickPos)
+                if (abs(visualDist) < closestDist) {
+                    // if we clicked outside the shape and were too far away in px, stop here
+                    if (signedDist < 0 && visualDist > maxDist) return@forEach
                     closest = it
-                    closestDist = abs(dist)
+                    closestDist = abs(visualDist)
                 }
             }
             return closest
         }
 
-        private inline fun <reified T : Primitive> type(maxDist: Double = Double.MAX_VALUE): DisplayedPrimitive<T> {
+        private inline fun <reified T : HyperbolicShape> type(maxDist: Double = 12.0): DisplayedPrimitive<T> {
+            if (alreadySelected()) throw PickedDifferentType()
             if (hasSelected()) {
                 val currSelected = construction.get(construction.selectedShapes[index++])
                 if (currSelected?.primitive is T) return currSelected as DisplayedPrimitive<T>
@@ -61,7 +77,7 @@ class Tools(
             if (closest != null) {
                 if (closest.name in construction.selectedShapes) throw PickedDifferentType()
                 construction.select(closest.name)
-                index++
+                index = -1
                 return closest
             }
             throw PickedDifferentType()
@@ -187,7 +203,7 @@ class Tools(
 
                 Tool.Reflect -> pick {
                     val first = shape()
-                    if (first.primitive is Primitive.Geodesic) {// TODO want to be able to read handle here
+                    if (first.primitive is Geodesic) {// TODO want to be able to read handle here
                         val second = shape()
                         construction.deselectAll()
                         construction.update {

@@ -2,7 +2,7 @@ package me.dvyy.hyperbolic.model.geometry
 
 import me.dvyy.engine.math.Mat3
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.model.primitive.isometry
 import kotlin.jvm.JvmInline
 import kotlin.math.cos
@@ -32,7 +32,7 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
         return matrix.times(point.toVector()).asHyperbolic()
     }
 
-    operator fun times(shape: Primitive): Primitive = isometry(shape) { this * it }
+    operator fun times(shape: HyperbolicShape): HyperbolicShape = isometry(shape) { this * it }
 
     companion object {
         private val J = Mat3.diagonal<Lorentz>(1.0, 1.0, -1.0)
@@ -68,6 +68,7 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
                 )
             )
         }
+
 
         /** Translates by hyperbolic distance [d] on the x-axis. */
         fun xAxisTranslation(d: Double) = LorentzMatrix(

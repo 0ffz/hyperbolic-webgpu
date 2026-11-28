@@ -1,11 +1,14 @@
 package me.dvyy.hyperbolic.model.primitive
 
-import me.dvyy.engine.math.*
-import me.dvyy.hyperbolic.model.geometry.*
+import me.dvyy.engine.math.Vec3
+import me.dvyy.engine.math.World
+import me.dvyy.engine.math.cross
+import me.dvyy.hyperbolic.model.geometry.Lorentz
+import me.dvyy.hyperbolic.model.geometry.crossL
+import me.dvyy.hyperbolic.model.geometry.dotL
+import me.dvyy.hyperbolic.model.geometry.normalizedSpacelike
 import kotlin.jvm.JvmInline
-import kotlin.math.acosh
-import kotlin.math.max
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * Hyperbolic point modelled on hyperboloid, position satisfies satisfying x^2 + y^2 - t^2 = -1
@@ -13,7 +16,7 @@ import kotlin.math.sqrt
 @JvmInline
 value class HyperbolicPoint private constructor(
     val lorentz: Vec3<Lorentz>,
-) : Primitive {
+) : HyperbolicShape {
     constructor(x: Double, y: Double) : this(Vec3(x, y, sqrt(x * x + y * y + 1f)))
     constructor(x: Float, y: Float) : this(Vec3(x, y, sqrt(x * x + y * y + 1f)))
 
@@ -22,6 +25,7 @@ value class HyperbolicPoint private constructor(
     val t: Double get() = lorentz.z
 
     override fun signedDistance(point: HyperbolicPoint): Double = -distanceTo(point)
+    override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint = this
 
     /** Exact geodesic distance in the hyperboloid model TODO llm generated, verify */
     fun distanceTo(other: HyperbolicPoint): Double {
@@ -42,6 +46,24 @@ value class HyperbolicPoint private constructor(
 
     infix fun cross(other: HyperbolicPoint): Vec3<World> {
         return Vec3<World>(x, y, t) cross Vec3<World>(other.x, other.y, other.t)
+    }
+
+    //TODO llm-generated, write out derivation
+    /** Applies the boost of distance [d] along [geodesic] to [p] without building a matrix. */
+    fun boost(geodesic: Geodesic, d: Double): HyperbolicPoint {
+        val p = this
+        val n = geodesic.normal
+        val ch = cosh(d);
+        val sh = sinh(d)
+        val pn = p.x * n.x + p.y * n.y - p.t * n.z      // <p, n>
+        val c = (ch - 1.0) * pn
+        // n crossL p, only x and y are needed
+        val cx = n.y * p.t - n.z * p.y
+        val cy = n.z * p.x - n.x * p.t
+        return HyperbolicPoint(
+            ch * p.x + sh * cx - c * n.x,
+            ch * p.y + sh * cy - c * n.y,
+        )
     }
 
     operator fun component1() = x

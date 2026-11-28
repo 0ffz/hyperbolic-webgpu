@@ -9,9 +9,7 @@ import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.asHyperbolic
 import me.dvyy.hyperbolic.model.geometry.crossL
 import me.dvyy.hyperbolic.model.geometry.dotL
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.Primitive
-import me.dvyy.hyperbolic.model.primitive.isometry
+import me.dvyy.hyperbolic.model.primitive.*
 import kotlin.math.*
 
 data class EvaluatedConstruction(
@@ -20,7 +18,7 @@ data class EvaluatedConstruction(
     val interpreter = Interpreter().apply {
         globals.apply {
             define("line", nativeLoxCallable(2) {
-                Primitive.Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
+                Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
             })
             define("midpoint", nativeLoxCallable(2) {
                 val a = it[0] as HyperbolicPoint
@@ -32,12 +30,12 @@ data class EvaluatedConstruction(
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicPoint
                 val c = it[2] as HyperbolicPoint
-                Primitive.Triangle(a, b, c)
+                Triangle(a, b, c)
             })
             define("circle", nativeLoxCallable(2) {
                 val center = it[0] as HyperbolicPoint
                 val rad = it[1] as Double
-                Primitive.Circle(center, rad)
+                Circle(center, rad)
             })
             define("boost", nativeLoxCallable(1) {
                 val length = it[0] as Double
@@ -45,7 +43,7 @@ data class EvaluatedConstruction(
             })
             define("mul", nativeLoxCallable(2) {
                 val transform = it[0] as LorentzMatrix
-                val shape = it[1] as Primitive
+                val shape = it[1] as HyperbolicShape
                 transform * shape
             })
             define("dist", nativeLoxCallable(2) {
@@ -53,17 +51,22 @@ data class EvaluatedConstruction(
                 val b = it[1] as HyperbolicPoint
                 a.distanceTo(b)
             })
+            define("closest", nativeLoxCallable(2) {
+                val a = it[0] as HyperbolicPoint
+                val b = it[1] as HyperbolicShape
+                b.closestPoint(a)
+            })
             define("intersect", nativeLoxCallable(2) {
                 val a = it[0]
                 val b = it[1]
                 when {
-                    a is Primitive.Geodesic && b is Primitive.Geodesic -> {
+                    a is Geodesic && b is Geodesic -> {
                         val cross = (a.normal crossL b.normal)
                         val point = (-cross / sqrt(-cross.dotL(cross))).asHyperbolic()
                         point
                     }
 
-                    a is Primitive.Geodesic && b is Primitive.Circle -> {
+                    a is Geodesic && b is Circle -> {
                         val coshR = cosh(b.radius)
                         val c = b.center
                         val n = a.normal
@@ -83,9 +86,9 @@ data class EvaluatedConstruction(
                 }
             })
             define("reflect", nativeLoxCallable(2) {
-                val line = it[0] as Primitive.Geodesic
-                val shape = it[1] as Primitive
-                fun reflect(line: Primitive.Geodesic, point: HyperbolicPoint): HyperbolicPoint {
+                val line = it[0] as Geodesic
+                val shape = it[1] as HyperbolicShape
+                fun reflect(line: Geodesic, point: HyperbolicPoint): HyperbolicPoint {
                     val dot = point.toVector().dotL(line.normal)
                     return (point.toVector() - 2 * dot * line.normal).asHyperbolic()
                 }

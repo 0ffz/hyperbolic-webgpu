@@ -17,8 +17,9 @@ import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
+import me.dvyy.hyperbolic.model.primitive.*
+import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.Primitive
 
 class ConstructionRenderer(
     val gui: GUI,
@@ -73,7 +74,7 @@ class ConstructionRenderer(
                             }
                         }
 
-                        is Primitive.Triangle -> {
+                        is Triangle -> {
                             type = ElementType.Triangle
                             // Only touch the triangle's own refs in here, the context segment is primitiveData's, not the quad buffer's
                             dataOffset = primitiveData.append(HypTriangle) {
@@ -95,7 +96,7 @@ class ConstructionRenderer(
                             }
                         }
 
-                        is Primitive.Geodesic -> {
+                        is Geodesic -> {
                             type = ElementType.Geodesic
                             dataOffset = primitiveData.append(HypGeodesic) {
                                 normal(primitive.a geodesicNormal primitive.b)
@@ -116,7 +117,7 @@ class ConstructionRenderer(
                             }
                         }
 
-                        is Primitive.Circle -> {
+                        is Circle -> {
                             type = ElementType.Circle
                             dataOffset = primitiveData.append(HypCircle) {
                                 center.position(primitive.center)
