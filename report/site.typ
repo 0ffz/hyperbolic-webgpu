@@ -16,7 +16,7 @@
 
 // Pages come from parts.typ, shared with main.typ. Files map to pages with `page-path`:
 // "usage/tools/point.typ" -> usage/tools/point.html,
-// "chapters/01-gpu-rendering.typ" -> notes/gpu-rendering.html.
+// "chapters/bg-gpu-rendering.typ" -> notes/gpu-rendering.html.
 
 #title-page(author: site-author, abstract: include "abstract.typ")
 
@@ -34,6 +34,11 @@
 ]
 
 #asset("style.css", read("lib/web.css"))
-#for font in ("STIXTwoText-VariableFont_wght.woff2", "STIXTwoText-Italic-VariableFont_wght.woff2", "STIXTwoMath-Regular.woff2") {
+#for font in (
+  "STIXTwoText-VariableFont_wght.woff2",
+  "STIXTwoText-Italic-VariableFont_wght.woff2",
+  "STIXTwoMath-Regular.woff2",
+  "SourceSans3-VariableFont_wght.woff2",
+) {
   asset("fonts/" + font, read("assets/fonts/" + font, encoding: none))
 }

@@ -18,9 +18,13 @@
   abstract: include "abstract.typ",
 )
 
-// Usage, Guide and Notes, in the order and with the pages listed in parts.typ.
+// Usage, Guide and Notes, in the order and with the pages listed in parts.typ. Each file
+// is one page, marked with #page-start so a reference can name the page it points into.
 #for (id, part) in parts {
-  book-part(id, for file in part.files { include file })
+  book-part(id, for file in part.files {
+    page-start()
+    include file
+  })
 }
 
 #heading(numbering: none)[Open questions]

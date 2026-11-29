@@ -1,8 +1,8 @@
-#import "../lib/template.typ": *
+#import "../../../lib/template.typ": *
 
-This section is for those interested in diving deep into the math needed to build this application. No coding knowledge is assumed, though the first chapter tries to give some background about GPU rendering, as much of our adventures here will be centered around efficiently drawing hyperbolic shapes.
+// Reference
 
-#heading(numbering: none)[Notation]
+= Notation
 
 #table(
   columns: (auto, 1fr, auto),
@@ -26,6 +26,7 @@ This section is for those interested in diving deep into the math needed to buil
 A point stands for its position vector, so $A - P$ and $arrow(m) t + A$ make sense
 without extra marks. Points in the upper half-plane are complex numbers, still written as
 capitals: $A = x_A + i y_A$, with conjugate $overline(A)$. For two vectors in $RR^2$,
-$arrow(u) times arrow(v)$ is the scalar $u_x v_y - u_y v_x$.
+$arrow(u) times arrow(v)$ is the scalar $u_x v_y - u_y v_x$. $HH$ denotes the upper half of
+the hyperboloid, $HH = { p in RR^(2,1) | lorentz(p, p) = -1, t > 0 }$.
 
 #pagebreak()

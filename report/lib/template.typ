@@ -10,7 +10,7 @@
 #import "@preview/beautiframe:0.4.6": beautiframe-setup
 #import "@preview/beautiframe:0.4.6" as bf
 #import "math.typ": *
-#import "../parts.typ": parts
+#import "../parts.typ": parts, tabs
 
 // In PDF export these are exactly beautiframe's environments. Beautiframe's layout is
 // made of paged-only elements, so HTML export renders a labelled div instead (styled by
@@ -55,10 +55,41 @@
   }
 }
 
+// A "page" is one file listed in parts.typ: a chapter, a tutorial, a tool's manual. Both
+// builds mark where each one starts (main.typ around its includes, `web-page` in lib/web.typ),
+// which is what lets a reference print the name of the page it points into.
+#let page-start(..info) = [#metadata(info.named())<page-start>]
+
+// The title of the page a location sits on: the first heading between that page's marker
+// and the next one. `none` before the first marker (the title block and its abstract).
+#let page-title(loc) = {
+  let all = query(<page-start>)
+  let before = query(selector(<page-start>).before(loc))
+  if before.len() == 0 { return none }
+  let sel = selector(heading).after(before.last().location())
+  if before.len() < all.len() { sel = sel.before(all.at(before.len()).location()) }
+  let headings = query(sel)
+  if headings.len() == 0 { none } else { headings.first().body }
+}
+
 // Rules shared by the PDF (main.typ) and the website (site.typ): numbering, environments
 // and figures. Anything about pages, fonts or the title block lives in `project` below.
 #let base(body) = {
   set heading(numbering: "1.1")
+  // A reference to a heading reads as the title of the page it's on, linked:
+  // `@guide-models` prints "Models of the plane". Pages are the unit a reader navigates
+  // (one sidebar entry, one HTML file), so the title locates them better than a number
+  // like "Section 2.1", which also has to say which part's numbering it belongs to.
+  // `@label[Other words]` still overrides the text. Figures and citations are unaffected.
+  show ref: it => {
+    let target = it.element
+    if target == none or target.func() != heading { return it }
+    let text = if it.supplement not in (auto, none) { it.supplement } else {
+      let title = page-title(target.location())
+      if title == none { target.body } else { title }
+    }
+    link(target.location(), "§ " + text)
+  }
   // Environments are numbered per chapter ("Definition 1.2") and restart at each level-1
   // heading. Vertical gaps are tight so consecutive definitions/examples sit close together.
   beautiframe-setup(
@@ -175,7 +206,7 @@
 }
 
 // One part of the PDF (see parts.typ): starts a new page with the part's title, restarts
-// heading numbers, and numbers/references its headings the part's way.
+// heading numbers, and numbers its headings the part's way.
 #let book-part(id, body) = {
   let part = parts.at(id)
   pagebreak(weak: true)
@@ -186,7 +217,7 @@
     line(length: 100%, stroke: 1pt)
   })
   counter(heading).update(0)
-  set heading(numbering: part.heading-numbering, supplement: part.supplement)
+  set heading(numbering: part.heading-numbering)
   body
 }
 
@@ -222,10 +253,12 @@
 #let open-questions() = context {
   let items = query(<todo>)
   if items.len() == 0 [_Nothing open._] else {
-    // PDF: point at the page. Web: point at the chapter (every HTML document is "page 1").
+    // PDF: point at the page. Web: name the page (every HTML document is "page 1"). Using
+    // #page-title rather than the last level-1 heading keeps pages that start at `==`
+    // (the tool manuals) pointing at themselves instead of at the page above them.
     let where(loc) = if target() == "html" {
-      let chapter = query(selector(heading.where(level: 1)).before(loc))
-      if chapter.len() == 0 [here] else [§ #chapter.last().body]
+      let title = page-title(loc)
+      if title == none [here] else { title }
     } else [p. #loc.page()]
     list(..items.map(m => [
       #m.value #if target() == "html" [ — ] else { h(1fr) } #link(m.location(), text(fill: accent, where(m.location())))

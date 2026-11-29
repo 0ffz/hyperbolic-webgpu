@@ -1,11 +1,12 @@
 // Website shell for site.typ: one HTML document per page, laid out with PDF-like
 // typography, a contents sidebar, running head and prev/next links.
 //
-// The site is split into the parts in ../parts.typ. The sidebar lists every part as a
-// collapsible section, with the current page's part open.
-// Every page starts with a <web-page> marker holding its part and path. The
-// sidebar, prev/next links and <title> come from querying those markers together with
-// the first heading on each page, so pages don't need to know about the site.
+// The site is split into the parts in ../parts.typ, grouped into the tabs listed there.
+// The sidebar shows the current page's tab, listing each of its parts as a collapsible
+// section.
+// Every page starts with a <page-start> marker (from template.typ) holding its part and
+// path. The sidebar, prev/next links and <title> come from querying those markers together
+// with the first heading on each page, so pages don't need to know about the site.
 //
 // A page's first heading decides where it sits in the contents: a page starting with `==`
 // is listed indented under the `=` page before it (e.g. each tool under "Tools").
@@ -18,7 +19,7 @@
 // The part of the previous page, to restart the heading counter when a new part begins.
 #let current-part = state("web-part", none)
 
-// HTML path of a source file in `part`: "chapters/01-gpu-rendering.typ" in notes becomes
+// HTML path of a source file in `part`: "chapters/bg-gpu-rendering.typ" in notes becomes
 // "notes/gpu-rendering.html". The first folder is replaced by the part, deeper folders stay.
 #let page-path(part, file) = {
   let segments = file.split("/").slice(1)
@@ -35,7 +36,7 @@
 // Typst orders locations across a bundle's documents in source order, so "headings after
 // this marker, before the next one" works.
 #let pages() = {
-  let markers = query(<web-page>)
+  let markers = query(<page-start>)
   markers.enumerate().map(((i, m)) => {
     let sel = selector(heading).after(m.location())
     if i + 1 < markers.len() { sel = sel.before(markers.at(i + 1).location()) }
@@ -62,7 +63,7 @@
     html.span(class: "title", h.body)
     let num = heading-number(h)
     // The dot leader between them is drawn by lib/web.css.
-    if num != none { html.span(class: "num", num) }
+    if num != none { html.span(class: "num") }
   }),
 )
 
@@ -78,16 +79,34 @@
   }
 })
 
-// Sidebar: every part as a <details> section, collapsed except for the current page's
-// part (all collapsed on the title page). No JS: the browser handles the toggling.
+// The tabs under the site title (from parts.typ): one link per tab, pointing at the first
+// page of its first part, with the current page's tab marked. Purely links, no JS: a tab
+// is "selected" because you are on one of its pages.
+#let tab-bar(all, path, current-tab) = html.div(class: "tabs", for (tab, title) in tabs {
+  let first = all.find(p => p.part != none and parts.at(p.part).tab == tab)
+  let class = ("tab", if tab == current-tab { "current" }).filter(c => c != none).join(" ")
+  if first == none { html.span(class: class, title) } else {
+    html.a(href: href(first.path, path), class: class, title)
+  }
+})
+
+// Sidebar: the site title and the tabs in one raised section, then the current tab's parts
+// as <details> sections. No JS: the browser handles the toggling.
 #let sidebar(path) = context {
   let all = pages()
   let current = all.find(p => p.path == path)
-  let isHomepage = path == "index.html"
-  html.a(href: href("index.html", path), class: "site-title", site-title)
+  // The title page belongs to no part, so it shows the first tab.
+  let current-tab = if current == none or current.part == none { tabs.keys().first() } else {
+    parts.at(current.part).tab
+  }
+  html.div(class: "sidebar-head", {
+    html.a(href: href("index.html", path), class: "site-title", site-title)
+    tab-bar(all, path, current-tab)
+  })
   for (id, part) in parts {
+    if part.tab != current-tab { continue }
     if all.find(p => p.part == id) == none { continue }
-    html.details(class: "part", open: current.part == id or (isHomepage and id == "usage"), {
+    html.details(class: "part", open: true, {
       html.summary(part.title)
       part-contents(all, id, current: current)
     })
@@ -111,7 +130,7 @@
     html.link(rel: "stylesheet", href: href("style.css", path))
   })
   html.body({
-    [#metadata((part: part, path: path))<web-page>]
+    page-start(part: part, path: path)
     html.nav(class: "sidebar noPrint", sidebar(path))
     html.main(class: "sheet", {
       html.header(class: "running-head", {
@@ -120,7 +139,6 @@
       })
       html.article({
         set heading(numbering: if part == none { none } else { parts.at(part).heading-numbering })
-        set heading(supplement: parts.at(part).supplement) if part != none
         context if current-part.get() != part { counter(heading).update(0) }
         current-part.update(part)
         body

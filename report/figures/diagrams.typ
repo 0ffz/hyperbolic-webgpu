@@ -1,6 +1,6 @@
 // CeTZ redraws of the hand-drawn sketches.
 #import "@preview/cetz:0.5.2": canvas, draw
-#import "../lib/template.typ": accent, hyp-green, hyp-red
+#import "../lib/template.typ": accent, hyp-green, hyp-red, lorentz
 
 // Interpolating an attribute u over a triangle with positions in R^2.
 #let interpolation = canvas(length: 1cm, {
@@ -790,6 +790,52 @@
   }
 })
 
+// The basic setup for bounding an arc: a circle of centre C and radius r, the arc from A to
+// B, and the four extreme points of the circle. Only the extremes the arc actually passes
+// through (filled) can extend the arc's bounds beyond its endpoints.
+#let arc-setup = canvas(length: 1.5cm, {
+  import draw: *
+  set-style(stroke: 0.7pt)
+  let r = 1
+  let on(a) = (r * calc.cos(a), r * calc.sin(a))
+  let mid = 165deg // direction of the arc's midpoint; off the axes on purpose
+  let ta = mid - 55deg
+  let tb = mid + 55deg
+  let A = on(ta)
+  let B = on(tb)
+  // tight box around the endpoints and the one extreme the arc passes through
+  let E = on(180deg)
+  let xs = (A.at(0), B.at(0), E.at(0))
+  let ys = (A.at(1), B.at(1), E.at(1))
+  rect(
+    (calc.min(..xs), calc.min(..ys)),
+    (calc.max(..xs), calc.max(..ys)),
+    stroke: accent + 0.7pt,
+    fill: accent.lighten(92%),
+  )
+  // the full circle, with the arc A--B drawn over it
+  circle((0, 0), radius: r, stroke: (paint: luma(170), dash: "dotted"))
+  arc((0, 0), start: ta, stop: tb, radius: r, anchor: "origin", stroke: black + 1.2pt)
+  // the radius, to fix C and r
+  line((0, 0), A, stroke: hyp-green + 1pt, name: "r")
+  content("r.mid", text(fill: hyp-green, $r$), anchor: "south-west", padding: 0.05)
+  // extreme points: filled where the arc passes through them
+  for (deg, l, anc) in (
+    (180deg, $E_1$, "east"),
+    (90deg, $E_2$, "south"),
+    (0deg, $E_3$, "west"),
+    (270deg, $E_4$, "north"),
+  ) {
+    let hit = deg >= ta and deg <= tb
+    circle(on(deg), radius: 0.035, fill: if hit { accent } else { white }, stroke: accent)
+    content(on(deg), text(fill: accent, l), anchor: anc, padding: 0.1)
+  }
+  for (p, l, anc) in ((A, $A$, "south-east"), (B, $B$, "north-east"), ((0, 0), $C$, "north-west")) {
+    circle(p, radius: 0.03, fill: black)
+    content(p, l, anchor: anc, padding: 0.08)
+  }
+})
+
 // Finding P: the plane meets the disk boundary at I_1, I_2, which lie on a straight chord
 // (green). The radii P - I_k are tangent to the unit circle there, so P is where the
 // tangents at the chord's endpoints meet.
@@ -858,11 +904,11 @@
   // the geodesic
   line((x0, 0), (x1 + 0.2, 0), stroke: accent + 1.2pt, mark: (end: ">", fill: accent, scale: 0.6))
   content((x1 + 0.2, 0), $x$, anchor: "west", padding: 0.05)
-  content((1.5, 0), text(size: 8pt, fill: accent, $n dot x = 0$), anchor: "south", padding: 0.06)
+  content((1.5, 0), text(size: 8pt, fill: accent, $lorentz(P, arrow(n)) = 0$), anchor: "south", padding: 0.06)
   // normal, drawn off to the side so it doesn't cover the distance; labelled below the axis
   line((-1.25, 0), (-1.25, 0.5), stroke: hyp-green + 0.9pt,
        mark: (end: ">", fill: hyp-green, scale: 0.6))
-  content((-1.25, 0), text(size: 8pt, fill: hyp-green, $n = (0, 1, 0)$), anchor: "north", padding: 0.08)
+  content((-1.25, 0), text(size: 8pt, fill: hyp-green, $arrow(n) = (0, 1, 0)$), anchor: "north", padding: 0.08)
   // the distance d, with a right angle at O
   line((0, 0), p, stroke: hyp-red + 1.1pt)
   let s = 0.1
@@ -870,9 +916,192 @@
   content((0, y / 2), text(fill: hyp-red, $d$), anchor: "west", padding: 0.08)
   for (q, l, anc) in (
     ((0, 0), $O = (0, 0, 1)$, "north-west"),
-    (p, $p = (0, sinh d, cosh d)$, "south-west"),
+    (p, $P = (0, sinh d, cosh d)$, "south-west"),
   ) {
     circle(q, radius: 0.04, fill: black)
     content(q, text(size: 8pt, l), anchor: anc, padding: 0.06)
   }
 })
+
+// // ---- Coordinate space diagrams -------------------------------------------------------
+//
+// // WebGPU Normalized Device Coordinates: x, y in [-1, 1] (+y up) and depth z in [0, 1].
+// #let space-ndc = canvas(length: 1cm, {
+//   import draw: *
+//   set-style(stroke: 0.7pt)
+//   let (w, h) = (2.6, 1.8)
+//   rect((0, 0), (w, h), fill: accent.lighten(85%))
+//   // Axes at origin (0, 0) in the center: +x right, +y up.
+//   let o = (w / 2, h / 2)
+//   line(o, (o.at(0) + 0.55, o.at(1)), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(o, (o.at(0), o.at(1) + 0.55), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   content((o.at(0) + 0.55, o.at(1)), text(size: 8pt, $+x$), anchor: "west", padding: 0.06)
+//   content((o.at(0), o.at(1) + 0.55), text(size: 8pt, $+y$), anchor: "south", padding: 0.05)
+//   circle(o, radius: 0.03, fill: black)
+//   // Corner coordinates.
+//   for (p, lbl, anc) in (
+//     ((0, h), $(-1, 1)$, "south-east"),
+//     ((w, h), $(1, 1)$, "south-west"),
+//     ((0, 0), $(-1, -1)$, "north-east"),
+//     ((w, 0), $(1, -1)$, "north-west"),
+//   ) {
+//     circle(p, radius: 0.04, fill: black)
+//     content(p, text(fill: accent, size: 8.5pt, lbl), anchor: anc, padding: 0.06)
+//   }
+//   // Depth range z in [0, 1] beside the frame.
+//   let zx = w + 1.15
+//   line((zx, 0.2), (zx, h - 0.2), stroke: 0.6pt, mark: (end: ">", fill: black, scale: 0.65))
+//   line((zx - 0.08, 0.2), (zx + 0.08, 0.2), stroke: 0.6pt)
+//   content((zx, 0.14), text(fill: accent, size: 8pt, $z = 0$ #text(fill: luma(90))[(near)]), anchor: "north", padding: 0.04)
+//   content((zx, h - 0.12), text(fill: accent, size: 8pt, $z = 1$ #text(fill: luma(90))[(far)]), anchor: "south", padding: 0.04)
+// })
+//
+// // Pixel space: [0, W] x [0, H] with origin at top-left and +y pointing down.
+// #let space-px = canvas(length: 1cm, {
+//   import draw: *
+//   set-style(stroke: 0.7pt)
+//   let (w, h) = (2.6, 1.8)
+//   rect((0, 0), (w, h), fill: accent.lighten(88%), stroke: none)
+//   for i in range(1, 13) {
+//     let x = i * 0.2
+//     line((x, 0), (x, h), stroke: 0.3pt + accent.lighten(72%))
+//   }
+//   for j in range(1, 9) {
+//     let y = j * 0.2
+//     line((0, y), (w, y), stroke: 0.3pt + accent.lighten(72%))
+//   }
+//   rect((0, 0), (w, h), fill: none)
+//   // Axes near top-left origin: +x right, +y down.
+//   let a = (0.16, h - 0.16)
+//   line(a, (a.at(0) + 0.6, a.at(1)), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(a, (a.at(0), a.at(1) - 0.55), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   content((a.at(0) + 0.62, a.at(1)), text(size: 8pt, $+x$), anchor: "west", padding: 0.05)
+//   content((a.at(0), a.at(1) - 0.57), text(size: 8pt, $+y$), anchor: "north", padding: 0.04)
+//   for (p, lbl, anc) in (
+//     ((0, h), $(0, 0)$, "south-east"),
+//     ((w, h), $(W, 0)$, "south-west"),
+//     ((0, 0), $(0, H)$, "north-east"),
+//     ((w, 0), $(W, H)$, "north-west"),
+//   ) {
+//     circle(p, radius: 0.04, fill: black)
+//     content(p, text(fill: accent, size: 8.5pt, lbl), anchor: anc, padding: 0.06)
+//   }
+// })
+//
+// // View (camera) space: right-handed frame with eye at origin looking down -z.
+// #let space-view = canvas(length: 1cm, {
+//   import draw: *
+//   set-style(stroke: 0.7pt)
+//   // Oblique projection: +x right-forward, +y up, -z forward-right into the scene.
+//   let P(x, y, z) = (0.45 * x - 0.92 * z, 0.92 * y - 0.32 * x - 0.24 * z)
+//   let frustum(z, hw, hh) = (
+//     P(-hw, -hh, z), P(hw, -hh, z), P(hw, hh, z), P(-hw, hh, z)
+//   )
+//   let near-z = -1.4
+//   let far-z = -3.0
+//   let near-q = frustum(near-z, 0.65, 0.45)
+//   let far-q = frustum(far-z, 1.15, 0.8)
+//
+//   // Far slice and frustum rays behind near slice.
+//   line(..far-q, close: true, fill: accent.lighten(90%).transparentize(25%), stroke: (paint: accent, dash: "dashed", thickness: 0.65pt))
+//   for i in range(4) {
+//     line(P(0, 0, 0), far-q.at(i), stroke: (paint: luma(130), dash: "dotted", thickness: 0.5pt))
+//   }
+//   // Near slice (blue-ish rectangle style).
+//   line(..near-q, close: true, fill: accent.lighten(85%).transparentize(20%), stroke: 0.7pt)
+//
+//   // Camera axes at the origin O = (0, 0, 0).
+//   line(P(0, 0, 0), P(0.9, 0, 0), stroke: 0.6pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(P(0, 0, 0), P(0, 0.9, 0), stroke: 0.6pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(P(0, 0, 0), P(0, 0, -3.55), stroke: 0.6pt + accent, mark: (end: ">", fill: accent, scale: 0.65))
+//   content(P(0.9, 0, 0), text(size: 8pt, $+x$), anchor: "north-west", padding: 0.04)
+//   content(P(0, 0.9, 0), text(size: 8pt, $+y$), anchor: "south", padding: 0.05)
+//   content(P(0, 0, -3.55), text(fill: accent, size: 8pt, $-z$), anchor: "south-west", padding: 0.04)
+//
+//   circle(P(0, 0, 0), radius: 0.045, fill: black)
+//   content(P(0, 0, 0), text(size: 8pt, "eye"), anchor: "east", padding: 0.08)
+//   content(near-q.at(0), text(fill: accent, size: 7.5pt, $z = -"near"$), anchor: "north", padding: 0.08)
+//   content(far-q.at(0), text(fill: accent, size: 7.5pt, $z = -"far"$), anchor: "north", padding: 0.08)
+// })
+//
+// // World space: 3D Euclidean embedding (flat models in z = 0, hyperboloid above at z = t).
+// #let space-world = canvas(length: 1cm, {
+//   import draw: *
+//   set-style(stroke: 0.7pt)
+//   let P(x, y, z) = (0.88 * x - 0.45 * y, 0.9 * z + 0.25 * x + 0.28 * y)
+//   let s = 1.45
+//   let plane = (P(-s, -s, 0), P(s, -s, 0), P(s, s, 0), P(-s, s, 0))
+//   // z = 0 plane in blue-ish rectangle style.
+//   line(..plane, close: true, fill: accent.lighten(88%), stroke: 0.7pt)
+//   // Unit disk at z = 0.
+//   let disk-pts = range(49).map(i => {
+//     let a = 2 * calc.pi * i / 48
+//     P(calc.cos(a), calc.sin(a), 0)
+//   })
+//   line(..disk-pts, close: true, fill: accent.lighten(75%), stroke: accent + 0.7pt)
+//
+//   // Axes.
+//   line(P(0, 0, 0), P(1.85, 0, 0), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(P(0, 0, 0), P(0, 1.85, 0), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   line(P(0, 0, 0), P(0, 0, 2.35), stroke: 0.55pt, mark: (end: ">", fill: black, scale: 0.6))
+//   content(P(1.85, 0, 0), text(size: 8pt, $x$), anchor: "west", padding: 0.05)
+//   content(P(0, 1.85, 0), text(size: 8pt, $y$), anchor: "east", padding: 0.05)
+//   content(P(0, 0, 2.35), text(size: 8pt, $z$), anchor: "south", padding: 0.05)
+//
+//   // Hyperboloid sheet above z = 1 (drawn as a clean green rim + two cross-section ribs).
+//   let R = 1.15
+//   let tR = calc.sqrt(1 + R * R)
+//   let rim = range(49).map(i => {
+//     let a = 2 * calc.pi * i / 48
+//     P(R * calc.cos(a), R * calc.sin(a), tR)
+//   })
+//   let rib-x = range(-16, 17).map(i => {
+//     let x = R * i / 16
+//     P(x, 0, calc.sqrt(1 + x * x))
+//   })
+//   let rib-y = range(-16, 17).map(i => {
+//     let y = R * i / 16
+//     P(0, y, calc.sqrt(1 + y * y))
+//   })
+//   line(..rim, close: true, fill: hyp-green.lighten(75%).transparentize(40%), stroke: hyp-green + 0.75pt)
+//   line(..rib-x, stroke: hyp-green + 0.6pt)
+//   line(..rib-y, stroke: hyp-green + 0.6pt)
+//   circle(P(0, 0, 1), radius: 0.035, fill: hyp-green, stroke: none)
+//
+//   content(P(s, -s, 0), text(fill: accent, size: 7.5pt, $z = 0$), anchor: "north-west", padding: 0.05)
+//   content(P(R, 0, tR), text(fill: hyp-green, size: 7.5pt, $z = t$), anchor: "west", padding: 0.08)
+// })
+//
+// // Chart space: intrinsic 2D coordinates of flat projections before pan/aspect correction.
+// #let space-chart = canvas(length: 1cm, {
+//   import draw: *
+//   set-style(stroke: 0.7pt)
+//   // Left: Poincare disk chart inside [-1, 1]^2.
+//   let r = 0.95
+//   let c1 = (0, 0.95)
+//   rect((c1.at(0) - r, c1.at(1) - r), (c1.at(0) + r, c1.at(1) + r),
+//        stroke: (paint: luma(150), dash: "dashed", thickness: 0.55pt))
+//   circle(c1, radius: r, fill: accent.lighten(85%), stroke: 0.7pt)
+//   line((c1.at(0) - r - 0.15, c1.at(1)), (c1.at(0) + r + 0.2, c1.at(1)),
+//        stroke: 0.5pt, mark: (end: ">", fill: black, scale: 0.55))
+//   line((c1.at(0), c1.at(1) - r - 0.15), (c1.at(0), c1.at(1) + r + 0.2),
+//        stroke: 0.5pt, mark: (end: ">", fill: black, scale: 0.55))
+//   content((c1.at(0) + r, c1.at(1)), text(fill: accent, size: 7.5pt, $1$), anchor: "north-west", padding: 0.05)
+//   content((c1.at(0), c1.at(1) - r - 0.35), text(size: 8pt, [Poincaré disk]), anchor: "north")
+//
+//   // Right: Upper half-plane y > 0.
+//   let (x0, w, h) = (2.2, 2.2, 1.9)
+//   rect((x0, 0), (x0 + w, h), fill: accent.lighten(85%), stroke: none)
+//   line((x0, 0), (x0, h), stroke: (paint: accent, dash: "dashed", thickness: 0.6pt))
+//   line((x0 + w, 0), (x0 + w, h), stroke: (paint: accent, dash: "dashed", thickness: 0.6pt))
+//   line((x0, h), (x0 + w, h), stroke: (paint: accent, dash: "dashed", thickness: 0.6pt))
+//   line((x0 - 0.15, 0), (x0 + w + 0.2, 0), stroke: (paint: black, dash: "dashed", thickness: 0.7pt),
+//        mark: (end: ">", fill: black, scale: 0.55))
+//   let cx = x0 + w / 2
+//   line((cx, -0.15), (cx, h + 0.2), stroke: 0.5pt, mark: (end: ">", fill: black, scale: 0.55))
+//   circle((cx, 0.9), radius: 0.04, fill: accent, stroke: none)
+//   content((cx, 0.9), text(fill: accent, size: 8pt, $(0, 1)$), anchor: "south-west", padding: 0.05)
+//   content((cx, 1.45), text(fill: accent, size: 8pt, $y > 0$), anchor: "west", padding: 0.15)
+//   content((cx, -0.35), text(size: 8pt, [Upper half-plane]), anchor: "north")
+// })
+

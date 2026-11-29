@@ -1,7 +1,7 @@
-#import "../lib/template.typ": *
-#import "../figures/diagrams.typ"
+#import "../../../lib/template.typ": *
+#import "../../../figures/diagrams.typ"
 
-= The hyperboloid model
+= The hyperboloid model <topics:hyperboloid>
 
 Notice that a vertex in a GPU is general enough that we are not restricted to any coordinate system (i.e. model), the only requirement is that our vertex shader map our input vertex to an output with a position in screen space for our fragment shader to process.
 
@@ -46,19 +46,7 @@ Notice, we can now redefine our hyperboloid model as points satisfying $||x||^2 
 == Hyperbolic shapes in Lorentz $n$-space
 
 With this inner product, we get some nice definitions for different shapes in our space, as well as parameterizations we discuss below.
-#table(
-  columns: (auto, 1fr, 1fr),
-  stroke: 0.5pt + rgb("666675"),
-  table.header[*Shape*][*Implicit form*][*Parameterization*],
-  // POINT
-  [*Point*], [$lorentz(p, p) = -1$], [$(x, y, sqrt(x^2 + y^2+1))$],
-  // GEODESIC
-  [*Geodesic*\ with plane normal $n$],
-  [${ p in HH | lorentz(p, n) = 0}$],
-  [$lambda(t) = cosh(t)x + sinh(t)y$; $x$ is on the geodesic and $y = x times_cal(L) n$],
-  // CIRCLE
-  [*Circle*\ with center $c$, radius $r$], [${ p in HH | lorentz(-p, c) = cosh(r)}$],
-)
+
 
 #todo[Complete section, the main ideas here are that both geodesics and circles are defined in terms of planes intersecting with the hyperboloid, and these planes have nice definitions as inner products with plane normals. This also enables some tricks with cross products in Euclidean space that generalize to hyperbolic space using a Lorentzian cross product definition.]
 
@@ -71,7 +59,7 @@ With this inner product, we get some nice definitions for different shapes in ou
 )[A function $lambda: RR -> H^n$ is a geodesic iff there are Lorentz orthonormal vectors $x, y$ st. $lambda(t) = cosh(t)x + sinh(t)y$.
 ]
 
-Notably this means any geodesic can be parameterized with a vector on the hyperboloid (namely on the geodesic itself), and a spacelike vector representing the tangent at that point. Knowing the plane normal $n$ for our geodesic, we can choose any point $x$ on the geodesic and $y = x times_cal(L) n$ where $times_cal(L)$ is the Lorentz cross product to get such a parameterization.
+Notably this means any geodesic can be parameterized with a vector on the hyperboloid (namely on the geodesic itself), and a spacelike vector representing the tangent at that point. Knowing the plane normal $n$ for our geodesic, we can choose any point $x$ on the geodesic and $y = x crossL n$ where $crossL$ is the Lorentz cross product to get such a parameterization.
 
 
 == Lorentz transformations

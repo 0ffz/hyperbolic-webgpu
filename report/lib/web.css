@@ -16,6 +16,13 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: "Source Sans";
+    src: url("fonts/SourceSans3-VariableFont_wght.woff2") format("woff2");
+    font-style: normal;
+    font-display: swap;
+}
+
 /* Math has a single face (italic letters are separate Unicode characters, not a font style).
    Prefer an installed copy (bundled on macOS, common on Linux) so most visitors skip the download.
    local() matches the full or PostScript name, not the family name. */
@@ -34,6 +41,8 @@
 @layer tokens {
     :root {
         --desk: light-dark(#f4f4f5, #27272a);
+        /* One step above the sidebar's --desk, for the title + tabs section. */
+        --desk-raised: light-dark(#f4f4f5, #27272a);
         --paper: light-dark(#fafafa, #18181b);
         --text: light-dark(#18181b, #f4f4f5);
         --text-variant: light-dark(#3f3f46, #d4d4d8);
@@ -43,6 +52,7 @@
         --hyp-green: light-dark(#1b8a2f, #5fd37a);
         --hyp-red: light-dark(#c62828, #ff7b7b);
         --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
+        --sans-serif: "Source Sans", sans-serif;
         --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
         --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 
@@ -118,6 +128,7 @@
     table {
         border-collapse: collapse;
         margin: 1rem auto;
+        width: 100%;
         th,
         td {
             padding: 0.3rem 0.7rem;
@@ -280,6 +291,7 @@
 
     .sidebar {
         grid-column: nav;
+        font-family: var(--sans-serif);
         @media (width >= 60rem) {
             height: 100vh;
             position: sticky;
@@ -327,7 +339,7 @@
     .toc {
         padding-inline-start: 0ch;
         .level-1 a {
-            font-weight: bold;
+            font-weight: 600;
         }
         .current > a {
             color: var(--link);
@@ -381,6 +393,15 @@
     }
 
     .sidebar {
+        /* Title + tabs, bleeding into the sidebar's padding so the raised tone reads as
+           its own section across the full width. */
+
+        .sidebar-head {
+            margin: calc(-1 * var(--grid-gutter)) calc(-1 * var(--grid-gutter)) 0;
+            padding: var(--grid-gutter) var(--grid-gutter) 0;
+            background-color: var(--desk-raised);
+            border-bottom: 1px solid var(--rule);
+        }
         .site-title {
             display: block;
             margin-bottom: var(--space-xs);
@@ -388,8 +409,44 @@
             color: var(--text);
             font-weight: bold;
         }
+
+        /* Equal columns, so each tab takes the same width whatever its label. */
+
+        .tabs {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+        }
+
+        .tab {
+            padding: var(--space-3xs) var(--space-2xs);
+            /* Sits on the section's bottom border, so the selected tab underlines it. */
+            margin-bottom: -1px;
+            border-bottom: 2px solid transparent;
+            text-align: center;
+            color: var(--muted);
+            font-variant: all-small-caps;
+            letter-spacing: 0.04em;
+            font-size: var(--step--1);
+            font-weight: 700;
+
+            &:hover,
+            &:focus-visible {
+                color: var(--text);
+                text-decoration: none;
+            }
+
+            &.current {
+                color: var(--text);
+                border-bottom-color: var(--text);
+            }
+        }
         > * + * {
             margin-top: var(--space-xs);
+        }
+
+        .sidebar-head + * {
+            margin-top: var(--space-s);
         }
         summary {
             cursor: pointer;
@@ -398,8 +455,9 @@
             letter-spacing: 0.04em;
             gap: var(--space-xs);
             color: var(--muted);
-            font-variant: small-caps;
+            font-variant: all-small-caps;
             font-size: var(--step--1);
+            font-weight: 600;
             /*padding: var(--space-3xs) 0;
             text-align: center;
             border-top: 0.6px solid var(--rule);*/
@@ -415,7 +473,7 @@
             }
         }
         .part[open] > summary {
-            color: var(--text);
+            /*color: var(--text);*/
         }
     }
 
@@ -468,4 +526,31 @@
             display: inline;
         }
     }
+}
+
+.info-card {
+    border: 1px solid #d2d2d2;
+    border-radius: 4px;
+    margin: 1em 0;
+    overflow: hidden;
+}
+
+.info-card-row {
+    display: grid;
+    grid-template-columns: 9em 1fr;
+    align-items: center;
+    gap: 1em;
+    padding: 0.6em 0.9em;
+}
+
+.info-card-row + .info-card-row {
+    border-top: 1px solid #e1e1e1;
+}
+
+.info-card-label {
+    font-size: 0.8em;
+    font-weight: bold;
+    font-variant: small-caps;
+    color: #1f4fd1;
+    text-align: right;
 }

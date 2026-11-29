@@ -15,7 +15,7 @@
 // To add a figure: copy `plane-cut` below, keep the helpers, and change the scene.
 #import "@preview/cetz:0.5.2": canvas, draw
 #import "@preview/larnt:0.1.0" as la;
-#import "../lib/template.typ": accent, hyp-green, hyp-red
+#import "../lib/template.typ": accent, hyp-green, hyp-red, lorentz
 
 // ---- Maths ---------------------------------------------------------------------------
 
@@ -371,3 +371,81 @@
   step: 0.01,
   la.func((x, y) => x * x + y * y, min, max, texture: "Swirl", n: 201, step: 0.1),
 ))
+
+// The upper half of the light cone <X, X> = 0 (after Ratcliffe's Figure 3.1.1) with the
+// hyperboloid <X, X> = -1 inside it. Inside the cone <X, X> < 0 (time-like), outside
+// <X, X> > 0 (space-like), and on it <X, X> = 0 (light-like).
+//
+// Drawn in 2D with our own orthographic projection, like `sphere-normal`, so the cone can
+// stay a line drawing. Its silhouettes are the generators where the surface normal
+// (cos φ, sin φ, -1) is perpendicular to the view direction
+// v = (cos e cos a, cos e sin a, sin e), i.e. cos(φ - a) = tan(e).
+#let light-cone(azimuth: -60deg, elevation: 15deg) = canvas(length: 1.25cm, {
+  let (ca, sa, ce, se) = (calc.cos(azimuth), calc.sin(azimuth), calc.cos(elevation), calc.sin(elevation))
+  let toward = (ce * ca, ce * sa, se)
+  let right = (-sa, ca, 0)
+  let up = (-se * ca, -se * sa, ce)
+  let P(p) = (dot(p, right), dot(p, up))
+  let depth(p) = dot(p, toward)
+
+  let h = 2 // height of the cone
+  let R = calc.sqrt(h * h - 1) // the sheet reaches the rim at t = h
+  let rim(t, a) = (t * calc.cos(a), t * calc.sin(a), t)
+  let sheet-pt(r, a) = (r * calc.cos(a), r * calc.sin(a), calc.sqrt(1 + r * r))
+  let s = calc.acos(calc.tan(elevation)) // silhouettes at azimuth ± s
+
+  let cone = 1pt + black
+  let axis = 0.4pt + luma(90)
+  let pointer = (stroke: 0.4pt, mark: (end: ">", fill: black, scale: 0.6))
+  let label(body) = text(size: 9pt, body)
+  import draw: *
+
+  // ---- Axes, drawn first so the sheet shades over them.
+  let L = 2.3
+  let T = h + 1.0
+  line(P((0, 0, -0.4)), P((0, 0, T)), stroke: axis)
+  line(P((-L, 0, 0)), P((L, 0, 0)), stroke: axis)
+  line(P((0, -L, 0)), P((0, L, 0)), stroke: axis)
+
+  // ---- The sheet t = sqrt(1 + r^2), as a polar mesh sorted back to front.
+  let quads = ()
+  let (rings, sectors) = (8, 32)
+  let rs = lin(rings, 0, R)
+  let angles = lin(sectors, 0deg, 360deg)
+  for i in range(rings) {
+    for j in range(sectors) {
+      let (r0, r1, a0, a1) = (rs.at(i), rs.at(i + 1), angles.at(j), angles.at(j + 1))
+      let q = (sheet-pt(r0, a0), sheet-pt(r1, a0), sheet-pt(r1, a1), sheet-pt(r0, a1))
+      quads.push((depth(sheet-pt((r0 + r1) / 2, (a0 + a1) / 2)), q))
+    }
+  }
+  for (_, q) in quads.sorted(key: it => it.at(0)) {
+    line(..q.map(P), close: true, fill: hyp-green.lighten(55%).transparentize(35%), stroke: 0.25pt + white.transparentize(40%))
+  }
+
+  // ---- The cone: rim and silhouette generators.
+  line(..lin(64, 0deg, 360deg).map(a => P(rim(h, a))), close: true, stroke: cone)
+  for a in (azimuth - s, azimuth + s) { line((0, 0), P(rim(h, a)), stroke: cone) }
+
+  // ---- Labels.
+  content(P((0, 0, T)), $t$, anchor: "south", padding: 0.05)
+  content(P((0, L, 0)), $x$, anchor: "west", padding: 0.08)
+  content(P((L, 0, 0)), $y$, anchor: "north-east", padding: 0.05)
+  let (r, a) = (0.9, azimuth + 40deg)
+  content(P(sheet-pt(r, a)), label[$HH$], anchor: "north-west", padding: 0.05)
+
+  // Time-like: above the cone, pointing into it.
+  let top = P(rim(h, azimuth + 180deg)).at(1)
+  let tl-at = (-1.6, top + 0.7)
+  line(tl-at, P(sheet-pt(0.8, azimuth - 110deg)), ..pointer)
+  content(tl-at, label[*time-like* \ $lorentz(X, X) < 0$], anchor: "south", padding: 0.05)
+
+  // Light-like: pointing at the right-hand silhouette.
+  let on-cone = P(rim(1.4, azimuth + s))
+  let ll-at = (on-cone.at(0) + 0.9, on-cone.at(1) + 0.6)
+  line(ll-at, on-cone, ..pointer)
+  content(ll-at, label[*light-like* \ $lorentz(X, X) = 0$], anchor: "south-west", padding: 0.03)
+
+  // Space-like: off to the right of the cone.
+  content((2.0, 0.35), label[*space-like* \ $lorentz(X, X) > 0$], anchor: "west")
+})
