@@ -216,6 +216,11 @@
             [nav-end main-start] minmax(0, 1fr)
             [main-end];
     }
+
+    /* The home page has no sidebar, main takes the whole width. */
+    body.home {
+        grid-template-columns: [main-start] minmax(0, 1fr) [main-end];
+    }
     main {
         grid-column: main;
         display: grid;
@@ -553,4 +558,46 @@
     font-variant: small-caps;
     color: #1f4fd1;
     text-align: right;
+}
+
+/* Home page links to the two tabs (index.typ): ruled boxes like a paper's framed note. */
+@layer components {
+    .doc-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+        gap: var(--space-m);
+    }
+
+    .doc-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3xs);
+        color: var(--text);
+
+        &:hover {
+            text-decoration: none;
+
+            .doc-card-title {
+                color: var(--link);
+            }
+        }
+    }
+
+    .doc-card-title {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-2xs);
+        font-size: var(--step-1);
+        font-variant: small-caps;
+        letter-spacing: 0.03em;
+    }
+
+    .doc-card-icon {
+        font-family: var(--math);
+        color: var(--link);
+    }
+
+    .doc-card-body {
+        color: var(--muted);
+    }
 }

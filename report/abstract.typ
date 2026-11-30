@@ -1,6 +1,6 @@
 #import "lib/template.typ": *
 
-// Shown at the top of the website's title page (site.typ), above the contents.
+// Shown at the top of the website's title page (site.typ), above the home page (index.typ).
 // What the project is, who each part is for, and where to start.
 This application allows creating geometric constructions on the hyperbolic plane.
 We split our documentation into three sections: *Usage* information for navigating the app itself,

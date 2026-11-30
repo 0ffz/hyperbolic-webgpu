@@ -32,7 +32,7 @@ A point on the hyperboloid, always time-like by definition.
 The intersection of a plane passing through origin with the hyperboloid, with a plane normal $arrow(n)$ given by $A crossL B$ for any two points $A, B$ on the line.
 
 #forms(
-  ${ P in HH | lorentz(P, arrow(n)) = 0 }$,
+  ${ P in H^2 | lorentz(P, arrow(n)) = 0 }$,
   [$ell(t) = cosh(t) A + sinh(t) arrow(m)$\
     Where $A$ is on the geodesic and $arrow(m) = A times_cal(L) arrow(n)$.],
 )
@@ -41,10 +41,10 @@ The intersection of a plane passing through origin with the hyperboloid, with a 
 
 *Representaton:* #todo[Pretty sure this is intersection of a plane with timelike normal and some offset, verify and find some place to cite for this]
 
-Represented as center $C in HH$ and radius $r in RR$.
+Represented as center $C in H^2$ and radius $r in RR$.
 
 #forms(
-  ${ P in HH | lorentz(-P, C) = cosh(r) }$,
+  ${ P in H^2 | lorentz(-P, C) = cosh(r) }$,
   [],
 )
 

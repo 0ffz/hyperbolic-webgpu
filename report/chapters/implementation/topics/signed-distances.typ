@@ -37,37 +37,28 @@ So given two points $x,y$ we compute $cosh^(-1)(lorentz(-x, y))$ and are done.
 
 === Distance to a geodesic
 
-Working on the hyperboloid, any geodesic is defined by a plane normal $arrow(n)$. Given a point $p$, first suppose our geodesic is exactly the x-axis and our point lies above it on the y-axis.
+Working on the hyperboloid, any geodesic is defined by a plane normal $arrow(n)$.
+We find the SDF by assuming a much simpler case then using the fact that translations preserve hyperbolic distance:
 
-Then we have $arrow(n) = (0,1,0)$ by choosing an arbitrary point on the x-axis and calculating $crossL$
-
-And $p = (0, sinh(d), cosh(d))$, where d is the distance between $p$ and our line. We can get this by applying a Lorentz boost with distance $d$ along the y-axis to $(0,0,1)$.
+- Given a point $P$, first suppose our geodesic is exactly the x-axis and our point lies above it on the y-axis.
+- Then we have $arrow(n) = (0,1,0)$ by choosing an arbitrary point on the x-axis and calculating $crossL$
+- And $P = (0, sinh(d), cosh(d))$, where d is the distance between $p$ and our line. We can get this by applying a Lorentz boost with distance $d$ along the y-axis to $(0,0,1)$.
 
 #figure(diagrams.geodesic-distance, caption: [Our setup viewed above from the hyperboloid model.])<fig:geodesic-distance>
 
-Then, $lorentz(p, arrow(n)) = sinh(d)$ by writing out and cancelling inner product.
+- Then, $lorentz(P, arrow(n)) = sinh(d)$ by writing out and cancelling inner product.
 
 Now, for an arbitrary point and line, we can always shift such system to the origin as described above using a Lorentz transformation, namely a combination of rotation and translation. Such transformation preserves the inner product and thus our formula holds generally.
 
-Thus, our distance function is given by: $sinh^(-1)lorentz(p, arrow(n))$
+Thus, our distance function is given by: $sinh^(-1)lorentz(P, arrow(n))$
 
 === Distance to a line segment
 
 Here extra care must be taken to ensure that beyond the endpoints of our segment, we measure distance to the endpoint rather than the full geodesic.
 
-=== Distance to a hyperbolic triangle
-
-
-
 === Distance to a hyperbolic circle
 
-Given a point $p$ and circle center $c$ with radius $r$, our distance to the circle boundary is just the distance of both points minus $r$, since by definition the boundary is defined as being $r$ away from the center in all directions.
+Given a point $P$ and circle center $C$ with radius $r$, our distance to the circle boundary is just the distance of both points minus $r$, since by definition the boundary is defined as being $r$ away from the center in all directions.
 
-So we want $d_H(p, c) - r = cosh^(-1)(lorentz(-p,c)) - r$, or `acosh(-point dotM center) - r`. Notice this automatically gives us negative values when inside the circle as wanted.
-
-== Antialiasing
-
-== Further reading
-
-- #link("https://blog.pkh.me/p/44-perfecting-anti-aliasing-on-signed-distance-functions.html")[Perfecting anti-aliasing on signed distance functions] explains the main goal with antialiasing, stepping functions, and why taking a derivative of the distance function gives a good approximation of pixel size.
-- #link("https://www.redblobgames.com/articles/sdf-fonts/")[Guide to SDF+MSDF Fonts] for more info on SDFs in font rendering and tricks used there. We use this method for the UI too.
+So we want $d_(H)(P, C) - r$, giving: $cosh^(-1)(lorentz(-P, C)) - r$.
+Notice this automatically gives us negative values when inside the circle as wanted.

@@ -20,10 +20,21 @@
 
 // Usage, Guide and Notes, in the order and with the pages listed in parts.typ. Each file
 // is one page, marked with #page-start so a reference can name the page it points into.
+// A tab's overview (see `tabs` in parts.typ) opens its first part, unnumbered.
+#let opened = ()
 #for (id, part) in parts {
-  book-part(id, for file in part.files {
-    page-start()
-    include file
+  let overview = if part.tab not in opened { tabs.at(part.tab).overview }
+  opened.push(part.tab)
+  book-part(id, {
+    if overview != none {
+      page-start()
+      set heading(numbering: none)
+      include overview
+    }
+    for file in part.files {
+      page-start()
+      include file
+    }
   })
 }
 

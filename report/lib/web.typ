@@ -41,7 +41,8 @@
     let sel = selector(heading).after(m.location())
     if i + 1 < markers.len() { sel = sel.before(markers.at(i + 1).location()) }
     let hs = query(sel)
-    let first = hs.at(0, default: none)
+    // The home page's headings are its own sections, not a title for the contents.
+    let first = if m.value.path == "index.html" { none } else { hs.at(0, default: none) }
     (..m.value, heading: first, sections: if first == none { () } else { hs.filter(h => h.level == first.level + 1) })
   })
 }
@@ -79,15 +80,21 @@
   }
 })
 
-// The tabs under the site title (from parts.typ): one link per tab, pointing at the first
-// page of its first part, with the current page's tab marked. Purely links, no JS: a tab
-// is "selected" because you are on one of its pages.
-#let tab-bar(all, path, current-tab) = html.div(class: "tabs", for (tab, title) in tabs {
-  let first = all.find(p => p.part != none and parts.at(p.part).tab == tab)
+// HTML path of a tab's overview page, where clicking the tab leads.
+#let overview-path(tab) = tab + "/index.html"
+
+// The tab a page belongs to: its part's tab, or the tab it is the overview of. The title
+// page belongs to neither, so it shows the first tab.
+#let page-tab(p) = if p == none { tabs.keys().first() } else if p.part != none { parts.at(p.part).tab } else {
+  p.at("tab", default: tabs.keys().first())
+}
+
+// The tabs under the site title (from parts.typ): one link per tab, pointing at its
+// overview page, with the current page's tab marked. Purely links, no JS: a tab is
+// "selected" because you are on one of its pages.
+#let tab-bar(path, current-tab) = html.div(class: "tabs", for (tab, t) in tabs {
   let class = ("tab", if tab == current-tab { "current" }).filter(c => c != none).join(" ")
-  if first == none { html.span(class: class, title) } else {
-    html.a(href: href(first.path, path), class: class, title)
-  }
+  html.a(href: href(overview-path(tab), path), class: class, t.title)
 })
 
 // Sidebar: the site title and the tabs in one raised section, then the current tab's parts
@@ -95,13 +102,10 @@
 #let sidebar(path) = context {
   let all = pages()
   let current = all.find(p => p.path == path)
-  // The title page belongs to no part, so it shows the first tab.
-  let current-tab = if current == none or current.part == none { tabs.keys().first() } else {
-    parts.at(current.part).tab
-  }
+  let current-tab = page-tab(current)
   html.div(class: "sidebar-head", {
     html.a(href: href("index.html", path), class: "site-title", site-title)
-    tab-bar(all, path, current-tab)
+    tab-bar(path, current-tab)
   })
   for (id, part) in parts {
     if part.tab != current-tab { continue }
@@ -118,8 +122,9 @@
   html.span(if p.heading == none [Contents] else { p.heading.body })
 })
 
-// One page of the site, in `part` (none for the title page).
-#let web-page(path, part, body) = document(path, html.html(lang: "en", {
+// One page of the site, in `part` (none for the title page and the tab overviews, which
+// pass their `tab` instead).
+#let web-page(path, part, body, tab: none) = document(path, html.html(lang: "en", {
   html.head({
     html.meta(charset: "utf-8")
     html.meta(name: "viewport", content: "width=device-width, initial-scale=1")
@@ -129,52 +134,54 @@
     }
     html.link(rel: "stylesheet", href: href("style.css", path))
   })
-  html.body({
-    page-start(part: part, path: path)
-    html.nav(class: "sidebar noPrint", sidebar(path))
-    html.main(class: "sheet", {
-      html.header(class: "running-head", {
-        html.span(site-title)
-        html.span(if part == none { site-author } else { parts.at(part).title })
-      })
-      html.article({
-        set heading(numbering: if part == none { none } else { parts.at(part).heading-numbering })
-        context if current-part.get() != part { counter(heading).update(0) }
-        current-part.update(part)
-        body
-      })
-      html.footer(class: "running-foot", context {
-        let all = pages()
-        let i = all.position(p => p.path == path)
-        html.div(class: "pager noPrint", {
-          if i > 0 { page-link(all.at(i - 1), "prev", path) }
-          if i + 1 < all.len() { page-link(all.at(i + 1), "next", path) }
+  // The home page has no sidebar: it links to the tabs itself (see index.typ).
+  let home = path == "index.html"
+  html.body(
+    ..if home { (class: "home") },
+    {
+      page-start(part: part, tab: tab, path: path)
+      if not home { html.nav(class: "sidebar noPrint", sidebar(path)) }
+      html.main(class: "sheet", {
+        html.header(class: "running-head", {
+          html.span(site-title)
+          html.span(if part != none { parts.at(part).title } else if tab != none { tabs.at(tab).title } else {
+            site-author
+          })
+        })
+        html.article({
+          set heading(numbering: if part == none { none } else { parts.at(part).heading-numbering })
+          context if current-part.get() != part { counter(heading).update(0) }
+          current-part.update(part)
+          body
+        })
+        html.footer(class: "running-foot", context {
+          let all = pages()
+          let i = all.position(p => p.path == path)
+          html.div(class: "pager noPrint", {
+            if i > 0 { page-link(all.at(i - 1), "prev", path) }
+            if i + 1 < all.len() { page-link(all.at(i + 1), "next", path) }
+          })
         })
       })
-    })
-  })
+    },
+       })
+      })
+    },
+  )
 }))
 
-// The title page: title block, an optional abstract, then every part's contents down to
-// sections, like the start of a book.
-#let title-page(author: none, date: none, abstract: none) = web-page("index.html", none, html.div(class: "title-page", {
-  html.h1(site-title)
-  html.p(class: "byline", (author, date).filter(x => x != none).join(" · "))
-  if abstract != none {
-    html.section(class: "abstract", {
-      html.h2[Abstract]
-      abstract
-    })
-  }
-  html.section(class: "contents", {
-    html.h2[Contents]
-    context {
-      let all = pages()
-      for (id, part) in parts {
-        if all.find(p => p.part == id) == none { continue }
-        html.h3(class: "part-title", part.title)
-        part-contents(all, id, expand: true)
-      }
-    }
-  })
-}))
+// The title page: title block, an optional abstract, then the home page's `body`
+// (index.typ). The full contents are in the sidebar.
+#let title-page(author: none, date: none, abstract: none, body) = web-page("index.html", none, html.div(
+  class: "title-page",
+  {
+    html.h1(site-title)
+    // html.p(class: "byline", (author, date).filter(x => x != none).join(" · "))
+    // if abstract != none {
+    //   html.section(class: "abstract", {
+    //     abstract
+    //   })
+    // }
+    body
+  },
+))

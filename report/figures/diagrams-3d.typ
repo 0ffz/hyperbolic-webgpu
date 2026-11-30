@@ -432,7 +432,7 @@
   content(P((0, L, 0)), $x$, anchor: "west", padding: 0.08)
   content(P((L, 0, 0)), $y$, anchor: "north-east", padding: 0.05)
   let (r, a) = (0.9, azimuth + 40deg)
-  content(P(sheet-pt(r, a)), label[$HH$], anchor: "north-west", padding: 0.05)
+  content(P(sheet-pt(r, a)), label[$H^2$], anchor: "north-west", padding: 0.05)
 
   // Time-like: above the cone, pointing into it.
   let top = P(rim(h, azimuth + 180deg)).at(1)

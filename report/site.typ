@@ -18,10 +18,15 @@
 // "usage/tools/point.typ" -> usage/tools/point.html,
 // "chapters/bg-gpu-rendering.typ" -> notes/gpu-rendering.html.
 
-#title-page(author: site-author, abstract: include "abstract.typ")
+#title-page(author: site-author, abstract: include "abstract.typ", include "index.typ")
 
-#for (id, part) in parts {
-  for file in part.files { web-page(page-path(id, file), id, include file) }
+// Each tab opens on its overview (users/index.html, …), followed by its parts' pages.
+#for (tab, t) in tabs {
+  web-page(overview-path(tab), none, tab: tab, include t.overview)
+  for (id, part) in parts {
+    if part.tab != tab { continue }
+    for file in part.files { web-page(page-path(id, file), id, include file) }
+  }
 }
 
 #web-page("notes/open-questions.html", "notes")[

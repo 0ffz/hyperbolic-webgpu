@@ -28,4 +28,4 @@ Or in matrix form: $S_(arrow(n))= I - 2arrow(n)arrow(n)^T J$
 
 == Further reading
 
-- Rendering a 3D hyperbolic space @alessioRendering3DHyperbolic
+- _Rendering a 3D hyperbolic space_ @alessioRendering3DHyperbolic

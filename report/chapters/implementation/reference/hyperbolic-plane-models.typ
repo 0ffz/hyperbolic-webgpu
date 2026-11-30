@@ -10,13 +10,13 @@ We refer to projections of the hyperbolic plane as "models" throughout the appli
 
 == The hyperboloid
 
-Our underlying coordinate space described in @topics:hyperboloid. Points live on the plane $HH$. @reference:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Their normals can also be embedded in $RR^3$, to classify them we use terms from Ratcliffe like space-like and time-like which indicate whether they land inside or outside the light cone shown below:
+Our underlying coordinate space described in @topics:hyperboloid. Points live on the plane $H^2$. @reference:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Their normals can also be embedded in $RR^3$, to classify them we use terms from Ratcliffe like space-like and time-like which indicate whether they land inside or outside the light cone shown below:
 
 // TODO should we refer to the R^3 as R^(2,1) consistently here? Check how terms like "embedding" are used here to be more accurate to Ratcliffe.
 
 #figure(
   diagrams-3d.light-cone(),
-  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $HH$ ($lorentz(X, X) = -1$, $t > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
+  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $t > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
 )<fig:light-cone>
 
 

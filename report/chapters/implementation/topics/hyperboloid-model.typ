@@ -41,7 +41,7 @@ Actually, the hyperboloid can be seen as a subset of a larger space with its own
 ]
 #remark[Ratcliffe defines this instead with $x_1 y_1$ being negative, however it turns out for us the form above makes it line up more with GPU matrix conventions.]
 
-Notice, we can now redefine our hyperboloid model as points satisfying $||x||^2 = -1$ on this inner product. This generalizes our definitions to higher dimensions but for simplicity we will stick to explicit $(x,y,t)$ coordinates. What Ratcliffe would label $H^2$ we'll call $HH$.
+Notice, we can now redefine our hyperboloid model as points satisfying $||x||^2 = -1$ on this inner product. This generalizes our definitions to higher dimensions but for simplicity we will stick to explicit $(x,y,t)$ coordinates. What Ratcliffe would label $H^2$ we'll call $H^2$.
 
 == Hyperbolic shapes in Lorentz $n$-space
 
