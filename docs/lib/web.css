@@ -1,0 +1,653 @@
+@layer tokens, base, layout, components, utilities;
+
+/* Self-hosted from assets/fonts/ (emitted next to style.css by site.typ). Variable fonts, so one file covers every weight. */
+@font-face {
+    font-family: "STIX Two Text";
+    src: url("fonts/STIXTwoText-VariableFont_wght.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "STIX Two Text";
+    src: url("fonts/STIXTwoText-Italic-VariableFont_wght.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Source Sans";
+    src: url("fonts/SourceSans3-VariableFont_wght.woff2") format("woff2");
+    font-style: normal;
+    font-display: swap;
+}
+
+/* Math has a single face (italic letters are separate Unicode characters, not a font style).
+   Prefer an installed copy (bundled on macOS, common on Linux) so most visitors skip the download.
+   local() matches the full or PostScript name, not the family name. */
+@font-face {
+    font-family: "STIX Two Math";
+    src: local("STIX Two Math Regular"),
+    local("STIXTwoMath-Regular"),
+    local("STIX Two Math"),
+    url("fonts/STIXTwoMath-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@layer tokens {
+    :root {
+        --desk: light-dark(#f4f4f5, #27272a);
+        /* One step above the sidebar's --desk, for the title + tabs section. */
+        --desk-raised: light-dark(#f4f4f5, #27272a);
+        --paper: light-dark(#fafafa, #18181b);
+        --text: light-dark(#18181b, #f4f4f5);
+        --text-variant: light-dark(#3f3f46, #d4d4d8);
+        --muted: light-dark(#52525c, #9c9a94);
+        --rule: light-dark(#c9c6bf, #404040);
+        --link: light-dark(#1f4fd1, #8fb0ff);
+        --hyp-green: light-dark(#1b8a2f, #5fd37a);
+        --hyp-red: light-dark(#c62828, #ff7b7b);
+        --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
+        --sans-serif: "Source Sans", sans-serif;
+        --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
+        --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+        /* @link https://utopia.fyi/grid/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+        --grid-max-width: 77.5rem;
+        --grid-gutter: var(--space-xs-s, clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem));
+        --grid-columns: 12;
+
+        /* @link https://utopia.fyi/space/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+        --space-3xs: clamp(0.3125rem, 0.3125rem + 0vw, 0.3125rem);
+        --space-2xs: clamp(0.5625rem, 0.5369rem + 0.1136vw, 0.625rem);
+        --space-xs: clamp(0.875rem, 0.8494rem + 0.1136vw, 0.9375rem);
+        --space-s: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+        --space-m: clamp(1.6875rem, 1.6108rem + 0.3409vw, 1.875rem);
+        --space-l: clamp(2.25rem, 2.1477rem + 0.4545vw, 2.5rem);
+        --space-xl: clamp(3.375rem, 3.2216rem + 0.6818vw, 3.75rem);
+        --space-2xl: clamp(4.5rem, 4.2955rem + 0.9091vw, 5rem);
+        --space-3xl: clamp(6.75rem, 6.4432rem + 1.3636vw, 7.5rem);
+
+        /* One-up pairs */
+        --space-3xs-2xs: clamp(0.3125rem, 0.1847rem + 0.5682vw, 0.625rem);
+        --space-2xs-xs: clamp(0.5625rem, 0.4091rem + 0.6818vw, 0.9375rem);
+        --space-xs-s: clamp(0.875rem, 0.7216rem + 0.6818vw, 1.25rem);
+        --space-s-m: clamp(1.125rem, 0.8182rem + 1.3636vw, 1.875rem);
+        --space-m-l: clamp(1.6875rem, 1.3551rem + 1.4773vw, 2.5rem);
+        --space-l-xl: clamp(2.25rem, 1.6364rem + 2.7273vw, 3.75rem);
+        --space-xl-2xl: clamp(3.375rem, 2.7102rem + 2.9545vw, 5rem);
+        --space-2xl-3xl: clamp(4.5rem, 3.2727rem + 5.4545vw, 7.5rem);
+
+        /* Custom pairs */
+        --space-s-l: clamp(1.125rem, 0.5625rem + 2.5vw, 2.5rem);
+
+        /* @link https://utopia.fyi/type/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
+
+        --step--2: clamp(0.7813rem, 0.7736rem + 0.0341vw, 0.8rem);
+        --step--1: clamp(0.9375rem, 0.9119rem + 0.1136vw, 1rem);
+        --step-0: clamp(1.125rem, 1.0739rem + 0.2273vw, 1.25rem);
+        --step-1: clamp(1.35rem, 1.2631rem + 0.3864vw, 1.5625rem);
+        --step-2: clamp(1.62rem, 1.4837rem + 0.6057vw, 1.9531rem);
+        --step-3: clamp(1.944rem, 1.7405rem + 0.9044vw, 2.4414rem);
+        --step-4: clamp(2.3328rem, 2.0387rem + 1.3072vw, 3.0518rem);
+        --step-5: clamp(2.7994rem, 2.384rem + 1.8461vw, 3.8147rem);
+
+        color-scheme: light dark;
+    }
+}
+
+@layer base {
+    body {
+        min-height: 100vh;
+        font-family: var(--serif);
+        color: var(--text);
+        background-color: var(--paper);
+        margin: 0;
+    }
+
+    /* Space between items in lists */
+    ul > * + * {
+        margin-top: var(--space-xs);
+    }
+
+    figure > figcaption {
+        font-style: italic;
+        margin-top: var(--space-xs);
+    }
+
+    a {
+        color: var(--link);
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    /* Tables, booktabs-like */
+    table {
+        border-collapse: collapse;
+        margin: 1rem auto;
+        width: 100%;
+
+        th,
+        td {
+            padding: 0.3rem 0.7rem;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        tr:first-child {
+            border-top: 1px solid var(--text);
+        }
+
+        thead {
+            border-bottom: 0.6px solid var(--text);
+        }
+
+        border-bottom: 1px solid var(--text);
+    }
+
+    /* Invert figure colors in dark theme, trick from https://thomas-leister.de/en/dark-mode-for-drawio-diagrams/
+    and further exploration at https://unsung.aresluna.org/day-for-night/ */
+    @media (prefers-color-scheme: dark) {
+        figure svg,
+        figure img {
+            filter: invert(0.95) hue-rotate(180deg);
+        }
+
+        /* .keep-colors opt-outs available in utilities */
+    }
+
+    /* Math (MathML) */
+    math {
+        font-family: var(--math);
+    }
+
+    /* overline() in lib/template.typ */
+    mrow.overline {
+        border-top: 0.066em solid;
+        padding-top: 0.12em;
+    }
+
+    math[display="block"] {
+        margin: 0.8em 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    /* Article prose */
+    .sheet {
+        font-size: var(--step-0);
+    }
+
+    p {
+        margin: 0;
+    }
+
+    .sheet article {
+        h1,
+        h2,
+        h3,
+        h4 {
+            margin-top: var(--space-m);
+            border-bottom: 0.6px solid var(--desk);
+            margin-bottom: 0;
+            text-wrap: balance;
+        }
+
+        h2 {
+            font-size: var(--step-3);
+        }
+
+        h3 {
+            font-size: var(--step-2);
+        }
+
+        h4,
+        h5 {
+            font-size: var(--step-1);
+        }
+
+        > * + *,
+        :is(.title-page, section) > * + * {
+            margin-top: var(--space-s);
+        }
+    }
+}
+
+@layer layout {
+    body {
+        display: grid;
+        grid-template-columns:
+            [nav-start] minmax(12rem, 24em)
+            [nav-end main-start] minmax(0, 1fr)
+            [main-end];
+    }
+
+    /* The home page has no sidebar, main takes the whole width. */
+    body.home {
+        grid-template-columns: [main-start] minmax(0, 1fr) [main-end];
+    }
+
+    main {
+        grid-column: main;
+        display: grid;
+        margin-top: var(--grid-gutter);
+        grid-template-rows: auto 1fr auto;
+        grid-template-columns:
+            [full-start] minmax(0, 1fr)
+            [content-start] min(80ch, 100% - 2 * var(--grid-gutter))
+            [content-end] minmax(0, 1fr)
+            [full-end];
+
+        > header {
+            font-variant: small-caps;
+            color: var(--muted);
+            grid-column: content;
+            display: flex;
+            font-size: var(--step--1);
+            justify-content: space-between;
+        }
+
+        > article {
+            align-content: start;
+            grid-column: full;
+            display: grid;
+            grid-template-columns: subgrid;
+
+            > * {
+                grid-column: content;
+            }
+
+            /*grid-column: span 9;*/
+        }
+
+        > footer {
+            padding: var(--space-s) 0;
+            grid-column: full;
+            display: grid;
+            grid-template-columns: subgrid;
+
+            .pager {
+                grid-column: content;
+                font-size: var(--step--1);
+                display: flex;
+                justify-content: space-between;
+
+                a {
+                    color: var(--muted);
+                    display: flex;
+                    flex-direction: column;
+                }
+
+                /*TODO full width clickable areas below, decide whether to style the colors behind them too */
+
+                .next {
+                    margin-left: auto;
+                    text-align: right;
+                }
+            }
+        }
+    }
+
+    /* TODO rename to something like flex row to avoid confusion */
+    .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--grid-gutter);
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Figures are center-aligned. In the future might extend outwards in grid */
+    figure {
+        margin: var(--space-s) auto;
+        text-align: center;
+
+        svg {
+            margin: 0 auto;
+            max-width: 100%;
+            height: auto;
+        }
+    }
+
+    .sidebar {
+        grid-column: nav;
+        font-family: var(--sans-serif);
+        @media (width >= 60rem) {
+            height: 100vh;
+            position: sticky;
+            overflow-y: auto;
+            top: 0;
+        }
+    }
+
+    /* Navbar stays on top on small screens */
+    @media (width < 60rem) {
+        body {
+            grid-template-columns: minmax(0, 1fr);
+            /* Sidebar takes its content height, main absorbs the rest of min-height */
+            grid-template-rows: auto 1fr;
+        }
+
+        .sidebar,
+        main {
+            grid-column: 1 / -1;
+        }
+
+        nav {
+            position: static;
+            justify-self: stretch;
+        }
+    }
+
+    /* Ensure grid and figures behave nicely when printing */
+    @media print {
+        body,
+        main,
+        main > article,
+        main > footer {
+            display: block;
+        }
+
+        /* Replaces the grid's content column */
+        main > * {
+            margin-inline: auto;
+        }
+
+        /* Keeps a figure and its caption on the same page */
+        figure {
+            break-inside: avoid;
+        }
+    }
+}
+
+@layer components {
+    .toc {
+        padding-inline-start: 0ch;
+
+        .level-1 a {
+            font-weight: 600;
+        }
+
+        .current > a {
+            color: var(--link);
+        }
+
+        a {
+            margin: var(--space-2xs) 0;
+            font-size: var(--step--1);
+            color: var(--text);
+            display: grid;
+            grid-template-columns: 1fr max-content;
+            align-items: end;
+            column-gap: 1ch;
+
+            .num {
+                font-variant-numeric: tabular-nums;
+                text-align: right;
+            }
+
+            .title {
+                position: relative;
+                overflow: hidden;
+            }
+
+            .title:not(:only-child)::after {
+                position: absolute;
+                padding-left: 0.25ch;
+                text-align: right;
+                /*--leader-spacing: 0.05em;*/
+                /*letter-spacing: var(--leader-spacing);*/
+                font-weight: normal;
+                color: var(--rule);
+                content: "............................................................................................................................................................................................................................................................................................................" / "";
+            }
+        }
+
+        .level-2 {
+            padding-inline-start: 2ch;
+        }
+
+        ol {
+            padding-inline-start: 2ch;
+        }
+
+        &,
+        ol {
+            list-style: none;
+            margin: 0;
+        }
+    }
+
+    .sidebar {
+        box-sizing: border-box;
+        background-color: var(--desk);
+        padding: var(--grid-gutter);
+    }
+
+    .sidebar {
+        /* Title + tabs, bleeding into the sidebar's padding so the raised tone reads as
+           its own section across the full width. */
+
+        .sidebar-head {
+            margin: calc(-1 * var(--grid-gutter)) calc(-1 * var(--grid-gutter)) 0;
+            padding: var(--grid-gutter) var(--grid-gutter) 0;
+            background-color: var(--desk-raised);
+            border-bottom: 1px solid var(--rule);
+        }
+
+        .site-title {
+            display: block;
+            margin-bottom: var(--space-xs);
+            font-size: var(--step-1);
+            color: var(--text);
+            font-weight: bold;
+        }
+
+        /* Equal columns, so each tab takes the same width whatever its label. */
+
+        .tabs {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+        }
+
+        .tab {
+            padding: var(--space-3xs) var(--space-2xs);
+            /* Sits on the section's bottom border, so the selected tab underlines it. */
+            margin-bottom: -1px;
+            border-bottom: 2px solid transparent;
+            text-align: center;
+            color: var(--muted);
+            font-variant: all-small-caps;
+            letter-spacing: 0.04em;
+            font-size: var(--step--1);
+            font-weight: 700;
+
+            &:hover,
+            &:focus-visible {
+                color: var(--text);
+                text-decoration: none;
+            }
+
+            &.current {
+                color: var(--text);
+                border-bottom-color: var(--text);
+            }
+        }
+
+        > * + * {
+            margin-top: var(--space-xs);
+        }
+
+        .sidebar-head + * {
+            margin-top: var(--space-s);
+        }
+
+        summary {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            letter-spacing: 0.04em;
+            gap: var(--space-xs);
+            color: var(--muted);
+            font-variant: all-small-caps;
+            font-size: var(--step--1);
+            font-weight: 600;
+            /*padding: var(--space-3xs) 0;
+            text-align: center;
+            border-top: 0.6px solid var(--rule);*/
+
+            &::before,
+            &::after {
+                content: "";
+                flex: 1;
+                border-top: 1px solid var(--muted);
+            }
+
+            &:hover,
+            &:focus-visible {
+                color: var(--text);
+            }
+        }
+
+        .part[open] > summary {
+            /*color: var(--text);*/
+        }
+    }
+
+    ul {
+        padding-left: var(--space-m);
+    }
+
+    .env {
+        padding: var(--space-2xs) var(--space-xs);
+        border-left: 2px solid var(--rule);
+        background-color: color-mix(in srgb, var(--rule) 10%, transparent);;
+
+        &.definition {
+            border-left-color: var(--link);
+            background-color: color-mix(in srgb, var(--link) 5%, transparent);;
+        }
+
+        &.example {
+            border-left-color: var(--hyp-green);
+            background-color: color-mix(in srgb, var(--hyp-green) 5%, transparent);;
+        }
+
+        .env-label {
+            font-style: italic;
+        }
+
+        :first-child {
+            margin-top: 0;
+        }
+
+        :last-child {
+            margin-bottom: 0;
+        }
+    }
+
+    .todo {
+        color: var(--link);
+        background: color-mix(var(--link) 12%, transparent);
+    }
+}
+
+@layer utilities {
+    /*And some opt-outs*/
+    .keep-colors :is(svg, img) {
+        filter: none;
+    }
+
+    .onlyPrint {
+        display: none;
+    }
+
+    /* Inspired by https://brennenputh.me/blog/printable-websites/ */
+    @media print {
+        .noPrint {
+            display: none;
+        }
+
+        .onlyPrint {
+            display: inline;
+        }
+    }
+}
+
+.info-card {
+    border: 1px solid #d2d2d2;
+    border-radius: 4px;
+    margin: 1em 0;
+    overflow: hidden;
+}
+
+.info-card-row {
+    display: grid;
+    grid-template-columns: 9em 1fr;
+    align-items: center;
+    gap: 1em;
+    padding: 0.6em 0.9em;
+}
+
+.info-card-row + .info-card-row {
+    border-top: 1px solid #e1e1e1;
+}
+
+.info-card-label {
+    font-size: 0.8em;
+    font-weight: bold;
+    font-variant: small-caps;
+    color: #1f4fd1;
+    text-align: right;
+}
+
+/* Home page links to the two tabs (index.typ): ruled boxes like a paper's framed note. */
+@layer components {
+    .doc-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+        gap: var(--space-m);
+    }
+
+    .doc-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3xs);
+        color: var(--text);
+
+        &:hover {
+            text-decoration: none;
+
+            .doc-card-title {
+                color: var(--link);
+            }
+        }
+    }
+
+    .doc-card-title {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-2xs);
+        font-size: var(--step-1);
+        font-variant: small-caps;
+        letter-spacing: 0.03em;
+    }
+
+    .doc-card-icon {
+        font-family: var(--math);
+        color: var(--link);
+    }
+
+    .doc-card-body {
+        color: var(--muted);
+    }
+}

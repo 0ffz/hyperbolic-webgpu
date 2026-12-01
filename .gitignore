@@ -38,15 +38,15 @@ replay_pid*
 /wgpu4k
 
 # Report
-report/.*
-report/tools
-report/drafts
-report/research
-report/manuals
-report/figures/scans
-report/site
-report/*.html
-report/*.pdf
+docs/.*
+docs/tools
+docs/drafts
+docs/research
+docs/manuals
+docs/figures/scans
+docs/site
+docs/*.html
+docs/*.pdf
 references-extra.bib
 *.svgz
 
