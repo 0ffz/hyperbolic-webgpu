@@ -31,11 +31,13 @@ fun Scene.hyperbolicGeometryScene() {
         update {
             addCells(
                 "a = (0, 1)",
-                "M = boost(1)",
-                "b = M(a)",
-                "l = line(a, b)",
-                "cir = circle(a, 1)",
-                "I1, I2 = intersect(l, cir)",
+                "b = (1, 1)",
+                "c = tri((0, 0), (1, 1), (0, 1))"
+//                "M = boost(1)",
+//                "b = M(a)",
+//                "l = line(a, b)",
+//                "cir = circle(a, 1)",
+//                "I1, I2 = intersect(l, cir)",
             )
             state = state.copy(nextPoint =  'C', nextTriangle = 'd')
         }

@@ -218,6 +218,10 @@
         :is(.title-page, section) > * + * {
             margin-top: var(--space-s);
         }
+
+        p + ol, p + ul, p + ul > li {
+            margin-top: var(--space-3xs);
+        }
     }
 }
 

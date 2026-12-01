@@ -4,7 +4,7 @@ import androidx.collection.ObjectList
 import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.math.times
 import me.dvyy.hyperbolic.algebra.Interpreter
-import me.dvyy.hyperbolic.algebra.nativeLoxCallable
+import me.dvyy.hyperbolic.algebra.constructionFunction
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.asHyperbolic
 import me.dvyy.hyperbolic.model.geometry.crossL
@@ -17,46 +17,51 @@ data class EvaluatedConstruction(
 ) {
     val interpreter = Interpreter().apply {
         globals.apply {
-            define("line", nativeLoxCallable(2) {
+            define("line", constructionFunction(2) {
                 Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
             })
-            define("midpoint", nativeLoxCallable(2) {
+            define("midpoint", constructionFunction(2) {
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicPoint
                 val sum = a.toVector() + b.toVector()
                 (sum / sqrt(-(sum dotL sum))).asHyperbolic()
             })
-            define("triangle", nativeLoxCallable(3) {
+            define("triangle", constructionFunction(3) {
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicPoint
                 val c = it[2] as HyperbolicPoint
                 Triangle(a, b, c)
             })
-            define("circle", nativeLoxCallable(2) {
+            //TODO returning null shouldn't just ignore the points as not dependant but instead ensure that the evaluation before and after is the same
+            // (ex. a circle might only depend on point a for its center but depend on a, b for distance, which would cause distance to change
+            define("circle", constructionFunction(2/*, { target, index, _ -> target.takeIf { index == 0 } }*/) {
                 val center = it[0] as HyperbolicPoint
                 val rad = it[1] as Double
                 Circle(center, rad)
             })
-            define("boost", nativeLoxCallable(1) {
+            define("boost", constructionFunction(1) {
                 val length = it[0] as Double
                 LorentzMatrix.xAxisTranslation(length)
             })
-            define("mul", nativeLoxCallable(2) {
+            define("mul", constructionFunction(2, { target, index, arguments ->
+                val m = arguments[0] as LorentzMatrix
+                if (index == 1) m.inverse() * target * m else null
+            }) {
                 val transform = it[0] as LorentzMatrix
                 val shape = it[1] as HyperbolicShape
                 transform * shape
             })
-            define("dist", nativeLoxCallable(2) {
+            define("dist", constructionFunction(2) {
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicPoint
                 a.distanceTo(b)
             })
-            define("closest", nativeLoxCallable(2) {
+            define("closest", constructionFunction(2) {
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicShape
                 b.closestPoint(a)
             })
-            define("intersect", nativeLoxCallable(2) {
+            define("intersect", constructionFunction(2) {
                 val a = it[0]
                 val b = it[1]
                 when {
@@ -85,7 +90,11 @@ data class EvaluatedConstruction(
                     else -> error("Unsupported types")
                 }
             })
-            define("reflect", nativeLoxCallable(2) {
+            define("reflect", constructionFunction(2, { target, index, arguments ->
+                val line = arguments[0] as Geodesic
+                // Reflect matrix, only pass to shape parameter (i.e. line being reflected against should not move)
+                if (index == 1) target.reflectedAcross(line) else null
+            }) {
                 val line = it[0] as Geodesic
                 val shape = it[1] as HyperbolicShape
                 fun reflect(line: Geodesic, point: HyperbolicPoint): HyperbolicPoint {

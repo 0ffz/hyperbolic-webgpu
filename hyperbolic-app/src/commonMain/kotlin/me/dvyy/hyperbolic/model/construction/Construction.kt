@@ -112,16 +112,11 @@ class Construction {
 
     fun applyTransform(rootHandle: String, original: EvaluatedConstruction, lorentzMatrix: LorentzMatrix) {
         val cell = original.resolver.assignments[rootHandle] ?: return
-        val freePoints = original.resolver.freePoints(cell)
+        // null when paths disagree on where a point should go, so skip the drag entirely
+        val moved = original.resolver.freePoints(lorentzMatrix, cell) ?: return
         update {
-            freePoints.groupBy { it.first }.forEach { (cell, points) ->
-                updateFreePoint(
-                    cell,
-                    points.map {
-                        val pt = evaluated.interpreter.evaluate(it.second) as HyperbolicPoint
-                        it.second to lorentzMatrix * pt
-                    }
-                )
+            moved.entries.groupBy { it.key.cell }.forEach { (cell, points) ->
+                updateFreePoint(cell, points.map { it.key.tuple to it.value })
             }
         }
     }
