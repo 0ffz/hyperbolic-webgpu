@@ -6,7 +6,7 @@
 In @topic:gpu-rendering we set the stage for the gpu shader pipeline. Notably, we get quite a lot of freedom for what data to output in a vertex shader, and so arises the question of which model to use as our underlying coordinate system. In fact, before we go any further we should acknowledge two _completely different_ approaches we could take here:
 
 //TODO should this be a separate section instead?
-- We @def:tesselation[tesselate] our shapes on the CPU, then upload an approximation of our hyperbolic shapes as a large list of triangles.
+- We @def:tessellation[tessellate] our shapes on the CPU, then upload an approximation of our hyperbolic shapes as a large list of triangles.
 - We could test per pixel whether it is contained inside our outside our shape.
 
 This project uses the second approach because it avoids a lot of added complexity on the CPU side, and lets us generalize shape definitions using @topic:sdfs. The main requirement we have here is to be able to correctly map any pixel position to a hyperbolic point in our coordinate system.

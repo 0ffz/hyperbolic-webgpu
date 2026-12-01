@@ -32,4 +32,4 @@ Then we are looking for $t$ such that $r(t)$ lands on our 3D surface. Note that 
 
 == Putting it together
 
-Then mapping a pixel to hyperbolic coordinate looks like: $ "pixel" -> "NDC" stretch(->)^"camera raycast" "world space ray" stretch(->)^"intersection" "hyperboloid coordinate" $
+Then mapping a pixel to hyperbolic coordinate looks like: $ "pixel" -> "NDC" stretch(->)^"camera ray-cast" "world space ray" stretch(->)^"intersection" "hyperboloid coordinate" $

@@ -33,7 +33,7 @@ transformation.
   )<fig:interpolation>
 ]
 
-== Normalized Device Coodinates (NDC)
+== Normalized Device Coordinates (NDC)
 
 Positions are passed into the fragment shader in NDC, arranged as $[-1, 1]^2$ like so:
 
@@ -42,7 +42,7 @@ Positions are passed into the fragment shader in NDC, arranged as $[-1, 1]^2$ li
   caption: [The fragment shader is evaluated at each pixel inside the shaded region.],
 )<fig:screen-space>
 
-== Tesselation <def:tesselation>
+== Tesselation <def:tessellation>
 
 Throughout this project we'll also use a common idea in computer graphics called #link("https://en.wikipedia.org/wiki/Tessellation_(computer_graphics)")[tesselation].
 This is the process of dividing a shape into connected triangles.
@@ -67,7 +67,7 @@ To simplify things a little, we actually benefit from using a single tesselation
 
 #let uv = $mono("uv")$
 
-Our vertex shader outputs a list of vertices arranged in this shape, in particular it outputs 6 vertcies, forming two triangles.
+Our vertex shader outputs a list of vertices arranged in this shape, in particular it outputs 6 vertices, forming two triangles.
 It also assigns each vertex a $uv$ parameter that goes over $[0,1] times [0,1]$.
 Notice, this effectively gives us local coordinates, as the GPU will interpolate the uv parameter between vertices.
 

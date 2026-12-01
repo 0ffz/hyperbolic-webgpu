@@ -6,7 +6,7 @@ Similar to Desmos or GeoGebra, this application lets you define shapes, transfor
 
 == Expressions
 
-You'll find a list of expressions on the left side of the screen. Each line lets you run some calculation and optionally declare a variable, that is, give it a name. Variables can be a shape, real number, or transformaion.
+You'll find a list of expressions on the left side of the screen. Each line lets you run some calculation and optionally declare a variable, that is, give it a name. Variables can be a shape, real number, or transformation.
 
 Declared variables must have a unique name, and they can never be reassigned.
 
@@ -29,7 +29,7 @@ Typical math operators are implemented for real numbers with usual order of oper
 
 === Matrices
 
-Matrices can be multiplied, if shapes mismach an error message will be shown
+Matrices can be multiplied, if shapes mismatch an error message will be shown
 
 ```kotlin
 A = (0.0, 0.0)

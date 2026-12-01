@@ -4,7 +4,7 @@
 
 This section is for students, teachers, and anyone else interested in hyperbolic space. It's meant to accompany this application to provide insights into what's being displayed on screen and interesting interactive things this application can show about hyperbolic space. We try to keep explanations to roughly a first-year university level.
 
-The docs are split into qudrants based on #link("https://diataxis.fr/")[Diataxis]:
+The docs are split into quadrants based on #link("https://diataxis.fr/")[Diataxis]:
 
 - _Tutorials_ are lessons which teach you by doing. These involve using the app to constructing specific things and learn from experience.
 

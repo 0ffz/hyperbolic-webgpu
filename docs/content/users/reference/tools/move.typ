@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-== Move
+== Move <ref:tool-move>
 
 Allows moving shapes in hyperbolic space by *left clicking* on them and dragging.
 If a drag starts at point $A$ and ends at $B$, the move tool applies the _hyperbolic translation_ from $A$ to $B$ to the selected shape (highlighted in blue).

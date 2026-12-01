@@ -14,11 +14,11 @@
   implicit, parameterization,
 )
 
-With some background defined in @topics:hyperboloid, the following is a reference of various definitions for all supported shapes in the application. Depending on the problem beign solved, the implicit or parameterized form can be more useful.
+With some background defined in @topics:hyperboloid, the following is a reference of various definitions for all supported shapes in the application. Depending on the problem being solved, the implicit or parameterized form can be more useful.
 
 == Point
 
-*Representaton:*
+*Representation:*
 A point on the hyperboloid, always time-like by definition.
 
 #forms(
@@ -28,7 +28,7 @@ A point on the hyperboloid, always time-like by definition.
 
 == Line
 
-*Representaton:*
+*Representation:*
 The intersection of a plane passing through origin with the hyperboloid, with a plane normal $arrow(n)$ given by $A crossL B$ for any two points $A, B$ on the line.
 
 #forms(
@@ -39,7 +39,7 @@ The intersection of a plane passing through origin with the hyperboloid, with a 
 
 == Circle
 
-*Representaton:* #todo[Pretty sure this is intersection of a plane with timelike normal and some offset, verify and find some place to cite for this]
+*Representation:* #todo[Pretty sure this is intersection of a plane with timelike normal and some offset, verify and find some place to cite for this]
 
 Represented as center $C in H^2$ and radius $r in RR$.
 

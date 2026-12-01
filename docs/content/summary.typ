@@ -24,6 +24,7 @@
     heading-numbering: "1.1",
     files: (
       "content/users/topics/applications.typ",
+      "content/users/topics/dragging-shapes.typ",
     ),
   ),
   user-ref: (
@@ -50,7 +51,6 @@
       "content/technical/topics/pixel-coordinates.typ",
       "content/technical/topics/signed-distances.typ",
       "content/technical/topics/optimal-quads.typ",
-      "content/technical/topics/lorentz-transformations.typ",
       "content/technical/topics/antialiasing.typ",
       "content/technical/topics/construction/interpreter.typ",
     ),
@@ -65,6 +65,7 @@
       "content/technical/reference/hyperbolic-shapes.typ",
       "content/technical/reference/spaces.typ",
       "content/technical/reference/shaders.typ",
+      "content/technical/reference/lorentz-transformations.typ",
     ),
   ),
   appendix: (

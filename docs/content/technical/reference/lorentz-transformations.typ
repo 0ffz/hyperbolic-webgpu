@@ -5,7 +5,8 @@
 // Perhaps isomorphism between this and mobius transformations?
 = Isometries as Lorentz matrices
 
-We implement isometries throughout the project (e.g. for dragging shapes) as Lorentz transformations applied to points on the hyperboloid. In this page we'll explore what these look like as matrices, as well as useful properties they have.
+We implement isometries throughout the project (e.g. for dragging shapes) as Lorentz transformations applied to points on the hyperboloid.
+This page acts as a reference for what these look like as matrices, as well as useful properties they have.
 
 == Direct isometries
 

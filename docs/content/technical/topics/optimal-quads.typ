@@ -32,7 +32,7 @@ These can always be found knowing the arc endpoints and circle extrema (see @pro
 
 #figure(diagrams.arc-setup)<fig:arc-setup>
 
-What's left is finding the (visual) center of circles in each model. In the upper-half plane this is fairly straightforward as lines are semicircles centered on the x-axis. We use the fact that this point is equadistant from the arc endpoints $A, B$ and solve a sytem of equations:
+What's left is finding the (visual) center of circles in each model. In the upper-half plane this is fairly straightforward as lines are semicircles centered on the x-axis. We use the fact that this point is equidistant from the arc endpoints $A, B$ and solve a system of equations:
 
 #figure(diagrams.circle-centre)<fig:circle-centre>
 
