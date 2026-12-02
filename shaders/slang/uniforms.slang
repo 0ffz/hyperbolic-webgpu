@@ -12,11 +12,13 @@ struct Camera {
         a /= a.w;
         float4 b = mul(invViewProjMat, float4(ndc, 1, 1));
         b /= b.w;
-        return { a.xyz, normalize(b.xyz - a.xyz) };
+        return { a.xyz, b.xyz - a.xyz };
     }
 }
 
 struct Ray {
     float3 pos;
+    /// Not normalized (runs from the near to the far plane), our intersections only need the hit point, which doesn't
+    /// depend on dir's length. normalize() it yourself where a unit vector matters.
     float3 dir;
 }

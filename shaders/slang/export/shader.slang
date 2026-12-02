@@ -173,7 +173,7 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
     // This is done by drawing a ray from the camera for each pixel and intersecting with the (potentially 3D) shape of our embedding.
     let projection = getProjection(material.projection);
     HyperbolicPoint p;
-    float2 ndc = (input.position.xy / camera.viewport) * float2(2, -2) + float2(-1, 1);
+    float2 ndc = input.fragPosition;
     Ray ray = camera.raycast(ndc);
     bool intersects = projection.intersect(ray, p);
 
@@ -211,10 +211,15 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         var pt = p.position;
         float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
         bool shaded = material.projection == ProjectionType.Hyperboloid;
-        float aligned = shaded ? pow(dot(normal, camera.raycast(float2(0, 0)).dir), 2) : 1;
+        float aligned = shaded ? pow(dot(normal, normalize(camera.raycast(float2(0, 0)).dir)), 2) : 1;
         return lerp(borderColor, fillColor, aligned);
     }
-    return shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
+    float4 color = shadeSDF(dist, hypPerPx, strokeH, fillColor, borderColor, 0.5);
+    // Fully transparent pixels don't change the framebuffer under our (non-premultiplied) blending, so skip their export.
+    // Safe here since the ddx/ddy calls above already ran.
+    if (color.a <= 0.0 && !DEBUG_VISUALS)
+        discard;
+    return color;
 }
 
 // float4 shadeCircle(VertexOutput input) {
