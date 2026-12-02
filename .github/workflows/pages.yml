@@ -1,0 +1,88 @@
+name: Build and publish site
+
+# Builds the Typst docs site (served at the root) and the browser app (served at /app/) into one
+# GitHub Pages site. Pull requests only build, pushes to master also deploy.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with the versions used locally (nix profile)
+  SLANG_VERSION: 2026.21
+  TYPST_VERSION: 0.15.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Slang
+        run: |
+          dir="$RUNNER_TOOL_CACHE/slang"
+          mkdir -p "$dir"
+          curl -fsSL "https://github.com/shader-slang/slang/releases/download/v$SLANG_VERSION/slang-$SLANG_VERSION-linux-x86_64.tar.gz" \
+            | tar -xz -C "$dir"
+          # buildSrc/SlangLibrary.kt finds lib/libslang-compiler.so next to the slangc on the PATH
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - name: Install Typst
+        run: |
+          dir="$RUNNER_TOOL_CACHE/typst"
+          mkdir -p "$dir"
+          curl -fsSL "https://github.com/typst/typst/releases/download/v$TYPST_VERSION/typst-x86_64-unknown-linux-musl.tar.xz" \
+            | tar -xJ -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build app
+        run: |
+          chmod +x gradlew
+          ./gradlew :application:jsBrowserDistribution
+
+      - name: Build docs
+        working-directory: docs
+        run: typst compile --features html,bundle site.typ "$RUNNER_TEMP/site" --format bundle
+
+      - name: Assemble site
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/app"
+          cp -r application/build/dist/js/productionExecutable/. "$RUNNER_TEMP/site/app/"
+          rm -f "$RUNNER_TEMP/site/app/"*.map
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

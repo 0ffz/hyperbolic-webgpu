@@ -1,5 +1,4 @@
 import io.ygdrasil.webgpu.canvasContextRenderer
-import korlibs.math.geom.Vector2I
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope

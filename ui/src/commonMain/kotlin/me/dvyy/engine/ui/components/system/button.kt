@@ -35,6 +35,7 @@ inline fun GUI.intSlider(
     surface(width, height, theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f) {
         val source = interactions.source()
         if (source.dragged) {
+            source.focused = true
             val percent = (source.localClickPosition.x.toFloat() / interactions.clickedNodeSize.width)
             onValueChange(min + (percent * (max - min)).roundToInt())
         }

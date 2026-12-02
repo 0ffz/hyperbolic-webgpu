@@ -39,9 +39,18 @@ data class EvaluatedConstruction(
                 val rad = it[1] as Double
                 Circle(center, rad)
             })
-            define("boost", constructionFunction(1) {
-                val length = it[0] as Double
-                LorentzMatrix.xAxisTranslation(length)
+            define("translate", constructionFunction(2) {
+                val line = it[0] as Geodesic
+                val dist = it[1] as Double
+                LorentzMatrix.translation(line, dist)
+            })
+            define("translateX", constructionFunction(1) {
+                val dist = it[0] as Double
+                LorentzMatrix.xAxisTranslation(dist)
+            })
+            define("translateY", constructionFunction(1) {
+                val dist = it[0] as Double
+                LorentzMatrix.yAxisTranslation(dist)
             })
             define("mul", constructionFunction(2, { target, index, arguments ->
                 val m = arguments[0] as LorentzMatrix

@@ -1,5 +1,11 @@
 # Hyperbolic rendering
 
+A hyperbolic construction application supporting Poincare disk, upper-half plane, and hyperboloid models built on
+WebGPU.
+Read our documentation and launch the app in-browser at [hyp.dvyy.me](https://hyp.dvyy.me).
+
+NOTE: This project is currently very WIP.
+
 ## Prior-work and thanks
 
 - [NonEuclid](https://www.chilcoatstudios.com/NonEuclid/NonEuclid.html), another hyperbolic construction project which inspired some design for this application
@@ -10,15 +16,18 @@
 - [Crafting interpreters](https://craftinginterpreters.com/), for its fantastic introduction to interpreters. Our algebra system is basically just `jlox` in disguise ;)
 - Lastly all the papers, blog posts, and websites cited in the guides
 
-## Prerequisites
+# License
 
-- JDK 25
-- A recent version of Chrome or Firefox Nightly for web browser execution. Check compatibility [here][chart].
+Copyright (C) 2026 Danielle Voznyy
 
-## How to run the project
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-1. On desktop: `./gradlew runJvm`
-2. On web js: `./gradlew jsBrowserDevelopmentRun`
-3. On web wasm: `./gradlew wasmJsBrowserDevelopmentRun`
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
 
-[chart]: https://caniuse.com/webgpu
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.

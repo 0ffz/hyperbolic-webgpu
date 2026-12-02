@@ -23,7 +23,7 @@ class Tools(
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
 
     //Thrown when requesting a specific kind of shape but clicked on different kind, caught around the pick scope, just used for control flow
-    class PickedDifferentType : Exception(null, null)
+    class StopSelection : Exception(null, null)
     inner class PickScope(
         val clickPos: Vec2<Px>,
     ) {
@@ -32,15 +32,15 @@ class Tools(
         fun hasSelected() = index < construction.selectedShapes.size
         fun alreadySelected() = index == -1
 
-        fun point(): DisplayedPrimitive<HyperbolicPoint> = type<HyperbolicPoint>(12.0) ?: throw PickedDifferentType()
+        fun point(): DisplayedPrimitive<HyperbolicPoint> = type<HyperbolicPoint>(12.0) ?: throw StopSelection()
 
-        fun line() = type<Geodesic>() ?: throw PickedDifferentType()
-        fun circle() = type<Circle>() ?: throw PickedDifferentType()
+        fun line() = type<Geodesic>() ?: throw StopSelection()
+        fun circle() = type<Circle>() ?: throw StopSelection()
 
         fun shape(): DisplayedPrimitive<out HyperbolicShape> {
             return try {
-                type<HyperbolicPoint>(14.0)
-            } catch (_: PickedDifferentType) {
+                type<HyperbolicPoint>(14.0, increment = false).also { index++ }
+            } catch (_: StopSelection) {
                 type<HyperbolicShape>()
             }
         }
@@ -66,21 +66,23 @@ class Tools(
             return closest
         }
 
-        private inline fun <reified T : HyperbolicShape> type(maxDist: Double = 12.0): DisplayedPrimitive<T> {
-            if (alreadySelected()) throw PickedDifferentType()
+        private inline fun <reified T : HyperbolicShape> type(maxDist: Double = 12.0, increment: Boolean = true): DisplayedPrimitive<T> {
+            if (alreadySelected()) throw StopSelection()
             if (hasSelected()) {
-                val currSelected = construction.get(construction.selectedShapes[index++])
+                val currSelected = construction.get(construction.selectedShapes[index])
+                if (increment) index++
                 if (currSelected?.primitive is T) return currSelected as DisplayedPrimitive<T>
-                else throw PickedDifferentType()
+                else throw StopSelection()
             }
             val closest = findClosest<T>(maxDist)
+            println("Closest was $closest")
             if (closest != null) {
-                if (closest.name in construction.selectedShapes) throw PickedDifferentType()
+                if (closest.name in construction.selectedShapes) throw StopSelection()
                 construction.select(closest.name)
                 index = -1
                 return closest
             }
-            throw PickedDifferentType()
+            throw StopSelection()
         }
 
     }
@@ -93,7 +95,7 @@ class Tools(
             fun pick(block: PickScope.() -> Unit) {
                 try {
                     PickScope(click).apply { block() }
-                } catch (_: PickedDifferentType) {
+                } catch (_: StopSelection) {
                 }
             }
 //            fun pick(count: Int, onSelected: (List<String>) -> Unit) {

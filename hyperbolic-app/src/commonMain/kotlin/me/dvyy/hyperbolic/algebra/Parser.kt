@@ -117,7 +117,7 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
         // multiple assignments a, b, c = ...
         do {
             values += expression()
-        } while(match(COMMA))
+        } while (match(COMMA))
 
         if (match(EQUAL)) {
             val equals = previous()
@@ -134,7 +134,7 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
             }*/
             issues.error(equals, "Invalid assignment target.")
         }
-        if(values.size != 1) throw parseError(peek(), "Comma separated expressions must precede an '=' assignment")
+        if (values.size != 1) throw parseError(peek(), "Comma separated expressions must precede an '=' assignment")
         consume(SEMICOLON, "Expect ';' after expression.")
         return Stmt.Expression(values.first())
     }
@@ -194,10 +194,10 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
     }
 
     private fun primary(): Expr = when {
-        match(FALSE) -> Expr.Literal(false)
-        match(TRUE) -> Expr.Literal(true)
-        match(NIL) -> Expr.Literal(null)
-        match(NUMBER, STRING) -> Expr.Literal(previous().literal)
+        match(FALSE) -> Expr.Literal(false, previous())
+        match(TRUE) -> Expr.Literal(true, previous())
+        match(NIL) -> Expr.Literal(null, previous())
+        match(NUMBER, STRING) -> previous().let { Expr.Literal(it.literal, it) }
         match(IDENTIFIER) -> Expr.Variable(previous())
         match(LEFT_PAREN) -> {
             val paren = previous()
@@ -210,8 +210,8 @@ class Parser(val tokens: List<Token>, val issues: MutableIssues) {
                 val close = consume(RIGHT_PAREN, "Expect ')' after tuple elements.")
                 Expr.Tuple(paren, elements, close)
             } else {
-                consume(RIGHT_PAREN, "Expect ')' after expression.")
-                Expr.Grouping(first)
+                val close = consume(RIGHT_PAREN, "Expect ')' after expression.")
+                Expr.Grouping(paren, first, close)
             }
         }
 

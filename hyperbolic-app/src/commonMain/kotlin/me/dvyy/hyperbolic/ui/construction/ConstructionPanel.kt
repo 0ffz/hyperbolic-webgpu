@@ -11,6 +11,7 @@ import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.theme.Tailwind
+import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
@@ -20,6 +21,9 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.ui.horizontalDivider
 import me.dvyy.hyperbolic.ui.viewControls
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
@@ -93,7 +97,22 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
                         }
 
                         CellResult.Unit -> {}
-                        is CellResult.Assignments -> {}
+                        is CellResult.Assignments -> {
+                            if (result.assignments.size == 1) {
+                                val assignment = result.assignments.first()
+                                if (assignment.init is Expr.Literal) {
+                                    val value = assignment.init.value
+                                    if (value is Double) {
+                                        //TODO min, max, step, double slider
+                                        intSlider(value.roundToInt(), onValueChange = {
+                                            construction.update {
+                                                updateExpressions(cell.cell, listOf(assignment.init to it.toString()))
+                                            }
+                                        }, width = Fill)
+                                    }
+                                }
+                            }
+                        }
                     }
 
                 }
@@ -143,6 +162,26 @@ private inline fun GUI.colorSelector(color: Color, crossinline onChangeColor: (C
     }
 }
 
-fun Double.toStringDecimal(decimalPlaces: Int, skipTrailingZeros: Boolean = false): String {
-    return this.toString()
+// TODO LLM impl
+fun Double.toStringDecimal(decimalPlaces: Int): String {
+    require(decimalPlaces in 0..18) { "decimalPlaces must be in 0..18, was $decimalPlaces" }
+    if (isNaN() || isInfinite()) return toString()
+
+    var factor = 1L
+    repeat(decimalPlaces) { factor *= 10 }
+
+    val scaledDouble = abs(this) * factor
+    // Too large to fit in a Long after scaling: fall back
+    if (scaledDouble >= Long.MAX_VALUE.toDouble()) return toString()
+
+    // Round half up (kotlin.math.round rounds half to even)
+    val scaled = floor(scaledDouble + 0.5).toLong()
+    val intPart = scaled / factor
+    val fracPart = scaled % factor
+
+    // Skip the sign when the result rounds to zero, so you don't get "-0.00"
+    val sign = if (this < 0 && scaled != 0L) "-" else ""
+
+    return if (decimalPlaces == 0) "$sign$intPart"
+    else "$sign$intPart.${fracPart.toString().padStart(decimalPlaces, '0')}"
 }

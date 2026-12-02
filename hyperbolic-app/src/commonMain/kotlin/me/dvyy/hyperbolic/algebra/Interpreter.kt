@@ -2,11 +2,7 @@ package me.dvyy.hyperbolic.algebra
 
 import androidx.collection.MutableObjectList
 import me.dvyy.hyperbolic.algebra.TokenType.*
-import me.dvyy.hyperbolic.model.construction.Assignment
-import me.dvyy.hyperbolic.model.construction.CellResult
-import me.dvyy.hyperbolic.model.construction.Cell
-import me.dvyy.hyperbolic.model.construction.EvaluatedCell
-import me.dvyy.hyperbolic.model.construction.MutableIssues
+import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 
@@ -165,13 +161,6 @@ class Interpreter {
             if (first is Double && second is Double)
                 HyperbolicPoint(first, second)
             else throw RuntimeError(expr.open, "Points must be a pair of two numbers.")
-        }
-
-        is Expr.Destructure -> {
-            val list = evaluate(expr.callee)
-//       TODO add token     if(list !is List<*>) throw RuntimeError("Right hand side of destructure must be a list")
-            if (list !is List<*>) null
-            else list[expr.index]
         }
     }
 

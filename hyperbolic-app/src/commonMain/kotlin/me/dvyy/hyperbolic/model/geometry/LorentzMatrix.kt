@@ -6,10 +6,7 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.model.primitive.isometry
 import kotlin.jvm.JvmInline
-import kotlin.math.cos
-import kotlin.math.cosh
-import kotlin.math.sin
-import kotlin.math.sinh
+import kotlin.math.*
 
 /**
  * Wrapper around a [Mat3] representing a Lorentz transformation that preserves points on the hyperboloid.
@@ -50,27 +47,30 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
         private val J = Mat3.diagonal<Lorentz>(1.0, 1.0, -1.0)
 
         /**
-         * TODO this is llm-generated as a placeholder, finish writing out in report first then rewrite this to the method I find there.
+         * Translation (boost) by hyperbolic distance [distance] along [line], moving [Geodesic.a] towards [Geodesic.b].
+         * Points on the line slide along it, every other point moves along a curve at constant distance from it.
          *
-         * Lorentz transformation (a pure boost along the geodesic) mapping [from] onto [to].
-         *
-         * With <a, b> the Lorentzian inner product (signature +,+,-) and s = from + to:
-         *   M v = v - 2 <from, v> to + <s, v> s / (1 - <from, to>)
-         * Check: M from = from + 2 to - s = to.
+         * With `n` the line's unit space-like normal, let `K v = n ⊗ v` (Lorentzian cross product). `K n = 0`, and on the
+         * plane `n^⊥` containing the line `K² = I`, so `K² = I - n nᵀ J` everywhere. That makes `K` the generator of the
+         * boost and the exponential series splits into cosh/sinh like for a rotation:
+         *   B = exp(d K) = I + sinh(d) K + (cosh(d) - 1) K² = cosh(d) I + sinh(d) K - (cosh(d) - 1) n nᵀ J
+         * For a point `p` on the line, `K p` is the unit tangent there, so `B p = cosh(d) p + sinh(d) K p`.
          */
-        fun translation(from: HyperbolicPoint, to: HyperbolicPoint): LorentzMatrix {
-            val p = from.toVector()
-            val q = to.toVector()
-            val s = p + q
-            val k = 1f / (1f - (from dotL to))
-            // <p, .> and <s, .> as row vectors: the metric flips the sign of the last component
-            val jp = doubleArrayOf(p.x, p.y, -p.z)
-            val js = doubleArrayOf(s.x, s.y, -s.z)
-            val qa = doubleArrayOf(q.x, q.y, q.z)
-            val sa = doubleArrayOf(s.x, s.y, s.z)
-            val m = DoubleArray(9)
-            for (i in 0 until 3) for (j in 0 until 3) {
-                m[i * 3 + j] = ((if (i == j) 1f else 0f) - 2f * qa[i] * jp[j] + k * sa[i] * js[j])
+        fun translation(line: Geodesic, distance: Double): LorentzMatrix {
+            val n = line.normal.normalizedSpacelike()
+            val ch = cosh(distance)
+            val sh = sinh(distance)
+            // K = J [n]×, the Lorentzian cross product n ⊗ v as a matrix
+            val k = doubleArrayOf(
+                0.0, -n.z, n.y,
+                n.z, 0.0, -n.x,
+                n.y, -n.x, 0.0,
+            )
+            val col = doubleArrayOf(n.x, n.y, n.z)
+            // <n, .> as a row vector: J flips the sign of the time component
+            val row = doubleArrayOf(n.x, n.y, -n.z)
+            val m = DoubleArray(9) { i ->
+                (if (i / 3 == i % 3) ch else 0.0) + sh * k[i] - (ch - 1) * col[i / 3] * row[i % 3]
             }
             return LorentzMatrix(
                 Mat3.fromRows(
@@ -81,6 +81,20 @@ value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>
             )
         }
 
+        /**
+         * Translation along the geodesic through [from] and [to] that maps [from] onto [to].
+         * Identity when the points coincide, since the geodesic between them is then undefined.
+         *
+         * The distance comes from `sinh(d) = |||from ⊗ to|||` rather than `cosh(d) = -<from, to>`: acosh is badly
+         * conditioned near 1, so equal points would get d ≈ 1e-8 from rounding instead of exactly 0.
+         */
+        fun translation(from: HyperbolicPoint, to: HyperbolicPoint): LorentzMatrix {
+            val sinhD = (from.toVector() crossL to.toVector()).absNormL
+            if (sinhD < 1e-12) return identity
+            return translation(Geodesic(from, to), asinh(sinhD))
+        }
+
+        val identity = LorentzMatrix(Mat3.identity())
 
         /**
          * Reflection across [line]: `R v = v - 2 <v, n> n`, with `n` the geodesic's unit space-like normal.

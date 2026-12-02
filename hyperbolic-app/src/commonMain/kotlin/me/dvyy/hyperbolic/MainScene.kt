@@ -30,9 +30,10 @@ fun Scene.hyperbolicGeometryScene() {
     val construction = Construction().apply {
         update {
             addCells(
-                "a = (0, 1)",
-                "b = (1, 1)",
-                "c = tri((0, 0), (1, 1), (0, 1))"
+                "A = (0, -1)",
+                "B = (1, 0)",
+                "l = line(A,B)",
+//                "c = triangle((0, 0), (1, 1), (0, 1))",
 //                "M = boost(1)",
 //                "b = M(a)",
 //                "l = line(a, b)",

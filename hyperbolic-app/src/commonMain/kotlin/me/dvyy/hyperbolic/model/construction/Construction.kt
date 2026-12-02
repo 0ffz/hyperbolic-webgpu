@@ -5,7 +5,6 @@ import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
 /**
@@ -116,7 +115,7 @@ class Construction {
         val moved = original.resolver.freePoints(lorentzMatrix, cell) ?: return
         update {
             moved.entries.groupBy { it.key.cell }.forEach { (cell, points) ->
-                updateFreePoint(cell, points.map { it.key.tuple to it.value })
+                updateExpressions(cell, points.map { it.key.tuple to it.value.toString() })
             }
         }
     }
@@ -135,15 +134,14 @@ class Construction {
             state = state.copy(cells = state.cells.add(newCells), nextCellId = nextId)
         }
 
-        fun updateFreePoint(cell: Cell, expressions: List<Pair<Expr.Tuple, HyperbolicPoint>>): Cell? {
-            val sorted = expressions.sortedBy { it.first.open.start }
+        fun updateExpressions(cell: Cell, expressions: List<Pair<Expr, String>>): Cell? {
+            val sorted = expressions.sortedBy { it.first.start }
             var shift = 0
             val new = StringBuilder(cell.text)
-            sorted.forEach { (expr, value) ->
-                val startPoint = expr.open.start + shift
-                val endPoint = expr.close.end + shift
+            sorted.forEach { (expr, newText) ->
+                val startPoint = expr.start + shift
+                val endPoint = expr.end + shift
                 //TODO we want to round visually but store the true double internally, also kotlin will stringify with E scientific notation which our parser doesn't support
-                val newText = "(${value.x}, ${value.y})"
                 new.setRange(startPoint, endPoint, newText)
                 shift += newText.length - (endPoint - startPoint)
             }
