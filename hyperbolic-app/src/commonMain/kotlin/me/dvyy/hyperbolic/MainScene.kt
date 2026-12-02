@@ -51,7 +51,10 @@ fun Scene.hyperbolicGeometryScene() {
     uiRenderer.setupUiRenderPass()
 
     val tools = Tools(viewport, construction)
+    var drawnState = construction.state
     onUpdate {
+        // The font atlas loads on another thread without waking the engine, keep rendering until it's ready
+        if (!ui.prepare()) engine.requestRedraw()
         viewport.update(windowSize)
         constructionRenderer.updateConstructionBuffers()
 
@@ -86,6 +89,12 @@ fun Scene.hyperbolicGeometryScene() {
                     Projection.Hyperboloid -> ProjectionType.Hyperboloid
                 }.id
             }
+            // Request redraw when construction state changes
+            if (construction.state !== drawnState) {
+                drawnState = construction.state
+                engine.requestRedraw()
+            }
+
             // Projection may have been toggled by the GUI this frame
             viewport.update(windowSize)
             cameraUniforms.edit {

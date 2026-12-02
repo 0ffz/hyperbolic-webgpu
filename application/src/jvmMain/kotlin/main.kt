@@ -10,6 +10,7 @@ import org.lwjgl.glfw.GLFW.*
 
 const val TARGET_FPS = 165
 const val FRAME_INTERVAL_NS = 1_000_000_000L / TARGET_FPS
+const val IDLE_POLL_SECONDS = 0.1
 
 /**
  * LWJGL's GLFW tries X11 before Wayland, so in a Wayland session (where XWayland also sets DISPLAY) it ends up on XWayland,
@@ -117,16 +118,21 @@ fun main() {
             engine.resizeWindow(Size.Fixed(wgpuContext.renderingContext.width.toInt(), wgpuContext.renderingContext.height.toInt()))
         }
 
+        // The window's contents were damaged (e.g. uncovered on X11) and need drawing again
+        glfwSetWindowRefreshCallback(glfwContext.windowHandler) { _ -> engine.requestRedraw() }
+
         engine.scene(Scene::hyperbolicGeometryScene)
 
         var nextFrame = System.nanoTime()
         while (!glfwWindowShouldClose(glfwContext.windowHandler)) {
-            // Sleep until an input event arrives or the next frame is due, instead of spinning on glfwPollEvents
+            // Sleep until an input event arrives or the next frame is due, instead of spinning on glfwPollEvents.
+            // With nothing to redraw, sleep until the next event (the timeout catches tasks dispatched from other threads)
             val remaining = nextFrame - System.nanoTime()
-            if (remaining > 0) glfwWaitEventsTimeout(remaining / 1e9) else glfwPollEvents()
+            if (!engine.needsRedraw) glfwWaitEventsTimeout(IDLE_POLL_SECONDS)
+            else if (remaining > 0) glfwWaitEventsTimeout(remaining / 1e9) else glfwPollEvents()
             engine.processEvents()
             val now = System.nanoTime()
-            if (now >= nextFrame) {
+            if (now >= nextFrame && engine.needsRedraw) {
                 engine.update(System.currentTimeMillis())
                 // Skip missed frames rather than rendering a burst to catch up after a stall
                 nextFrame = maxOf(nextFrame + FRAME_INTERVAL_NS, now)

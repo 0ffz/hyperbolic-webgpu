@@ -42,6 +42,8 @@ class TriggeredCoroutineDispatcher(val name: String) : CoroutineDispatcher() {
         taskQueue.add(block)
     }
 
+    fun hasPendingTasks(): Boolean = taskQueue.isNotEmpty()
+
     internal fun executeDispatchedTasks() {
         if (taskQueue.isNotEmpty()) {
             taskQueue.consumeAll {

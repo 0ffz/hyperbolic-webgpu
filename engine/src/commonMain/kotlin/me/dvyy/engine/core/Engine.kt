@@ -70,12 +70,32 @@ class Engine(
 //        val wgpuContext = glfwContext.wgpuContext
         configureSurface(CompositeAlphaMode.Opaque)
         windowSize = size
+        requestRedraw()
+    }
+
+    /** Frames left to render before going idle, see [requestRedraw]. */
+    private var pendingFrames = 0
+
+    /**
+     * Whether [update] would render a frame. Platforms can use this to sleep until the next input event instead of
+     * polling at the display rate.
+     */
+    val needsRedraw: Boolean
+        get() = pendingFrames > 0 || AppDispatchers.hasPendingTasks()
+
+    /**
+     * Renders at least [frames] more frames before going idle. Input requests [INPUT_FRAMES], anything else that
+     * changes what's on screen without input (async loads, animations) should call this.
+     */
+    fun requestRedraw(frames: Int = 1) {
+        if (frames > pendingFrames) pendingFrames = frames
     }
 
     /** Number of [InputState.keyboardEvents] already sent to scenes, since they're kept until the end of the frame. */
     private var dispatchedKeyboardEvents = 0
 
     fun processEvents() {
+        if (inputState.events.isNotEmpty() || inputState.keyboardEvents.size > dispatchedKeyboardEvents) requestRedraw(INPUT_FRAMES)
         inputState.events.forEach { event ->
             scenes.forEach { it.onInput[event]?.invoke(inputState) }
         }
@@ -87,7 +107,12 @@ class Engine(
         dispatchedKeyboardEvents = keyboardEvents.size
     }
 
+    /** Runs and renders one frame if [needsRedraw], otherwise does nothing. */
     fun update(currentTimeMillis: Long) {
+        if (!needsRedraw) return
+        if (pendingFrames > 0) pendingFrames--
+        // Tasks (e.g. a finished asset load) may change what's drawn, render once more after running them
+        if (AppDispatchers.hasPendingTasks()) requestRedraw()
         frame += 1
         Time.incrementFrameTime()
         val updateContext = FrameContext(windowSize, frame)
@@ -106,6 +131,15 @@ class Engine(
         }
         wgpuContext.surface.present()
         graph.endFrame()
+    }
+
+    companion object {
+        /**
+         * Frames to render after an input event. The GUI hit-tests at the end of a frame and widgets read the result
+         * the next one, whose changes (e.g. a button editing the construction) only reach the GPU buffers the frame
+         * after that, since they're filled before the UI is declared.
+         */
+        const val INPUT_FRAMES = 3
     }
 }
 
@@ -213,4 +247,6 @@ object AppDispatchers {
     val Frontend = TriggeredCoroutineDispatcher("Frontend")
     val Sync = TriggeredCoroutineDispatcher("Sync")
     val Backend = TriggeredCoroutineDispatcher("Backend")
+
+    fun hasPendingTasks() = Frontend.hasPendingTasks() || Sync.hasPendingTasks() || Backend.hasPendingTasks()
 }
