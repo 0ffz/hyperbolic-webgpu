@@ -2,6 +2,7 @@ package me.dvyy.hyperbolic.ui.construction
 
 import androidx.collection.objectListOf
 import io.ygdrasil.webgpu.Color
+import kotlinx.coroutines.CoroutineScope
 import me.dvyy.engine.Time
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
@@ -28,7 +29,7 @@ import kotlin.math.roundToInt
 
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
-fun GUI.constructionPanel() = column(gap = 4.dp) {
+fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
     text("Construction, FPS: ${Time.fps.toStringDecimal(1)}") //TODO bold/title style
     viewControls(viewport)
     row(gap = 4.dp) {
@@ -36,6 +37,8 @@ fun GUI.constructionPanel() = column(gap = 4.dp) {
         button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
             text("${Lucide.Redo} Redo")
         }
+        button(onClick = { construction.saveToFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.Save} Save") }
+        button(onClick = { construction.loadFromFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.FolderOpen} Load") }
     }
     //TODO scrollable on overflow
     column {

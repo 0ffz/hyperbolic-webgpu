@@ -64,8 +64,8 @@ struct VertexOutput {
     float2 fragUV;
     float2 fragPosition;
     nointerpolation uint dataOffset;
-    float4 outline;
-    float4 fill;
+    nointerpolation float4 outline;
+    nointerpolation float4 fill;
     nointerpolation ElementType type;
 };
 

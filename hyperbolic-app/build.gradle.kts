@@ -12,6 +12,7 @@ kotlin {
                 implementation(projects.shaders)
                 implementation(miaLibs.kotlinx.serialization.json)
                 implementation(miaLibs.kotlinx.collections.immutable)
+                implementation(libs.filekit.dialogs)
             }
         }
         commonTest {

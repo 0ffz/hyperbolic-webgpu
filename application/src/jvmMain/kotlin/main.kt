@@ -123,8 +123,11 @@ fun main() {
 
         engine.scene(Scene::hyperbolicGeometryScene)
 
+        // Render every frame even without input, for profiling (e.g. RGP captures need frames being presented)
+        val continuous = System.getenv("HYPERBOLIC_CONTINUOUS") != null
         var nextFrame = System.nanoTime()
         while (!glfwWindowShouldClose(glfwContext.windowHandler)) {
+            if (continuous) engine.requestRedraw()
             // Sleep until an input event arrives or the next frame is due, instead of spinning on glfwPollEvents.
             // With nothing to redraw, sleep until the next event (the timeout catches tasks dispatched from other threads)
             val remaining = nextFrame - System.nanoTime()

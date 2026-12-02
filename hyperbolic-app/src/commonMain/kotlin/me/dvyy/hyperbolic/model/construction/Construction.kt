@@ -134,6 +134,12 @@ class Construction {
             state = state.copy(cells = state.cells.add(newCells), nextCellId = nextId)
         }
 
+        /** Removes every cell and adds new ones with [text], e.g. when loading a construction from a file. */
+        fun replaceCells(text: List<String>) {
+            state = state.copy(cells = CellList.Empty)
+            addCells(*text.toTypedArray())
+        }
+
         fun updateExpressions(cell: Cell, expressions: List<Pair<Expr, String>>): Cell? {
             val sorted = expressions.sortedBy { it.first.start }
             var shift = 0

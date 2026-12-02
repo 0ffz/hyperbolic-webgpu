@@ -64,7 +64,7 @@ fun Scene.hyperbolicGeometryScene() {
                 constructionLabels(construction)
                 // Left sidebar
                 surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
-                    constructionPanel()
+                    constructionPanel(coroutineScope)
                 }
                 // Bottom toolbar
                 // TODO box layout to place this more nicely

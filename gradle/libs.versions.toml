@@ -6,6 +6,7 @@ korge = "6.0.0"
 coroutines = "1.10.2"
 agp = "8.9.3"
 compose = "1.11.1"
+filekit = "0.17.1"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -14,6 +15,7 @@ wgpu4k = { module = "io.ygdrasil:wgpu4k-toolkit", version.ref = "wgpu4k" }
 korge-foundation = { module = "com.soywiz:korlibs-math", version.ref = "korge" }
 korge-image = { module = "com.soywiz:korlibs-image", version.ref = "korge" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 compose-ui-unit = { group = "org.jetbrains.compose.ui", name = "ui-unit", version.ref = "compose" }
 
