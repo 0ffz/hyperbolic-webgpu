@@ -1,6 +1,7 @@
 package me.dvyy.hyperbolic.model.geometry
 
-import me.dvyy.engine.math.*
+import me.dvyy.engine.math.Space
+import me.dvyy.engine.math.Vec3
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -11,8 +12,6 @@ import kotlin.math.sqrt
  */
 object Lorentz : Space
 
-/** The whole [NDC] square. */
-val NDC.fullBounds get() = Projection.BoundingRect<NDC>(Vec2(-1f, -1f), Vec2(1f, 1f))
 
 // --- Lorentzian operations (Ratcliffe ch. 3) ---
 

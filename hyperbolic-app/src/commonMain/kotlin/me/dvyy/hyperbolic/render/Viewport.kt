@@ -1,5 +1,6 @@
-package me.dvyy.hyperbolic.editor
+package me.dvyy.hyperbolic.render
 
+import me.dvyy.engine.core.resources.Size
 import me.dvyy.engine.math.*
 import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.geometry.Ray3
@@ -42,7 +43,7 @@ class Viewport {
         this.projection = projection
     }
 
-    fun update(windowSize: me.dvyy.engine.core.resources.Size.Fixed) {
+    fun update(windowSize: Size.Fixed) {
         width = windowSize.width.toDouble()
         height = windowSize.height.toDouble()
         when (projection) {

@@ -2,6 +2,7 @@ package me.dvyy.hyperbolic.ui.construction
 
 import androidx.collection.objectListOf
 import io.ygdrasil.webgpu.Color
+import me.dvyy.engine.Time
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
@@ -12,13 +13,13 @@ import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
-import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
+import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.ui.horizontalDivider
 import me.dvyy.hyperbolic.ui.viewControls
 import kotlin.math.abs
@@ -28,7 +29,7 @@ import kotlin.math.roundToInt
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
 fun GUI.constructionPanel() = column(gap = 4.dp) {
-    text("Construction") //TODO bold/title style
+    text("Construction, FPS: ${Time.fps.toStringDecimal(1)}") //TODO bold/title style
     viewControls(viewport)
     row(gap = 4.dp) {
         button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }

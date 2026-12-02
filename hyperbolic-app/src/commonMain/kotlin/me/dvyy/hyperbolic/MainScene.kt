@@ -15,11 +15,11 @@ import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.render.UiRenderer
 import me.dvyy.engine.ui.render.UiResources
 import me.dvyy.generated.shaders.*
-import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Tools
 import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.render.ConstructionRenderer
+import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.construction.constructionLabels
 import me.dvyy.hyperbolic.ui.construction.constructionPanel

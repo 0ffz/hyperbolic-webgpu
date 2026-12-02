@@ -14,9 +14,9 @@ import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
-import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
+import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.*
 import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
@@ -54,15 +54,18 @@ class ConstructionRenderer(
                 options: DisplayOptions,
                 name: String? = null,
             ) {
-                if(options.color == Colors.transparent) return
+                if (options.color == Colors.transparent) return
                 val selected = name != null && name in construction.selectedShapes
-                buffer.append {
-                    when (primitive) {
-                        is HyperbolicPoint -> {
+                when (primitive) {
+                    is HyperbolicPoint -> {
+                        val clip = viewport.viewProjectionMatrix * proj.toWorld(primitive).withW(1.0)
+                        // Behind the camera the perspective divide flips the point to the opposite side of the screen
+                        if (clip.w <= 0.0) return
+                        buffer.append {
                             type = ElementType.Point
                             dataOffset = 0
-                            //TODO figure this out for hyperboloid model since it doesn't lay at z=0
-                            val center = viewport.ndcToPx(viewport.worldSpaceToNDC(proj.toWorld(primitive)))
+
+                            val center = viewport.ndcToPx(clip.perspectiveDivide().xy)
                             val size = Vec2<Px>(10f, 10f)
                             val topLeft = viewport.pxToNdc(center.minus(size))
                             val bottomRight = viewport.pxToNdc(center.plus(size))
@@ -73,42 +76,50 @@ class ConstructionRenderer(
                                 outline(if (selected) theme.primary else theme.onSurface)
                             }
                         }
+                    }
 
-                        is Triangle -> {
-                            type = ElementType.Triangle
-                            // Only touch the triangle's own refs in here, the context segment is primitiveData's, not the quad buffer's
-                            dataOffset = primitiveData.append(HypTriangle) {
-                                val (e0, e1, e2) = primitive.edgeNormals()
-                                n0(e0)
-                                n1(e1)
-                                n2(e2)
-                            }.offset
-                            val bounds = proj.boundTriangle(primitive.a, primitive.b, primitive.c, viewport::worldSpaceToNDC)
-                            val strokePx = 6.0
-                            // room for the AA fringe outside the edge
+                    is HyperbolicShape -> {
+                        val bounds = context(viewport) { calculateBoundingQuad(primitive) }
+                        if (bounds == null) return
+                        buffer.append {
+                            val strokePx = if (proj == Projection.UpperHalfPlane) 12.0 else 6.0
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
-//                                fill(theme.primaryContainer.copy(a = 0.1))
-//                                outline(theme.primaryContainer)
-                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
+                                fill((if (selected) theme.primary else options.color).copy(a = 0.1))
                                 outline(if (selected) theme.primary else options.color)
                             }
-                        }
+                            when (primitive) {
+                                is Circle -> {
+                                    type = ElementType.Circle
+                                    dataOffset = primitiveData.append(HypCircle) {
+                                        center.position(primitive.center)
+                                        radius = primitive.radius.toFloat()
+                                    }.offset
+                                }
 
-                        is Geodesic -> {
-                            type = ElementType.Geodesic
-                            dataOffset = primitiveData.append(HypGeodesic) {
-                                normal(primitive.a geodesicNormal primitive.b)
-                            }.offset
-                            rect(-1f, -1f, 2f, 2f) //TODO calculate bounds
-                            style {
-                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
-                                outline(if (selected) theme.primary else options.color)
+                                is Geodesic -> {
+                                    type = ElementType.Geodesic
+                                    dataOffset = primitiveData.append(HypGeodesic) {
+                                        normal(primitive.a geodesicNormal primitive.b)
+                                    }.offset
+                                }
+
+                                is Triangle -> {
+                                    type = ElementType.Triangle
+                                    dataOffset = primitiveData.append(HypTriangle) {
+                                        val (e0, e1, e2) = primitive.edgeNormals()
+                                        n0(e0)
+                                        n1(e1)
+                                        n2(e2)
+                                    }.offset
+                                }
                             }
                         }
+                    }
 
-                        Primitive.Background -> {
+                    Primitive.Background -> {
+                        buffer.append {
                             type = ElementType.Background
                             rect(-1f, -1f, 2f, 2f)
                             style {
@@ -116,25 +127,9 @@ class ConstructionRenderer(
                                 outline(if (theme == Themes.light) Color(0.1, 0.1, 0.1, 0.3) else theme.surfaceContainerHigh)
                             }
                         }
-
-                        is Circle -> {
-                            type = ElementType.Circle
-                            dataOffset = primitiveData.append(HypCircle) {
-                                center.position(primitive.center)
-                                radius = primitive.radius.toFloat()
-                            }.offset
-                            rect(-1f, -1f, 2f, 2f) //TODO bound
-                            style {
-                                fill((if (selected) theme.primary else options.color).copy(a=0.1))
-                                outline(if (selected) theme.primary else options.color)
-                            }
-                        }
-
-                        is Primitive.Isomorphism -> {
-                            // TODO this will incorrectly render old shapes
-                            rect(-1f, -1f, 0f, 0f)
-                        }
                     }
+
+                    is Primitive.Isomorphism -> {}
                 }
             }
             renderPrimitive(Primitive.Background, DisplayOptions(Tailwind.black), null)

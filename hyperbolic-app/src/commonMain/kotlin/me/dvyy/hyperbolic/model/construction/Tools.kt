@@ -4,13 +4,13 @@ import me.dvyy.engine.core.Scene
 import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.math.distanceTo
-import me.dvyy.hyperbolic.editor.Viewport
 import me.dvyy.hyperbolic.editor.tools.Tool
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.Geodesic
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
+import me.dvyy.hyperbolic.render.Viewport
 import kotlin.math.abs
 
 class Tools(
