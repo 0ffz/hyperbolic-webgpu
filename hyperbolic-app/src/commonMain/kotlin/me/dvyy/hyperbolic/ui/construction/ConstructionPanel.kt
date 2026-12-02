@@ -3,7 +3,6 @@ package me.dvyy.hyperbolic.ui.construction
 import androidx.collection.objectListOf
 import io.ygdrasil.webgpu.Color
 import kotlinx.coroutines.CoroutineScope
-import me.dvyy.engine.Time
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
@@ -30,7 +29,7 @@ import kotlin.math.roundToInt
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
 fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
-    text("Construction, FPS: ${Time.fps.toStringDecimal(1)}") //TODO bold/title style
+    text("Construction") //TODO bold/title style
     viewControls(viewport)
     row(gap = 4.dp) {
         button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }

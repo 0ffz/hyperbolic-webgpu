@@ -11,6 +11,7 @@ import me.dvyy.hyperbolic.model.primitive.Geodesic
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.render.Viewport
+import kotlin.coroutines.*
 import kotlin.math.abs
 
 class Tools(
@@ -18,209 +19,169 @@ class Tools(
     val construction: Construction,
 ) {
     var currentTool = Tool.Move
+        set(value) {
+            if (field != value) cancel(); field = value
+        }
+
+    /** The running tool, parked inside awaitClick(). Null when no tool is mid-sequence. */
+    private var waiting: Continuation<Vec2<Px>>? = null
+
+    /** Names this run selected, in order. If construction.selectedShapes stops matching, the run is stale. */
+    private val picked = mutableListOf<String>()
 
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
 
-    //Thrown when requesting a specific kind of shape but clicked on different kind, caught around the pick scope, just used for control flow
-    class StopSelection : Exception(null, null)
-    inner class PickScope(
-        val clickPos: Vec2<Px>,
-    ) {
-        private var index = 0
+    fun cancel() {
+        if (waiting != null || picked.isNotEmpty()) construction.deselectAll()
+        waiting = null
+        picked.clear()
+    }
 
-        fun hasSelected() = index < construction.selectedShapes.size
-        fun alreadySelected() = index == -1
+    private fun selectionMatches(): Boolean {
+        val sel = construction.selectedShapes
+        if (sel.size != picked.size) return false
+        for (i in picked.indices) if (sel[i] != picked[i] || construction.get(picked[i]) == null) return false
+        return true
+    }
 
-        fun point(): DisplayedPrimitive<HyperbolicPoint> = type<HyperbolicPoint>(12.0) ?: throw StopSelection()
+    private fun start(body: suspend PickScope.() -> Unit) {
+        construction.deselectAll()
+        picked.clear()
+        body.startCoroutine(PickScope(), Continuation(EmptyCoroutineContext) { result ->
+            result.getOrThrow() // rethrow bugs in tool bodies instead of swallowing them
+            construction.deselectAll()   // finishing always clears the selection
+            picked.clear()
+        })
+    }
 
-        fun line() = type<Geodesic>() ?: throw StopSelection()
-        fun circle() = type<Circle>() ?: throw StopSelection()
+    inner class PickScope {
+        private suspend fun awaitClick(): Vec2<Px> = suspendCoroutine { waiting = it }
 
-        fun shape(): DisplayedPrimitive<out HyperbolicShape> {
-            return try {
-                type<HyperbolicPoint>(14.0, increment = false).also { index++ }
-            } catch (_: StopSelection) {
-                type<HyperbolicShape>()
+        /** Keep taking clicks until [find] returns something not already picked, then select it. */
+        private suspend inline fun <T : HyperbolicShape> pick(find: (Vec2<Px>) -> DisplayedPrimitive<T>?): DisplayedPrimitive<T> {
+            while (true) {
+                val found = find(awaitClick()) ?: continue
+                if (found.name in picked) continue // clicking a selected point again: ignore, don't duplicate
+                picked += found.name
+                construction.select(found.name)
+                return found
             }
         }
 
-        /**
-         * Gets the closest shape to the cursor of type [T] whose closest point is within [maxDist] px away from teh cursor.
-         */
-        inline fun <reified T : HyperbolicShape> findClosest(maxDist: Double = 12.0): DisplayedPrimitive<T>? {
-            var closest: DisplayedPrimitive<T>? = null
-            var closestDist = Double.MAX_VALUE
-            val clickHyp = viewport.pxToHyperbolic(clickPos) ?: return null
-            construction.forEach<T> {
-                val signedDist = it.primitive.signedDistance(clickHyp)
-                val closestPt = it.primitive.closestPoint(clickHyp)
-                val visualDist = viewport.hyperbolicToPx(closestPt).distanceTo(clickPos)
-                if (abs(visualDist) < closestDist) {
-                    // if we clicked outside the shape and were too far away in px, stop here
-                    if (signedDist < 0 && visualDist > maxDist) return@forEach
-                    closest = it
-                    closestDist = abs(visualDist)
-                }
-            }
-            return closest
-        }
+        suspend fun point() = pick { findClosest<HyperbolicPoint>(it, 12.0) }
+        suspend fun pointOrCreate() = pick { findClosest<HyperbolicPoint>(it, 12.0) ?: createPointAt(it) }
+        suspend fun line() = pick { findClosest<Geodesic>(it) }
+        suspend fun circle() = pick { findClosest<Circle>(it) }
+        suspend fun shape(): DisplayedPrimitive<out HyperbolicShape> =
+            pick { findClosest<HyperbolicPoint>(it, 14.0) ?: findClosest<HyperbolicShape>(it) }
 
-        private inline fun <reified T : HyperbolicShape> type(maxDist: Double = 12.0, increment: Boolean = true): DisplayedPrimitive<T> {
-            if (alreadySelected()) throw StopSelection()
-            if (hasSelected()) {
-                val currSelected = construction.get(construction.selectedShapes[index])
-                if (increment) index++
-                if (currSelected?.primitive is T) return currSelected as DisplayedPrimitive<T>
-                else throw StopSelection()
-            }
-            val closest = findClosest<T>(maxDist)
-            println("Closest was $closest")
-            if (closest != null) {
-                if (closest.name in construction.selectedShapes) throw StopSelection()
-                construction.select(closest.name)
-                index = -1
-                return closest
-            }
-            throw StopSelection()
+
+        private fun createPointAt(click: Vec2<Px>): DisplayedPrimitive<HyperbolicPoint>? {
+            val pt = viewport.pxToHyperbolic(click) ?: return null
+            var name = ' '
+            construction.update { name = incrementPointName(); addCells("$name = $pt") }
+            @Suppress("UNCHECKED_CAST")
+            return construction.get(name.toString()) as? DisplayedPrimitive<HyperbolicPoint> // update() evaluates synchronously
         }
 
     }
 
+    /**
+     * Gets the closest shape to the cursor of type [T] whose closest point is within [maxDist] px away from teh cursor.
+     */
+    private inline fun <reified T : HyperbolicShape> findClosest(clickPos: Vec2<Px>, maxDist: Double = 12.0): DisplayedPrimitive<T>? {
+        var closest: DisplayedPrimitive<T>? = null
+        var closestDist = Double.MAX_VALUE
+        val clickHyp = viewport.pxToHyperbolic(clickPos) ?: return null
+        construction.forEach<T> {
+            val signedDist = it.primitive.signedDistance(clickHyp)
+            val closestPt = it.primitive.closestPoint(clickHyp)
+            val visualDist = viewport.hyperbolicToPx(closestPt).distanceTo(clickPos)
+            if (abs(visualDist) < closestDist) {
+                // if we clicked outside the shape and were too far away in px, stop here
+                if (signedDist < 0 && visualDist > maxDist) return@forEach
+                closest = it
+                closestDist = abs(visualDist)
+            }
+        }
+        return closest
+    }
+
+    private fun tool(body: suspend PickScope.() -> Unit) = body
+
+    private fun bodyFor(t: Tool): (suspend PickScope.() -> Unit)? = when (t) {
+        Tool.Line -> tool {
+            val a = pointOrCreate()
+            val b = pointOrCreate()
+            construction.update { addCells("${incrementShapeName()} = line($a, $b)") }
+        }
+
+        Tool.Triangle -> tool {
+            val a = pointOrCreate()
+            val b = pointOrCreate()
+            val c = pointOrCreate()
+            construction.update { addCells("${incrementShapeName()} = triangle($a, $b, $c)") }
+        }
+
+        Tool.Midpoint -> tool {
+            val a = point()
+            val b = point()
+            construction.update { addCells("${incrementPointName()} = midpoint($a, $b)") }
+        }
+
+        Tool.Reflect -> tool {
+            val first = shape()
+            val second = if (first.primitive is Geodesic) shape() else line()
+            val (mirror, target) = if (second.primitive is Geodesic) second to first else first to second
+            construction.update { addCells("${incrementPointName()} = reflect($mirror, $target)") }
+        }
+
+        Tool.CircleThroughPoints -> tool {
+            val a = pointOrCreate()
+            val b = pointOrCreate()
+            construction.update { addCells("${incrementShapeName()} = circle($a, dist($a, $b))") }
+        }
+
+        else -> null // Move / Point / Transform stay as plain click handlers for now
+    }
+
+    fun onClick(click: Vec2<Px>) {
+        if (waiting == null) start(bodyFor(currentTool) ?: return) // nothing was waiting, start a new tool
+        val cont = waiting ?: return //body finished without suspending
+        waiting = null
+        cont.resume(click) // pass new click to continuation
+    }
 
     /** Applies the current tool to [click], a click this frame that the GUI didn't take, if any. */
     context(scene: Scene)
     fun update(click: Vec2<Px>?) {
+        if (waiting != null && !selectionMatches()) cancel()
         if (click != null) run {
-            fun pick(block: PickScope.() -> Unit) {
-                try {
-                    PickScope(click).apply { block() }
-                } catch (_: StopSelection) {
-                }
-            }
-//            fun pick(count: Int, onSelected: (List<String>) -> Unit) {
-//                construction.select(handle)
-//                if (construction.selectedShapes.size == count) {
-//                    onSelected(construction.selectedShapes.toList())
-//                    construction.deselectAll()
-//                }
-//            }
             when (currentTool) {
-                // Dragging the new point right away lets press-and-drag place it where the mouse is released
-                Tool.Move -> {
+                //TODO if we add an awaitFrame helper, we can convert this to a tool as above
+                Tool.Move -> { /* existing direct code, no coroutine */
                     val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@run
-//                    val clickHyp = viewport.pxToHyperbolic(click) ?: return@run
-//                    var handle = pointNear(click)
-                    pick {
-                        construction.deselectAll()
-                        val handle = shape()
-                        val originalState = construction.evaluated
-                        dragCallback = callback@{ pos ->
-                            val transformation = LorentzMatrix.translation(dragStartLocation, pos)
-                            //TODO transforms
-                            construction.applyTransform(handle.name, originalState, transformation)
-                        }
+                    construction.deselectAll()
+                    val found = findClosest<HyperbolicPoint>(click, 14.0) ?: findClosest<HyperbolicShape>(click) ?: return@run
+                    val originalState = construction.evaluated
+                    construction.select(found.name)
+                    dragCallback = callback@{ pos ->
+                        val transformation = LorentzMatrix.translation(dragStartLocation, pos)
+                        //TODO transforms
+                        construction.applyTransform(found.name, originalState, transformation)
                     }
-//                    var minDist = Double.MAX_VALUE
-//                    // Point near always takes priority, if none were found then find closest SDF
-//                    if (handle == null) construction.forEach<Primitive> { name, _, constructed ->
-//                        val dist = constructed.signedDistance(clickHyp)
-//                        if (abs(dist) < minDist && dist > -0.1f) { //TODO hardcoded constant
-//                            handle = name
-//                            minDist = abs(dist)
-//                        }
-//                    }
-//                    //TODO handle drag of entire plane when no shape found
-//                    if (handle == null) {
-//                        construction.deselectAll()
-//                        return@run
-//                    }
-//                    // TODO if shift clicking, don't deselect
-//                    if (handle !in construction.selectedShapes) construction.deselectAll()
-//                    construction.select(handle)
                 }
 
                 Tool.Point -> {
                     val pt = viewport.pxToHyperbolic(click) ?: return@run
                     construction.update {
                         val name = incrementPointName()
-                        addCells("$name = (${pt.x}, ${pt.y})")
+                        addCells("$name = $pt")
                     }
                 }
 
-                Tool.Line -> pick {
-                    val a = point()
-                    val b = point()
-                    construction.deselectAll()
-                    construction.update {
-                        val name = incrementShapeName()
-                        addCells("$name = line($a, $b)")
-                    }
-                }
-
-                Tool.Triangle -> pick {
-                    val a = point()
-                    val b = point()
-                    val c = point()
-                    construction.update {
-                        val name = incrementShapeName()
-                        addCells("$name = triangle($a, $b, $c)")
-                    }
-                }
-
-                Tool.Transform -> {
-//                    // TODO Create copy when selecting triangle
-//                    var triangle: String? = null
-//                    construction.forEach<Primitive.Triangle> { name, _, constructed ->
-//                        triangle = name
-//                    }
-//                    triangle ?: return@run
-
-//                    construction.add("ccw", Expressions.transform(0f.lit, 0f.lit, 0f.lit))
-                }
-
-                Tool.CircleThroughPoints -> pick {
-                    val a = point()
-                    val b = point()
-                    construction.deselectAll()
-
-                    construction.update {
-                        val name = incrementShapeName()
-                        addCells("$name = circle($a, dist($a, $b))")
-                    }
-                }
-
-                Tool.Midpoint -> pick {
-                    val a = point()
-                    val b = point()
-                    construction.deselectAll()
-                    construction.update {
-                        val name = incrementPointName()
-                        addCells("$name = midpoint($a, $b)")
-                    }
-                }
-
-                Tool.Intersect -> pick {
-                }
-
-                Tool.Reflect -> pick {
-                    val first = shape()
-                    if (first.primitive is Geodesic) {// TODO want to be able to read handle here
-                        val second = shape()
-                        construction.deselectAll()
-                        construction.update {
-                            val name = incrementPointName() //TODO choose based on second
-                            addCells("$name = reflect($first, $second)")
-                        }
-                    } else {
-                        val line = line()
-                        construction.deselectAll()
-                        construction.update {
-                            val name = incrementPointName()
-                            addCells("$name = reflect($line, $first)")
-                        }
-                    }
-                }
+                else -> onClick(click)
             }
         }
         val input = scene.engine.inputState

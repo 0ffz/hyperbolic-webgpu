@@ -40,7 +40,7 @@ fun Scene.hyperbolicGeometryScene() {
 //                "cir = circle(a, 1)",
 //                "I1, I2 = intersect(l, cir)",
             )
-            state = state.copy(nextPoint =  'C', nextTriangle = 'd')
+            state = state.copy(nextPoint = 'C', nextTriangle = 'd')
         }
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)
@@ -73,6 +73,9 @@ fun Scene.hyperbolicGeometryScene() {
                     toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
                     spacer(height = 4.dp)
                 }
+//                box(Fill, Fill, alignX = Align.End, alignY = Align.End) {
+//                    text("FPS: ${Time.fps.toStringDecimal(1)}")
+//                }
             }
 
             if (ui.interactions.unhandledClick) {
