@@ -91,6 +91,8 @@ struct UpperHalfPlaneProjection : FlatProjection {
     }
 }
 
+static const float hyperboloidTopCutoff = 4;
+
 struct HyperboloidProjection : Projection {
     bool intersect(Ray ray, out HyperbolicPoint point) {
         var p = ray.pos;
@@ -112,8 +114,8 @@ struct HyperboloidProjection : Projection {
         float q = -(b + (b >= 0 ? 1.0 : -1.0) * sqrt(disc));
         var t1 = min(q / a, c / q);
         var t2 = max(q / a, c / q);
-        bool v1 = t1 > 0 && inRange(p.z + t1 * d.z, 0, 4);
-        bool v2 = t2 > 0 && inRange(p.z + t2 * d.z,0, 4);
+        bool v1 = t1 > 0 && inRange(p.z + t1 * d.z, 0, hyperboloidTopCutoff);
+        bool v2 = t2 > 0 && inRange(p.z + t2 * d.z, 0, hyperboloidTopCutoff);
         if (!v1 && !v2) {
             // Hit outside the drawn cap (z > 4): use the real hit anyway
             float tNear = max(t1 > 0 ? t1 : t2, 0.0);

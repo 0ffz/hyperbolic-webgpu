@@ -50,9 +50,9 @@ sealed interface Projection {
         }
 
         override fun invProject(chartPos: Vec2<Chart>): HyperbolicPoint {
-            val screenPos = chartPos
-            val mag = screenPos.length.coerceAtMost(0.99)
-            val (x, y) = screenPos.normalized() * mag
+            // Pull points past the boundary back inside. (Scaling rather than normalizing, which is NaN at the origin.)
+            val length = chartPos.length
+            val (x, y) = if (length > 0.99) chartPos * (0.99 / length) else chartPos
             val a = x * x + y * y
             return HyperbolicPoint(2 * x / (1 - a), 2 * y / (1 - a))
         }

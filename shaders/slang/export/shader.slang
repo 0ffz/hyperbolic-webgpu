@@ -238,7 +238,7 @@ float4 shadeSDF(
 ) {
     float4 bgColor = float4(borderColor.xyz, 0);
     if (DEBUG_VISUALS)
-        bgColor = float4(1, 0, 0, 1);
+        bgColor = float4(0.5, 0, 0, 0.1);
     float edgeOuter = -borderOffset * stroke;
     float edgeInner = (1 - borderOffset) * stroke;
     float alphaTotal = smoothstep(-distPerPx, 0, distance - edgeOuter);
