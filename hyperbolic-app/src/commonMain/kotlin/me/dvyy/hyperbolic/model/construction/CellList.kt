@@ -42,20 +42,27 @@ class CellList private constructor(
     }
 
     /** Gets the first unused uppercase letter for variable declarations. */
-    fun nextPointName(): String = firstFreeLetter('A'..'Z')
+    fun nextPointName(): String = firstFreeLetters('A'..'Z', 1).first()
+
+    /** Gets the first [n] unused uppercase letters for variable declarations. */
+    fun nextPointNames(n: Int): List<String> = firstFreeLetters('A'..'Z', n)
 
     /** Gets the first unused lowercase letter for variable declarations. */
-    fun nextShapeName(): String = firstFreeLetter('a'..'z')
+    fun nextShapeName(): String = firstFreeLetters('a'..'z', 1).first()
 
-    /** First letter in [letters] not declared by any cell, or the range's last letter if all are taken. */
+    /** Gets the first [n] unused lowercase letters for variable declarations. */
+    fun nextShapeNames(n: Int): List<String> = firstFreeLetters('a'..'z', n)
+
+    /** First [n] letters in [letters] not declared by any cell, padded with the range's last letter if they run out. */
     // TODO better naming scheme once single letters run out (e.g. A1, A2... or primes)
-    private fun firstFreeLetter(letters: CharRange): String {
+    private fun firstFreeLetters(letters: CharRange, n: Int): List<String> {
         val used = buildSet {
             list.forEach { cell ->
                 (cell.stmt as? Stmt.Var)?.names?.forEach { add(it.lexeme) }
             }
         }
-        return (letters.firstOrNull { it.toString() !in used } ?: letters.last).toString()
+        val free = letters.asSequence().map { it.toString() }.filter { it !in used }.take(n).toList()
+        return free + List(n - free.size) { letters.last.toString() }
     }
 
     /**

@@ -7,8 +7,13 @@ import me.dvyy.engine.math.Vec2
 abstract class InputState {
     var cursorPos: Vec2<Px> = Vec2()
         protected set
+
+    /** Movement of the latest move event. Several can arrive per frame, per-frame code wants [frameCursorDelta]. */
     var cursorDelta: Vec2<Px> = Vec2()
-        protected set
+        protected set(value) {
+            field = value
+            frameCursorDelta += value
+        }
 
     /** Wheel movement of the latest scroll event. */
     var cursorScroll: Vec2<Px> = Vec2()
@@ -30,6 +35,10 @@ abstract class InputState {
 
     /** Where the left button was last pressed since the last frame, null if it wasn't. */
     var leftPressPos: Vec2<Px>? = null
+        private set
+
+    /** Total cursor movement since the last frame. */
+    var frameCursorDelta: Vec2<Px> = Vec2()
         private set
 
     /** Total wheel movement since the last frame. */
@@ -68,6 +77,7 @@ abstract class InputState {
     fun endFrame() {
         leftPressPos = null
         frameScroll = Vec2()
+        frameCursorDelta = Vec2()
         keyboardEvents.clear()
     }
 }

@@ -24,7 +24,7 @@ enum class Tool(val icon: LucideIcon, val label: String) {
             Line to objectListOf(),
             Triangle to objectListOf(),
             Reflect to objectListOf(),
-            Transform to objectListOf(),
+//            Transform to objectListOf(),
             CircleThroughPoints to objectListOf(),
             Intersect to objectListOf(),
         )

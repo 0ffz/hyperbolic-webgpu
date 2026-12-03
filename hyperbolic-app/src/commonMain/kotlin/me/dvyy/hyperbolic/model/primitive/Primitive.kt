@@ -2,6 +2,7 @@ package me.dvyy.hyperbolic.model.primitive
 
 import me.dvyy.engine.math.Vec3
 import me.dvyy.hyperbolic.model.geometry.*
+import me.dvyy.hyperbolic.ui.construction.toStringDecimal
 import kotlin.math.*
 
 
@@ -87,6 +88,8 @@ data class Circle(val center: HyperbolicPoint, val radius: Double) : HyperbolicS
     override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint {
         return point.boost(Geodesic(point, center), -signedDistance(point))
     }
+
+    override fun toString(): String = "circle($center, ${radius.toStringDecimal(2)})"
 }
 
 sealed interface Primitive {

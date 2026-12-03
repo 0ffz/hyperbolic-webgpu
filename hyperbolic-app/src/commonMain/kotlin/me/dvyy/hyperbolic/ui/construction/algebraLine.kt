@@ -1,30 +1,25 @@
 package me.dvyy.hyperbolic.ui.construction
 
 import me.dvyy.engine.core.Key
-import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.components.foundation.column
-import me.dvyy.engine.ui.components.foundation.popup
-import me.dvyy.engine.ui.components.foundation.row
-import me.dvyy.engine.ui.components.foundation.spacer
-import me.dvyy.engine.ui.components.foundation.surface
-import me.dvyy.engine.ui.components.foundation.text
+import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.FocusedTextFieldState
 import me.dvyy.engine.ui.components.system.basicTextField
-import me.dvyy.engine.ui.layout.Fill
+import me.dvyy.engine.ui.layout.Length
 import me.dvyy.engine.ui.layout.Wrap
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.TextHelpers
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
 
 private var selected = 0
 
 context(construction: Construction)
-fun GUI.algebraLine(line: EvaluatedCell, onTextChanged: (String) -> Unit) = row {
+fun GUI.algebraLine(line: EvaluatedCell, width: Length = Wrap, height: Length = Wrap.atLeast(40.dp), onTextChanged: (String) -> Unit) = row {
     val source = interactions.peek()
     val annotated = line.annotatedString(theme)
-    basicTextField(annotated, height = Wrap.atLeast(40.dp), width = Fill, onTextChanged = onTextChanged)
+    basicTextField(annotated, height = height, width = width, onTextChanged = onTextChanged)
     val cursorToken = line.cell.tokens.firstOrNull { FocusedTextFieldState.cursorLocation in it.start..it.end }
     if (source.focused && cursorToken != null && cursorToken.lexeme !in construction.evaluated.globalNames) {
         val start = TextHelpers.textWidth(annotated, font, fontSize, 0, cursorToken.start)

@@ -27,6 +27,11 @@ class Interactions(val layout: Layout) {
 
     /** True while a node has keyboard focus, so key presses outside the GUI (e.g. shortcuts) should be ignored. */
     val wantsKeyboard: Boolean get() = focusedId != -1L
+
+    /** True while the cursor is over a GUI node, so pointer input like scrolling shouldn't also reach the scene. */
+    val wantsMouse: Boolean get() = hoveredId != -1L
+
+    /** True unless a click this frame hit a GUI node (also true when there was no click). */
     val unhandledClick: Boolean get() = clickedId == -1L
 
     fun hashKey(key: String, seed: Long = 1): Long {

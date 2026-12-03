@@ -71,7 +71,9 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                                 }
                             }
                         }
-                        algebraLine(cell, onTextChanged = {
+                        //TODO this is hardcoded since Fill incorrectly oversizes with previous element and a simple fix for that doesn't work with the spacer after
+                        // switch back to Fill when we implement a multi-pass system
+                        algebraLine(cell, width = (304).dp, onTextChanged = {
                             construction.update {
                                 updateCell(line.id, text = it)
                             }
@@ -134,8 +136,10 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                 horizontalDivider()
 
             }
-            button(onClick = { construction.update { addCells("") } }, 48.dp, 48.dp, colors = theme.iconButton) {
-                box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) { text("${Lucide.Plus}") }
+            row {
+                button(onClick = { construction.update { addCells("") } }, 48.dp, 48.dp, colors = theme.iconButton) {
+                    box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) { text("${Lucide.Plus}") }
+                }
             }
         }
     }

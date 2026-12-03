@@ -161,7 +161,12 @@ class Construction {
 
         fun nextPointName(): String = state.cells.nextPointName()
 
+        fun nextPointNames(n: Int): List<String> = state.cells.nextPointNames(n)
+
         fun nextShapeName(): String = state.cells.nextShapeName()
+
+        fun nextShapeNames(n: Int): List<String> = state.cells.nextShapeNames(n)
+
         /** Removes [cell], cells referencing it are left as is. */
         fun remove(cell: Cell) {
             state = state.copy(cells = state.cells.remove(cell.id))

@@ -71,33 +71,9 @@ data class EvaluatedConstruction(
                 b.closestPoint(a)
             })
             define("intersect", constructionFunction(2) {
-                val a = it[0]
-                val b = it[1]
-                when {
-                    a is Geodesic && b is Geodesic -> {
-                        val cross = (a.normal crossL b.normal)
-                        val point = (-cross / sqrt(-cross.dotL(cross))).asHyperbolic()
-                        point
-                    }
-
-                    a is Geodesic && b is Circle -> {
-                        val coshR = cosh(b.radius)
-                        val c = b.center
-                        val n = a.normal
-                        val s = c.toVector() dotL n
-                        val cPrime = c.toVector() - (s * n)
-                        val x = (cPrime / sqrt(1 + s * s))
-                        val y = x crossL n
-                        val coshT = coshR / sqrt(1 + b.center.toVector().dotL(a.normal).pow(2))
-                        val t = acosh(coshT)
-                        fun lambda(t: Double) = cosh(t) * x + sinh(t) * y
-                        val point1 = lambda(-t).asHyperbolic()
-                        val point2 = lambda(t).asHyperbolic()
-                        listOf(point1, point2)
-                    }
-
-                    else -> error("Unsupported types")
-                }
+                val a = it[0] as HyperbolicShape
+                val b = it[1] as HyperbolicShape
+                intersect(a, b)
             })
             define("reflect", constructionFunction(2, { target, index, arguments ->
                 val line = arguments[0] as Geodesic
@@ -144,3 +120,34 @@ data class EvaluatedConstruction(
     val globalNames = interpreter.globals.getAll().map { it.key }
 }
 
+
+fun intersect(a: HyperbolicShape, b: HyperbolicShape): Any {
+    return when {
+        a is Geodesic && b is Geodesic -> {
+            val cross = (a.normal crossL b.normal)
+            // ±cross both span the intersection line; pick the upper sheet (t > 0) so argument order doesn't matter
+            val sign = if (cross.z < 0) -1.0 else 1.0
+            (sign * cross / sqrt(-cross.dotL(cross))).asHyperbolic()
+        }
+
+        a is Geodesic && b is Circle -> {
+            val coshR = cosh(b.radius)
+            val c = b.center
+            val n = a.normal
+            val s = c.toVector() dotL n
+            val cPrime = c.toVector() - (s * n)
+            val x = (cPrime / sqrt(1 + s * s))
+            val y = x crossL n
+            val coshT = coshR / sqrt(1 + b.center.toVector().dotL(a.normal).pow(2))
+            val t = acosh(coshT)
+            fun lambda(t: Double) = cosh(t) * x + sinh(t) * y
+            val point1 = lambda(-t).asHyperbolic()
+            val point2 = lambda(t).asHyperbolic()
+            listOf(point1, point2)
+        }
+
+        b is Geodesic -> intersect(b, a)
+
+        else -> error("Unsupported types")
+    }
+}

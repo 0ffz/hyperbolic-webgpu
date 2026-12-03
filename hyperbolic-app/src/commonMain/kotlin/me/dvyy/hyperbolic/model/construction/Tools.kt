@@ -29,6 +29,9 @@ class Tools(
     /** Names this run selected, in order. If construction.selectedShapes stops matching, the run is stale. */
     private val picked = mutableListOf<String>()
 
+    /** Counts successful picks, so [onPress] can tell whether a click went to the running tool or hit nothing. */
+    private var pickCount = 0
+
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
 
@@ -64,6 +67,7 @@ class Tools(
                 val found = find(awaitClick()) ?: continue
                 if (found.name in picked) continue // clicking a selected point again: ignore, don't duplicate
                 picked += found.name
+                pickCount++
                 construction.select(found.name)
                 return found
             }
@@ -143,47 +147,74 @@ class Tools(
             construction.update { addCells("${nextShapeName()} = circle($a, dist($a, $b))") }
         }
 
+        Tool.Intersect -> tool {
+            val a = shape()
+            val b = shape()
+            val shapes = runCatching { intersect(a.primitive, b.primitive) }.getOrNull()
+            if (shapes != null) {
+                construction.update {
+                    if (shapes is HyperbolicPoint) addCells("${nextShapeName()} = intersect($a, $b)")
+                    if (shapes is List<*>) {
+                        val names = nextShapeNames(shapes.size)
+                        addCells("${names.joinToString()} = intersect($a, $b)")
+                    }
+                }
+            }
+        }
+
         else -> null // Move / Point / Transform stay as plain click handlers for now
     }
 
-    fun onClick(click: Vec2<Px>) {
-        if (waiting == null) start(bodyFor(currentTool) ?: return) // nothing was waiting, start a new tool
-        val cont = waiting ?: return //body finished without suspending
+    /** Passes [click] to the running coroutine tool (starting one if needed), returns whether it picked something. */
+    private fun resumeTool(click: Vec2<Px>): Boolean {
+        if (waiting == null) start(bodyFor(currentTool) ?: return false) // nothing was waiting, start a new tool
+        val cont = waiting ?: return false //body finished without suspending
+        val picksBefore = pickCount
         waiting = null
         cont.resume(click) // pass new click to continuation
+        return pickCount != picksBefore
     }
 
-    /** Applies the current tool to [click], a click this frame that the GUI didn't take, if any. */
-    context(scene: Scene)
-    fun update(click: Vec2<Px>?) {
+    /**
+     * Applies the current tool to a left press at [click] that the GUI didn't take.
+     * Returns false if the press hit nothing the tool could use (e.g. empty space with the Move tool),
+     * so the caller can use the drag for something else, like moving the camera.
+     */
+    fun onPress(click: Vec2<Px>): Boolean {
         if (waiting != null && !selectionMatches()) cancel()
-        if (click != null) run {
-            when (currentTool) {
-                //TODO if we add an awaitFrame helper, we can convert this to a tool as above
-                Tool.Move -> { /* existing direct code, no coroutine */
-                    val dragStartLocation = viewport.pxToHyperbolic(click) ?: return@run
-                    construction.deselectAll()
-                    val found = findClosest<HyperbolicPoint>(click, 14.0) ?: findClosest<HyperbolicShape>(click) ?: return@run
-                    val originalState = construction.evaluated
-                    construction.select(found.name)
-                    dragCallback = callback@{ pos ->
-                        val transformation = LorentzMatrix.translation(dragStartLocation, pos)
-                        //TODO transforms
-                        construction.applyTransform(found.name, originalState, transformation)
-                    }
+        return when (currentTool) {
+            //TODO if we add an awaitFrame helper, we can convert this to a tool as above
+            Tool.Move -> { /* existing direct code, no coroutine */
+                val dragStartLocation = viewport.pxToHyperbolic(click) ?: return false
+                construction.deselectAll()
+                val found = findClosest<HyperbolicPoint>(click, 14.0) ?: findClosest<HyperbolicShape>(click) ?: return false
+                val originalState = construction.evaluated
+                construction.select(found.name)
+                dragCallback = callback@{ pos ->
+                    val transformation = LorentzMatrix.translation(dragStartLocation, pos)
+                    //TODO transforms
+                    construction.applyTransform(found.name, originalState, transformation)
                 }
-
-                Tool.Point -> {
-                    val pt = viewport.pxToHyperbolic(click) ?: return@run
-                    construction.update {
-                        val name = nextPointName()
-                        addCells("$name = $pt")
-                    }
-                }
-
-                else -> onClick(click)
+                true
             }
+
+            Tool.Point -> {
+                val pt = viewport.pxToHyperbolic(click) ?: return false
+                construction.update {
+                    val name = nextPointName()
+                    addCells("$name = $pt")
+                }
+                true
+            }
+
+            else -> resumeTool(click)
         }
+    }
+
+    /** Per-frame work: drops a stale tool run and moves the dragged shape, if any. */
+    context(scene: Scene)
+    fun update() {
+        if (waiting != null && !selectionMatches()) cancel()
         val input = scene.engine.inputState
         dragCallback?.let {
             val currPos = viewport.pxToHyperbolic(input.cursorPos) ?: return@let

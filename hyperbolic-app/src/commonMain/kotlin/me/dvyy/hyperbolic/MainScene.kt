@@ -51,6 +51,7 @@ fun Scene.hyperbolicGeometryScene() {
 
     val tools = Tools(viewport, construction)
     var drawnState = construction.state
+    var dragOwner: DragOwner? = null
     onUpdate {
         // The font atlas loads on another thread without waking the engine, keep rendering until it's ready
         if (!ui.prepare()) engine.requestRedraw()
@@ -77,9 +78,20 @@ fun Scene.hyperbolicGeometryScene() {
 //                }
             }
 
-            if (ui.interactions.unhandledClick) {
-                tools.update(engine.inputState.leftPressPos)
+            val input = engine.inputState
+            // Decide who handles a left drag once, when the button goes down, so it can't be stolen midway
+            // (e.g. by the cursor passing over a point or a panel)
+            input.leftPressPos?.let { press ->
+                dragOwner = when {
+                    !ui.interactions.unhandledClick -> DragOwner.Gui
+                    tools.onPress(press) -> DragOwner.Tool
+                    else -> DragOwner.Camera
+                }
             }
+            if (dragOwner == DragOwner.Camera || input.isRightClick) viewport.rotate3D(input.frameCursorDelta)
+            if (!input.isLeftClick) dragOwner = null
+            tools.update()
+            if (!ui.interactions.wantsMouse) viewport.zoom(-input.frameScroll.y)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.
             if (!engine.inputState.isLeftClick) construction.commit()
@@ -114,17 +126,13 @@ fun Scene.hyperbolicGeometryScene() {
             if (press.modifiers.primary && press.key == Key.of('z')) {
                 if (press.modifiers.shift) construction.redo() else construction.undo()
             }
-        }
-        onScroll {
-//            if (gui.wantsMouse) return@onScroll
-            viewport.zoom(-cursorScroll.y)
-        }
-        onCursorMove {
-//            if (gui.wantsMouse) return@onCursorMove
-
-            if (isRightClick) {
-                viewport.rotate3D(cursorDelta)
+            if (press.key == Key.Escape) {
+                tools.cancel()
+                construction.deselectAll()
             }
         }
     }
 }
+
+/** What handles the current left-button drag, decided when the button is pressed. */
+private enum class DragOwner { Gui, Tool, Camera }
