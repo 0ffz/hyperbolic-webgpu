@@ -109,3 +109,44 @@ inline fun isometry(shape: HyperbolicShape, definition: (HyperbolicPoint) -> Hyp
     is Triangle -> Triangle(definition(shape.a), definition(shape.b), definition(shape.c))
     is Geodesic -> Geodesic(definition(shape.a), definition(shape.b))
 }
+
+/**
+ * Area in hyperbolic units (curvature -1) for this shape.
+ *
+ * - Circle: integrate the circumference 2π sinh(ρ) over ρ ∈ [0, r], giving 2π(cosh r - 1) = 4π sinh²(r/2).
+ *   For small r this is ≈ πr², and it grows like e^r for large r (vs. πr² in the Euclidean plane).
+ * - Triangle: Gauss-Bonnet, the area is the angle defect π - (α + β + γ). In particular it is always < π,
+ *   with π reached only by an ideal triangle (all vertices at infinity, all angles 0).
+ */
+val HyperbolicShape.area: Double
+    get() = when (this) {
+        is HyperbolicPoint -> 0.0
+        is Geodesic -> 0.0
+        is Circle -> 2 * PI * (cosh(radius) - 1)
+        is Triangle -> PI - (angle(c, a, b) + angle(a, b, c) + angle(b, c, a))
+    }
+
+/**
+ * The (unsigned, in [0, π]) interior angle at [b] between the geodesics ba and bc.
+ *
+ * Works directly on the hyperboloid:
+ * 1. The tangent plane at b is b^⊥ (vectors Lorentz-orthogonal to b), and ∘ restricted to it is positive definite,
+ *    so it measures ordinary angles there.
+ * 2. The geodesic from b to a lies in span(b, a), so its initial direction at b is a projected onto b^⊥.
+ *    Since b ∘ b = -1, that projection is u = a + (a ∘ b) b (check: u ∘ b = a ∘ b - a ∘ b = 0).
+ *    Likewise v = c + (c ∘ b) b.
+ * 3. Then cos θ = (u ∘ v) / (‖u‖ ‖v‖), as in Euclidean space.
+ *
+ * Instead of acos (imprecise near 0 and π) this uses atan2 with sin θ from the Lorentzian cross product:
+ * (u ⊗ v) ∘ (u ⊗ v) = (u ∘ v)² - (u ∘ u)(v ∘ v) = -‖u‖²‖v‖² sin² θ, so |||u ⊗ v||| = ‖u‖ ‖v‖ sin θ.
+ * Both atan2 arguments share the factor ‖u‖ ‖v‖, so u and v never need normalising.
+ *
+ * The Poincaré disk and upper half-plane are conformal, so there this matches the Euclidean angle between the tangent
+ * lines on screen. The hyperboloid view (or a Beltrami-Klein one) isn't conformal, so angles look distorted there.
+ */
+fun angle(a: HyperbolicPoint, b: HyperbolicPoint, c: HyperbolicPoint): Double {
+    val bv = b.toVector()
+    val u = a.toVector() + bv * (a dotL b)
+    val v = c.toVector() + bv * (c dotL b)
+    return atan2((u crossL v).absNormL, u dotL v)
+}

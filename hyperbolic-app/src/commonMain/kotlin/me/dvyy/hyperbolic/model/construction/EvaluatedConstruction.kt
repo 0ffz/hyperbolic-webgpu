@@ -66,6 +66,16 @@ data class EvaluatedConstruction(
                 val b = it[1] as HyperbolicPoint
                 a.distanceTo(b)
             })
+            define("area", constructionFunction(1) {
+                val a = it[0] as HyperbolicShape
+                a.area
+            })
+            define("angle", constructionFunction(3) {
+                val a = it[0] as HyperbolicPoint
+                val b = it[1] as HyperbolicPoint
+                val c = it[2] as HyperbolicPoint
+                angle(a, b, c)
+            })
             define("closest", constructionFunction(2) {
                 val a = it[0] as HyperbolicPoint
                 val b = it[1] as HyperbolicShape

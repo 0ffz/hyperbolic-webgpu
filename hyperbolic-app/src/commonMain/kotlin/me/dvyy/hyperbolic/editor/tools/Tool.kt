@@ -15,7 +15,8 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Reflect(Lucide.MirrorRectangular, "Reflect"),
     Transform(Lucide.Move3D, "Transform"),
     Circle(Lucide.Circle, "Circle points"),
-    Intersect(Lucide.SquaresIntersect, "Intersection");
+    Intersect(Lucide.SquaresIntersect, "Intersection"),
+    Angle(Lucide.Angle, "Angle");
 
     companion object {
         val toolPanel = listOf<Pair<Tool, ObjectList<Tool>>>(
@@ -28,6 +29,7 @@ enum class Tool(val icon: LucideIcon, val label: String) {
 //            Transform to objectListOf(),
             Circle to objectListOf(),
             Intersect to objectListOf(),
+            Angle to objectListOf(),
         )
     }
 }

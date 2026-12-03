@@ -14,12 +14,15 @@ import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
+import me.dvyy.hyperbolic.algebra.Stmt
+import me.dvyy.hyperbolic.algebra.TokenType
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.ui.horizontalDivider
@@ -99,23 +102,35 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                         }
                         spacer(height = 4.dp)
                     }
-                    when (result) {
-                        is CellResult.Value -> when (val value = result.value) {
-                            is LorentzMatrix -> {
-                                row(align = Align.Center) {
-                                    text("[")
-                                    column {
-                                        val mat = value.matrix
-                                        text("${mat[0, 0].toStringDecimal(1)}, ${mat[0, 1].toStringDecimal(1)}, ${mat[0, 2].toStringDecimal(1)}")
-                                        text("${mat[1, 0].toStringDecimal(1)}, ${mat[1, 1].toStringDecimal(1)}, ${mat[1, 2].toStringDecimal(1)}")
-                                        text("${mat[2, 0].toStringDecimal(1)}, ${mat[2, 1].toStringDecimal(1)}, ${mat[2, 2].toStringDecimal(1)}")
+                    fun drawValue(value: Any?) {
+                        row(width = Fill) {
+                            spacer(weight = 1f)
+                            when (value) {
+                                is LorentzMatrix -> {
+                                    row(align = Align.Center) {
+                                        text("[")
+                                        column {
+                                            val mat = value.matrix
+                                            text("${mat[0, 0].toStringDecimal(1)}, ${mat[0, 1].toStringDecimal(1)}, ${mat[0, 2].toStringDecimal(1)}")
+                                            text("${mat[1, 0].toStringDecimal(1)}, ${mat[1, 1].toStringDecimal(1)}, ${mat[1, 2].toStringDecimal(1)}")
+                                            text("${mat[2, 0].toStringDecimal(1)}, ${mat[2, 1].toStringDecimal(1)}, ${mat[2, 2].toStringDecimal(1)}")
+                                        }
+                                        text("]")
                                     }
-                                    text("]")
                                 }
-                            }
 
-                            is Double -> text("= " + result.value.toStringDecimal(1))
-                            else -> text("= " + result.value)
+                                is HyperbolicShape -> {}
+
+                                is Double -> text("= " + value.toStringDecimal(2))
+                                else -> text("= $value")
+                            }
+                            spacer(width = 4.dp)
+                        }
+                    }
+                    when (result) {
+                        is CellResult.Value -> {
+                            val expr = (line.stmt as? Stmt.Expression)?.expression
+                            if (!isValueVisibleInText(expr, result.value)) drawValue(result.value)
                         }
 
                         CellResult.Unit -> {}
@@ -133,6 +148,7 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                                         }, width = Fill)
                                     }
                                 }
+                                if (!isValueVisibleInText(assignment.init, assignment.value)) drawValue(assignment.value)
                             }
                         }
                     }
@@ -147,6 +163,29 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Whether [expr]'s evaluated [value] can already be read off the source text, so showing `= value` would be redundant.
+ *
+ * - Literals, groupings, tuples and negated literals are always visible (`3`, `(1, 2)`, `-0.5`).
+ * - A single top-level call with visible arguments is treated as a constructor (`point(1, 2)`), unless it
+ *   produces a number, in which case it computed something worth showing (`cosh(1)`).
+ * - Anything else (variables, binary ops, nested calls) hides the value behind a computation.
+ */
+private fun isValueVisibleInText(expr: Expr?, value: Any?): Boolean {
+    fun isLiteralLike(e: Expr): Boolean = when (e) {
+        is Expr.Literal -> true
+        is Expr.Grouping -> isLiteralLike(e.expression)
+        is Expr.Tuple -> e.elements.all(::isLiteralLike)
+        is Expr.Unary -> e.operator.type == TokenType.MINUS && isLiteralLike(e.right)
+        else -> false
+    }
+    return when (expr) {
+        null -> false
+        is Expr.Call -> value !is Number && expr.arguments.all(::isLiteralLike)
+        else -> isLiteralLike(expr)
     }
 }
 

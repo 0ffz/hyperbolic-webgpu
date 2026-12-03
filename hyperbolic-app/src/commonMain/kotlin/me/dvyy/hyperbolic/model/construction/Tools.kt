@@ -164,6 +164,14 @@ class Tools(
                 }
             }
         }
+        Tool.Angle -> tool {
+            val a = point()
+            val b = point()
+            val c = point()
+            construction.update {
+                addCells("${nextShapeName()} = angle($a, $b, $c)")
+            }
+        }
 
         else -> null // Move / Point / Transform stay as plain click handlers for now
     }

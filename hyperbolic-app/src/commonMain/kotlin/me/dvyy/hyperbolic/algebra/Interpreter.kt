@@ -5,6 +5,7 @@ import me.dvyy.hyperbolic.algebra.TokenType.*
 import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import kotlin.math.PI
 
 /**
  * Notes:
@@ -13,7 +14,9 @@ import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
  *   See if we can do better after the guide.
  */
 class Interpreter {
-    val globals = Environment()
+    val globals = Environment().apply {
+        define("pi", PI)
+    }
     private var environment = globals
     fun interpretCell(cell: Cell): EvaluatedCell {
         val runtimeIssues = MutableIssues()
