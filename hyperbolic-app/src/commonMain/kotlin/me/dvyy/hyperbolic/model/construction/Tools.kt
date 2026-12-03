@@ -79,10 +79,10 @@ class Tools(
 
         private fun createPointAt(click: Vec2<Px>): DisplayedPrimitive<HyperbolicPoint>? {
             val pt = viewport.pxToHyperbolic(click) ?: return null
-            var name = ' '
-            construction.update { name = incrementPointName(); addCells("$name = $pt") }
+            var name = " "
+            construction.update { name = nextPointName(); addCells("$name = $pt") }
             @Suppress("UNCHECKED_CAST")
-            return construction.get(name.toString()) as? DisplayedPrimitive<HyperbolicPoint> // update() evaluates synchronously
+            return construction.get(name) as? DisplayedPrimitive<HyperbolicPoint> // update() evaluates synchronously
         }
 
     }
@@ -114,33 +114,33 @@ class Tools(
         Tool.Line -> tool {
             val a = pointOrCreate()
             val b = pointOrCreate()
-            construction.update { addCells("${incrementShapeName()} = line($a, $b)") }
+            construction.update { addCells("${nextShapeName()} = line($a, $b)") }
         }
 
         Tool.Triangle -> tool {
             val a = pointOrCreate()
             val b = pointOrCreate()
             val c = pointOrCreate()
-            construction.update { addCells("${incrementShapeName()} = triangle($a, $b, $c)") }
+            construction.update { addCells("${nextShapeName()} = triangle($a, $b, $c)") }
         }
 
         Tool.Midpoint -> tool {
             val a = point()
             val b = point()
-            construction.update { addCells("${incrementPointName()} = midpoint($a, $b)") }
+            construction.update { addCells("${nextShapeName()} = midpoint($a, $b)") }
         }
 
         Tool.Reflect -> tool {
             val first = shape()
             val second = if (first.primitive is Geodesic) shape() else line()
             val (mirror, target) = if (second.primitive is Geodesic) second to first else first to second
-            construction.update { addCells("${incrementPointName()} = reflect($mirror, $target)") }
+            construction.update { addCells("${nextShapeName()} = reflect($mirror, $target)") }
         }
 
         Tool.CircleThroughPoints -> tool {
             val a = pointOrCreate()
             val b = pointOrCreate()
-            construction.update { addCells("${incrementShapeName()} = circle($a, dist($a, $b))") }
+            construction.update { addCells("${nextShapeName()} = circle($a, dist($a, $b))") }
         }
 
         else -> null // Move / Point / Transform stay as plain click handlers for now
@@ -176,7 +176,7 @@ class Tools(
                 Tool.Point -> {
                     val pt = viewport.pxToHyperbolic(click) ?: return@run
                     construction.update {
-                        val name = incrementPointName()
+                        val name = nextPointName()
                         addCells("$name = $pt")
                     }
                 }

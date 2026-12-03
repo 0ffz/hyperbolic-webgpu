@@ -7,6 +7,7 @@ import me.dvyy.engine.core.InputState
 import me.dvyy.engine.helpers.ReusableList
 import me.dvyy.engine.helpers.pop
 import me.dvyy.engine.structs.invoke
+import me.dvyy.engine.ui.components.foundation.DragDrop
 import me.dvyy.engine.ui.drawing.DrawCommand
 import me.dvyy.engine.ui.drawing.DrawScope
 import me.dvyy.engine.ui.interaction.Interactions
@@ -28,6 +29,7 @@ class GUI(
     val drawCommands: ReusableList<DrawCommand> = ReusableList(::DrawCommand)
     val layout = Layout()
     val interactions = Interactions(layout)
+    val dragDrop = DragDrop()
     val drawScope = DrawScope(drawCommands)
     var theme = Themes.dark
     var isFirstRun = true
@@ -53,6 +55,7 @@ class GUI(
             }
         }
         resolve()
+        dragDrop.endFrame(leftHeld = input.isLeftClick)
         interactions.updateState(
             position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
             clicked = input.leftPressPos != null,

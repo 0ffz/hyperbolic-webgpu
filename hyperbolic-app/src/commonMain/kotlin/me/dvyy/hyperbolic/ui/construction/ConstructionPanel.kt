@@ -11,11 +11,13 @@ import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.text.Lucide
 import me.dvyy.engine.ui.text.TextStyle
+import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
 import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
+import me.dvyy.hyperbolic.model.construction.EvaluatedCell
 import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -29,15 +31,19 @@ import kotlin.math.roundToInt
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
 fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
-    text("Construction") //TODO bold/title style
-    viewControls(viewport)
-    row(gap = 4.dp) {
-        button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
-        button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
-            text("${Lucide.Redo} Redo")
+    surface(color = Colors.transparent, padding = 4.dp) {
+        column(gap = 4.dp) {
+//            text("Construction") //TODO bold/title style
+            viewControls(viewport)
+            row(gap = 4.dp) {
+                button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
+                button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
+                    text("${Lucide.Redo} Redo")
+                }
+                button(onClick = { construction.saveToFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.Save} Save") }
+                button(onClick = { construction.loadFromFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.FolderOpen} Load") }
+            }
         }
-        button(onClick = { construction.saveToFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.Save} Save") }
-        button(onClick = { construction.loadFromFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.FolderOpen} Load") }
     }
     //TODO scrollable on overflow
     column {
@@ -48,9 +54,15 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                     row(align = Align.Center, gap = 4.dp) {
                         //TODO want to fill height of row
                         surface(color = theme.surfaceContainerHigh, height = 48.dp, width = 48.dp, cornerRadius = 0f) {
+                            dragSource { cell }
+                            dropTarget<EvaluatedCell> { dropped -> construction.update { move(dropped.cell.id, construction.state.cells.indexOf(cell.cell.id)) } }
+                            val source = interactions.source()
+                            //TODO stay open if any child is focused
+                            if (source.clicked) source.focused = !source.focused //TODO reuse this kind of popup element
                             if (result is CellResult.Assignments && result.assignments.any { it.value is Primitive && it.value !is HyperbolicPoint }) {
                                 box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) {
                                     colorSelector(
+                                        focused = source.focused,
                                         color = line.render.color,
                                         onChangeColor = {
                                             construction.update { updateCell(line.id, render = DisplayOptions(it)) }
@@ -122,7 +134,9 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                 horizontalDivider()
 
             }
-            button(onClick = { construction.update { addCells("") } }) { text("${Lucide.Plus}") }
+            button(onClick = { construction.update { addCells("") } }, 48.dp, 48.dp, colors = theme.iconButton) {
+                box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) { text("${Lucide.Plus}") }
+            }
         }
     }
 }
@@ -138,11 +152,9 @@ private val colors = objectListOf(
     Tailwind.zinc,
 )
 
-private inline fun GUI.colorSelector(color: Color, crossinline onChangeColor: (Color) -> Unit) {
+private inline fun GUI.colorSelector(focused: Boolean, color: Color, crossinline onChangeColor: (Color) -> Unit) {
     surface(color = color, width = 40.dp, height = 40.dp) {
-        val source = interactions.source()
-        if (source.clicked) source.focused = !source.focused //TODO reuse this kind of popup element
-        if (source.focused) popup(inheritConstraints = false) {
+        if (focused) popup(inheritConstraints = false) {
             surface(color = theme.surfaceContainer, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4.dp) {
                 column(gap = 4.dp) {
                     row(gap = 4.dp) {

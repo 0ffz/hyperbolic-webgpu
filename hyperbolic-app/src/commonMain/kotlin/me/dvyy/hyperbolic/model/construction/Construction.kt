@@ -140,6 +140,11 @@ class Construction {
             addCells(*text.toTypedArray())
         }
 
+        /** Moves the cell with [cellId] to [index], so dropping it onto another cell takes that cell's place. */
+        fun move(cellId: Int, index: Int) {
+            state = state.copy(cells = state.cells.move(cellId, index))
+        }
+
         fun updateExpressions(cell: Cell, expressions: List<Pair<Expr, String>>): Cell? {
             val sorted = expressions.sortedBy { it.first.start }
             var shift = 0
@@ -154,16 +159,9 @@ class Construction {
             return updateCell(cell.id, new.toString())
         }
 
-        fun incrementPointName(): Char {
-            state = state.copy(nextPoint = state.nextPoint + 1)
-            return state.nextPoint
-        }
+        fun nextPointName(): String = state.cells.nextPointName()
 
-        fun incrementShapeName(): Char {
-            state = state.copy(nextTriangle = state.nextTriangle + 1)
-            return state.nextTriangle
-        }
-
+        fun nextShapeName(): String = state.cells.nextShapeName()
         /** Removes [cell], cells referencing it are left as is. */
         fun remove(cell: Cell) {
             state = state.copy(cells = state.cells.remove(cell.id))

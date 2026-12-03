@@ -40,7 +40,6 @@ fun Scene.hyperbolicGeometryScene() {
 //                "cir = circle(a, 1)",
 //                "I1, I2 = intersect(l, cir)",
             )
-            state = state.copy(nextPoint = 'C', nextTriangle = 'd')
         }
     }
     val cameraUniforms = gpuResources.uniformBuffer(Camera)

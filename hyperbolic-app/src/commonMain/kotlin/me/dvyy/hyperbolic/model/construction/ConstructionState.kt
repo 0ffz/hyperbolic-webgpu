@@ -7,8 +7,6 @@ package me.dvyy.hyperbolic.model.construction
 data class ConstructionState(
     val cells: CellList = CellList.Empty,
     val nextCellId: Int = 0,
-    val nextPoint: Char = 'A',
-    val nextTriangle: Char = 'a',
 ) {
     /** Cell with the given [Cell.id], or null if there is none. */
     operator fun get(id: Int): Cell? = cells.byId(id)
