@@ -52,6 +52,11 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                 val (line, result, issues) = cell
                 column {
                     row(align = Align.Center, gap = 4.dp) {
+                        val selected = result is CellResult.Assignments &&
+                                result.assignments.any { it.name.lexeme in construction.selectedShapes }
+                        if (selected) drawOver {
+                            rect(Colors.transparent, theme.primary, borderWidth = 2f, cornerRadius = 4f)
+                        }
                         //TODO want to fill height of row
                         surface(color = theme.surfaceContainerHigh, height = 48.dp, width = 48.dp, cornerRadius = 0f) {
                             dragSource { cell }

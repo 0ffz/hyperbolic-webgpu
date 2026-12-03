@@ -131,17 +131,20 @@ class Tools(
         Tool.Midpoint -> tool {
             val a = point()
             val b = point()
-            construction.update { addCells("${nextShapeName()} = midpoint($a, $b)") }
+            construction.update { addCells("${nextPointName()} = midpoint($a, $b)") }
         }
 
         Tool.Reflect -> tool {
             val first = shape()
             val second = if (first.primitive is Geodesic) shape() else line()
             val (mirror, target) = if (second.primitive is Geodesic) second to first else first to second
-            construction.update { addCells("${nextShapeName()} = reflect($mirror, $target)") }
+            construction.update {
+                val name = if (target.primitive is HyperbolicPoint) nextPointName() else nextShapeName()
+                addCells("$name = reflect($mirror, $target)")
+            }
         }
 
-        Tool.CircleThroughPoints -> tool {
+        Tool.Circle -> tool {
             val a = pointOrCreate()
             val b = pointOrCreate()
             construction.update { addCells("${nextShapeName()} = circle($a, dist($a, $b))") }

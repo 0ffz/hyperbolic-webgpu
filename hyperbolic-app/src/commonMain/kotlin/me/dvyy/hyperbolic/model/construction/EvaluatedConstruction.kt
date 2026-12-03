@@ -52,6 +52,7 @@ data class EvaluatedConstruction(
                 val dist = it[0] as Double
                 LorentzMatrix.yAxisTranslation(dist)
             })
+            //TODO when using * operator this doesn't correctly stop drags for a line with a boosted point
             define("mul", constructionFunction(2, { target, index, arguments ->
                 val m = arguments[0] as LorentzMatrix
                 if (index == 1) m.inverse() * target * m else null

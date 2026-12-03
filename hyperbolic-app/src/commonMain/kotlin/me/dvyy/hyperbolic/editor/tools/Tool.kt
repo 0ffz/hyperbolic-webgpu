@@ -14,18 +14,19 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Triangle(Lucide.TriangleRight, "Triangle"),
     Reflect(Lucide.MirrorRectangular, "Reflect"),
     Transform(Lucide.Move3D, "Transform"),
-    CircleThroughPoints(Lucide.Circle, "Circle points"),
+    Circle(Lucide.Circle, "Circle points"),
     Intersect(Lucide.SquaresIntersect, "Intersection");
 
     companion object {
         val toolPanel = listOf<Pair<Tool, ObjectList<Tool>>>(
             Move to objectListOf(),
-            Point to objectListOf(Midpoint),
+            Point to objectListOf(),
+            Midpoint to objectListOf(),
             Line to objectListOf(),
             Triangle to objectListOf(),
             Reflect to objectListOf(),
 //            Transform to objectListOf(),
-            CircleThroughPoints to objectListOf(),
+            Circle to objectListOf(),
             Intersect to objectListOf(),
         )
     }

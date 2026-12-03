@@ -2,13 +2,10 @@ package me.dvyy.engine.ui.components.system
 
 import androidx.compose.ui.unit.IntOffset
 import me.dvyy.engine.core.Key
+import me.dvyy.engine.core.KeyboardEvent
 import me.dvyy.engine.core.insertCodepoint
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.components.foundation.annotatedText
-import me.dvyy.engine.ui.components.foundation.box
-import me.dvyy.engine.ui.components.foundation.column
-import me.dvyy.engine.ui.components.foundation.scrollable
-import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.layout.*
 import me.dvyy.engine.ui.text.AnnotatedString
 import me.dvyy.engine.ui.text.TextHelpers
@@ -37,13 +34,22 @@ inline fun GUI.basicTextField(
         var cursor = FocusedTextFieldState.cursorLocation.coerceIn(0, buffer.length)
         source.onKeyboardEvent { event ->
             if (event.isText) cursor += buffer.insertCodepoint(cursor, event.codepoint)
-            else when (event.key) {
-                Key.Left -> cursor = (cursor - 1).coerceAtLeast(0)
-                Key.Right -> cursor = (cursor + 1).coerceAtMost(buffer.length)
-                Key.Home -> cursor = 0
-                Key.End -> cursor = buffer.length
-                Key.Delete -> if (cursor < buffer.length) buffer.deleteAt(cursor)
-                Key.Backspace -> if (cursor > 0) buffer.deleteAt(--cursor)
+            else when (TextEditAction.of(event)) {
+                TextEditAction.Left -> cursor = (cursor - 1).coerceAtLeast(0)
+                TextEditAction.Right -> cursor = (cursor + 1).coerceAtMost(buffer.length)
+                TextEditAction.WordLeft -> cursor = TextEditAction.previousWordStart(buffer, cursor)
+                TextEditAction.WordRight -> cursor = TextEditAction.nextWordEnd(buffer, cursor)
+                TextEditAction.Home -> cursor = 0
+                TextEditAction.End -> cursor = buffer.length
+                TextEditAction.Delete -> if (cursor < buffer.length) buffer.deleteAt(cursor)
+                TextEditAction.Backspace -> if (cursor > 0) buffer.deleteAt(--cursor)
+                TextEditAction.BackspaceWord -> {
+                    val start = TextEditAction.previousWordStart(buffer, cursor)
+                    buffer.deleteRange(start, cursor)
+                    cursor = start
+                }
+
+                null -> {}
             }
         }
         FocusedTextFieldState.cursorLocation = cursor
@@ -83,6 +89,55 @@ inline fun GUI.basicTextField(
 
 @PublishedApi
 internal const val CURSOR_HALF_WIDTH = 1
+
+/** Editing commands a text field understands, mapped from key presses with each platform's preferred shortcuts. */
+enum class TextEditAction {
+    Left, Right, WordLeft, WordRight, Home, End, Delete, Backspace, BackspaceWord;
+
+    companion object {
+        fun of(event: KeyboardEvent): TextEditAction? {
+            // Word-wise is Ctrl on Windows/Linux and Option (Alt) on macOS. Without OS detection we accept either.
+            // TODO macOS also uses Cmd+Left/Right for Home/End and Cmd+Backspace to delete to the line start
+            val word = event.modifiers.ctrl || event.modifiers.alt
+            return when (event.key) {
+                Key.Left -> if (word) WordLeft else Left
+                Key.Right -> if (word) WordRight else Right
+                Key.Home -> Home
+                Key.End -> End
+                Key.Delete -> Delete
+                Key.Backspace -> if (word) BackspaceWord else Backspace
+                else -> null
+            }
+        }
+
+        /** 0 = whitespace, 1 = word (letters, digits, `_`), 2 = punctuation such as brackets and operators. */
+        private fun charClass(c: Char) = when {
+            c.isWhitespace() -> 0
+            c.isLetterOrDigit() || c == '_' -> 1
+            else -> 2
+        }
+
+        /** Skips whitespace left of [from], then a run of characters of the same class (a word or punctuation). */
+        fun previousWordStart(text: CharSequence, from: Int): Int {
+            var i = from
+            while (i > 0 && text[i - 1].isWhitespace()) i--
+            if (i == 0) return 0
+            val cls = charClass(text[i - 1])
+            while (i > 0 && charClass(text[i - 1]) == cls) i--
+            return i
+        }
+
+        /** Skips whitespace right of [from], then a run of characters of the same class (a word or punctuation). */
+        fun nextWordEnd(text: CharSequence, from: Int): Int {
+            var i = from
+            while (i < text.length && text[i].isWhitespace()) i++
+            if (i == text.length) return i
+            val cls = charClass(text[i])
+            while (i < text.length && charClass(text[i]) == cls) i++
+            return i
+        }
+    }
+}
 
 inline fun GUI.inputSurface(
     width: Length = Wrap,
