@@ -1,7 +1,5 @@
 package me.dvyy.engine.math
 
-import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.sqrt
 
 /**
@@ -84,7 +82,9 @@ infix fun <S : Euclidean> Vec2<S>.dot(other: Vec2<S>): Double = x * other.x + y 
 infix fun <S : Euclidean> Vec2<S>.cross(other: Vec2<S>): Double = x * other.y - y * other.x
 
 val <S : Euclidean> Vec2<S>.lengthSquared: Double get() = this dot this
-val <S : Euclidean> Vec2<S>.length: Double get() = hypot(x, y)
+
+/** Plain sqrt rather than `hypot`: hypot guards against overflow we never hit, and is several times slower on the JVM. */
+val <S : Euclidean> Vec2<S>.length: Double get() = sqrt(lengthSquared)
 fun <S : Euclidean> Vec2<S>.distanceTo(other: Vec2<S>): Double = (this - other).length
 fun <S : Euclidean> Vec2<S>.normalized(): Vec2<S> = this / length
 

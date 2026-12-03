@@ -44,8 +44,12 @@ class ConstructionRenderer(
 
     val geometry get() = Geometry.FromBuffers(6, hyperbolicQuads.size)
 
+    /** Screen-to-hyperbolic conversions shared by every shape's [calculateBoundingQuad] in a frame. */
+    private val screenSamples = ScreenSamples()
+
     fun updateConstructionBuffers() {
         val proj = viewport.projection
+        screenSamples.reset()
         primitiveData.clear()
         hyperbolicQuads.clear()
         hyperbolicQuads.edit { buffer ->
@@ -79,7 +83,7 @@ class ConstructionRenderer(
                     }
 
                     is HyperbolicShape -> {
-                        val bounds = context(viewport) { calculateBoundingQuad(primitive) }
+                        val bounds = context(viewport) { calculateBoundingQuad(primitive, screenSamples) }
                         if (bounds == null) return
                         buffer.append {
                             val strokePx = if (proj == Projection.UpperHalfPlane) 12.0 else 6.0
