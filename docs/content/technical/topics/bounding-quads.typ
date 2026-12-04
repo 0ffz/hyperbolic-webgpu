@@ -1,7 +1,7 @@
 #import "/lib/template.typ": *
 #import "/figures/diagrams.typ"
 
-= Optimally bounding shapes
+= Bounding shapes
 
 We cover how to go from NDC to hyperbolic coordinates in @topic:mapping-pixels, however to actually render on screen we need to output triangles.
 Naively, we could simply pass all of NDC as a quad, this is referred to as a _fullscreen quad_ and would work with our SDF method.

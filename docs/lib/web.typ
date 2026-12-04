@@ -19,13 +19,9 @@
 // The part of the previous page, to restart the heading counter when a new part begins.
 #let current-part = state("web-part", none)
 
-// HTML path of a source file in `part`: "chapters/bg-gpu-rendering.typ" in notes becomes
-// "notes/gpu-rendering.html". The first folder is replaced by the part, deeper folders stay.
-#let page-path(part, file) = {
-  let segments = file.split("/").slice(1)
-  let name = segments.last().replace(regex("^\d+-"), "").replace(".typ", ".html")
-  (part, ..segments.slice(0, -1), name).join("/")
-}
+// HTML path of a source file, mirroring its path under content/:
+// "content/technical/topics/hyperboloid-model.typ" becomes "technical/topics/hyperboloid-model.html".
+#let page-path(file) = file.replace(regex("^content/"), "").replace(regex("(^|/)\d+-"), "$1").replace(regex("\.typ$"), ".html")
 
 // Typst rewrites label links relative to the current page, but plain string hrefs are
 // emitted as-is, so make those relative to `from` by hand.
@@ -91,9 +87,9 @@
 
 // The tab a page belongs to: its part's tab, or the tab it is the overview of. The title
 // page belongs to neither, so it shows the first tab.
-#let page-tab(p) = if p == none { tabs.keys().first() } else if p.part != none { parts.at(p.part).tab } else {
-  p.at("tab", default: tabs.keys().first())
-}
+#let page-tab(p) = if p == none { tabs.keys().first() } else if p.part != none { parts.at(p.part).tab } else if (
+  p.at("tab", default: none) != none
+) { p.tab } else { tabs.keys().first() }
 
 // The tabs under the site title (from summary.typ): one link per tab, pointing at its
 // overview page, with the current page's tab marked. Purely links, no JS: a tab is
@@ -140,13 +136,11 @@
     }
     html.link(rel: "stylesheet", href: href("style.css", path))
   })
-  // The home page has no sidebar: it links to the tabs itself (see index.typ).
-  let home = path == "index.html"
+  // The home page shows the first tab's sidebar (see page-tab).
   html.body(
-    ..if home { (class: "home") },
     {
       page-start(part: part, tab: tab, path: path)
-      if not home { html.nav(class: "sidebar noPrint", sidebar(path)) }
+      html.nav(class: "sidebar noPrint", sidebar(path))
       html.main(class: "sheet", {
         html.header(class: "running-head", {
           html.span(site-title)

@@ -22,10 +22,7 @@
     title: "Topics",
     tab: "users",
     heading-numbering: "1.1",
-    files: (
-      "content/users/topics/applications.typ",
-      "content/users/topics/dragging-shapes.typ",
-    ),
+    files: ("content/users/topics/applications.typ", "content/users/topics/dragging-shapes.typ"),
   ),
   user-ref: (
     title: "Reference guides",
@@ -41,7 +38,7 @@
     ),
   ),
   // How the app renders hyperbolic geometry on the GPU.
-  notes: (
+  topics: (
     title: "Topics",
     tab: "technical",
     heading-numbering: "1.1",
@@ -50,7 +47,7 @@
       "content/technical/topics/hyperboloid-model.typ",
       "content/technical/topics/pixel-coordinates.typ",
       "content/technical/topics/signed-distances.typ",
-      "content/technical/topics/optimal-quads.typ",
+      "content/technical/topics/bounding-quads.typ",
       "content/technical/topics/antialiasing.typ",
       "content/technical/topics/construction/interpreter.typ",
     ),
@@ -68,12 +65,19 @@
       "content/technical/reference/lorentz-transformations.typ",
     ),
   ),
+  howto: (
+    title: "How-to guides",
+    tab: "technical",
+    heading-numbering: "1.1",
+    files: (
+      "content/technical/howto/build-app.typ",
+      "content/technical/howto/profile-shaders.typ",
+    ),
+  ),
   appendix: (
     title: "Appendix",
     tab: "technical",
     heading-numbering: "1.1",
-    files: (
-      "content/technical/appendix/bounding-quad-details.typ",
-    ),
+    files: ("content/technical/appendix/bounding-quad-details.typ",),
   ),
 )

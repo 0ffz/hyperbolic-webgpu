@@ -10,4 +10,5 @@ Much of our adventures here will be centered around efficiently drawing hyperbol
 
 - _Topics_ are theoretical explanations meant for studying. These give background on various topics and introduce concepts needed to understand how this application works internally.
 - _Reference guides_ are technical descriptions of machinery and how to operate it. These are meant to be _referred to_ by those working on the application.
+- _How-to guides_ are directions that guide you through a problem towards a result. These teach you how to do something to get work done, rather than to study.
 - Lastly, the _Appendix_ contains extra details, often proofs which might bog down explanations but are worth being particular about.

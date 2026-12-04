@@ -3,77 +3,84 @@
 
 = The hyperboloid model <topics:hyperboloid>
 
-In @topic:gpu-rendering we set the stage for the gpu shader pipeline. Notably, we get quite a lot of freedom for what data to output in a vertex shader, and so arises the question of which model to use as our underlying coordinate system. In fact, before we go any further we should acknowledge two _completely different_ approaches we could take here:
+In @topic:gpu-rendering we set the stage for the gpu shader pipeline. Notably, we get quite a lot of freedom for what data to output in a vertex shader, so long as we can transform our shapes into triangles with positions in NDC.
+Since we can project between models fairly easily and would like to let users see the same construction in multiple projections, we need to choose a model to use as our underlying coordinate system.
 
-//TODO should this be a separate section instead?
-- We @def:tessellation[tessellate] our shapes on the CPU, then upload an approximation of our hyperbolic shapes as a large list of triangles.
-- We could test per pixel whether it is contained inside our outside our shape.
+We cover some common hyperbolic plane models in @reference:plane-models. For this project we chose the hyperboloid, mostly for the nice language (linear algebra) it gives us for shapes and transformations. The broader space is Lorentzian $n$-space as Ratcliffe calls it in @ratcliffeFoundationsHyperbolicManifolds2006[§3].
+For the rest of this chapter we'll explore why this particular model is useful for us.
 
-This project uses the second approach because it avoids a lot of added complexity on the CPU side, and lets us generalize shape definitions using @topic:sdfs. The main requirement we have here is to be able to correctly map any pixel position to a hyperbolic point in our coordinate system.
-Indeed,
+== The hyperboloid
 
-Thus, we can store vertices in some preferred model, and map to other models via projection in a vertex shader.
-We cover some common hyperbolic plane models in @guide-models, though one in particular turns out to be useful for rendering: the hyperboloid, or a little more broadly, Lorentzian $n$-space as Ratcliffe calls it in @ratcliffeFoundationsHyperbolicManifolds2006[§3].
-For the rest of this chapter we'll explore why this model is useful and use some definitions from Ratcliffe's textbook.
-== Introduction
+Let's get a visual feel for this space: we can think of the hyperbolic plane as a surface in $RR^3$ satisfying, $ {(x, y, t) : t^2 - x^2 - y^2 = 1, quad t > 0}. $
+Lines can be thought of a planes intersecting with this surface, and various projections can be defined with other planes as shown below.
+This definition, however, doesn't give much insight into _why_ these projections work or why lines should be defined in this way at all.
+For the things we'll be implementing, we need a little more machinery!
 
-#definition(
-  name: [@ratcliffeFoundationsHyperbolicManifolds2006[§1]],
-)[
-  The hyperboloid model for the hyperbolic plane is a surface in $RR^3$ satisfying $ {(x, y, t) | t^2 - x^2 - y^2 = 1, quad t > 0}. $
-  A line on the hyperboloid is a branch of a hyperbola obtained by intersecting the model with a Euclidean plane passing through the origin.
-]
 
 #figure(
   diagrams.hyperboloid,
   caption: [The hyperboloid with a line segment projected onto the Poincaré disk using the plane $t=0$ through $(0,0,-1)$],
 )<fig:hyperboloid>
 
-
-This model is useful for a few reasons:
-
-- There are existing software implementations like @alessioRendering3DHyperbolic describing it.
-- The math we do in this space easily extends to higher dimensions, in particular to 3-dimensional space where our transformations become 4x4 matrices, which the GPU can process extremely efficiently.
-- Lorentz matrices let us decompose transformations in this space into a form of translation and rotation, which is both easy to intuit as a user and implement.
-- Hyperbolic shapes like geodesics or circles have nice definitions once we write this space in terms of a special inner product.
-
 == Lorentz $n$-space
 
-Actually, the hyperboloid can be seen as a subset of a larger space with its own inner product. The language for this larger space turns out to be useful for us, as many hyperbolic shapes have nice definitions in terms of this inner product.
-
-#definition(name: [@ratcliffeFoundationsHyperbolicManifolds2006[3.1]])[
+Instead, we start by describing a vector space and equipping it with an inner product:
+#definition(name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[
   We define the Lorentzian inner product $ lorentz(x, y) = x_1y_1 + x_2y_2 + ... - x_n y_n $
   Then Lorentzian $n$-space is the inner product space consisting of the vector space $RR^n$ with this inner product.
 ]
-#remark[Ratcliffe defines this instead with $x_1 y_1$ being negative, however it turns out for us the form above makes it line up more with GPU matrix conventions.]
 
-Notice, we can now redefine our hyperboloid model as points satisfying $||x||^2 = -1$ on this inner product. This generalizes our definitions to higher dimensions but for simplicity we will stick to explicit $(x,y,t)$ coordinates. What Ratcliffe would label $H^2$ we'll call $H^2$.
-
-== Hyperbolic shapes in Lorentz $n$-space
-
-With this inner product, we get some nice definitions for different shapes in our space, as well as parameterizations we discuss below.
-
-
-#todo[Complete section, the main ideas here are that both geodesics and circles are defined in terms of planes intersecting with the hyperboloid, and these planes have nice definitions as inner products with plane normals. This also enables some tricks with cross products in Euclidean space that generalize to hyperbolic space using a Lorentzian cross product definition.]
+This gives us the Lorentzian norm (length) of _x_: $ norm(x) = lorentz(x, x)^(1/2) $
+// #remark[Ratcliffe defines this instead with $x_1 y_1$ being negative, however it turns out for us the form above makes it line up more with GPU matrix conventions.]
 
 #definition(
   name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]],
-)[Two vectors $x, y$ in $RR^(n+1)$ are Lorentz orthonormal iff $||x||^2 = −1$ and $lorentz(x, y) = 0$ and $||y||^2 = 1$.]
+)[
+  Let $ F^n = {x ∈ RR^(n+1) : norm(x)^2 = −1} $
 
-#theorem(
-  name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]],
-)[A function $lambda: RR -> H^n$ is a geodesic iff there are Lorentz orthonormal vectors $x, y$ st. $lambda(t) = cosh(t)x + sinh(t)y$.
+  Then the hyperboloid model $H^n$ is defined as the positive sheet of $F^n$.
 ]
 
-Notably this means any geodesic can be parameterized with a vector on the hyperboloid (namely on the geodesic itself), and a spacelike vector representing the tangent at that point. Knowing the plane normal $n$ for our geodesic, we can choose any point $x$ on the geodesic and $y = x crossL n$ where $crossL$ is the Lorentz cross product to get such a parameterization.
+With these definitions we get pretty familiar vector operations for hyperbolic space that let us cleanly define hyperbolic shapes, transformations, and distances calculations.
+This model is also useful for its proximity to projective geometry, whose ideas are already used in GPU programming (e.g. GPUs natively store three-dimensional coordinates and transforms in four dimensions, dividing by the last $w$ component when projecting to NDC)
 
+// - There are existing software implementations like @alessioRendering3DHyperbolic describing it.
+// - The math we do in this space easily extends to higher dimensions, in particular to 3-dimensional space where our transformations become 4x4 matrices, which the GPU can process extremely efficiently.
 
-== Lorentz transformations
+== Isometries as Lorentz transformations
 
-=== Projecting points
+//TODO fill out this section, mostly Ratcliffe's theorem that isometries <=> Lorentz transformations.
+// Also explain a Lorentz boost briefly, perhaps J=diag(-1,1,1) and determinant definition?
 
-To render a point, we map $f: V_"hyperboloid" -> V_"proj"$ in the vertex shader.
+== Hyperbolic shapes in Lorentz $n$-space
 
-So long as our projection is a plane, the fragment will correctly interpolate, such that $f^(-1)$
-gives us a hyperbolic coordinate for a pixel.
-An example where this isn't the case is the *Hemisphere model*, which projects on the top half of a sphere.
+With this inner product, we get some nice definitions for different shapes in our space which we reference in @reference:hyperbolic-shapes.
+Tying them together is the idea that each shape is really just a plane intersecting with the hyperboloid.
+
+=== Lines
+
+For the Euclidean plane, we can think of lines as a 2-dimensional vector subspace of $RR^3$ intersecting with the plane at $z=1$.
+This is exactly the idea behind _homogeneous coordinates_ from projective geometry, and computer graphics (see also @ref:coord-spaces).
+Likewise, it can be shown that indeed the geodesics of $H^n$ are $2$-dimensional time-like vector subspaces of $RR^(n+1)$ intersected with $H^n$. @ratcliffeFoundationsHyperbolicManifolds2006[§3.2]
+
+//TODO double check if this actually matches Ratcliffe's proof or is separate intuition
+The idea is that a geodesic can be parameterized in terms of orthonormal vectors (namely a point on the geodesic, and the vector tangent to that point), like we can parameterize a line in terms of a point and direction vector. Then, these vectors define exactly the plane we want for our 2-dimensional subspace.
+//
+// #definition(
+//   name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]],
+// )[Two vectors $x, y$ in $RR^(n+1)$ are Lorentz orthonormal iff $norm(x)^2 = −1$ and $lorentz(x, y) = 0$ and $norm(y)^2 = 1$.]
+//
+// #theorem(
+//   name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]],
+// )[A function $lambda: RR -> H^n$ is a geodesic iff there are Lorentz orthonormal vectors $x, y$ st. $lambda(t) = cosh(t)x + sinh(t)y$.
+// ]
+//
+// Notably this means any geodesic can be parameterized with a vector on the hyperboloid (namely on the geodesic itself), and a spacelike vector representing the tangent at that point. Knowing the plane normal $n$ for our geodesic, we can choose any point $x$ on the geodesic and $y = x crossL n$ where $crossL$ is the Lorentz cross product to get such a parameterization.
+
+=== Circles and horocycles
+
+Circles can also be thought of as intersections of (this time affine) planes with $H^n$. @gillespieHyperbolicGeometryConformalMaps[§The Hyperboloid Model] gives a simple intuition in $H^2$ and $RR^3$ for this by nothing that:
+1. Lorentz transformations map affine planes to affine planes
+2. The horizontal plane intersected with $H^2$ gives a circle centered at the origin $(0,0,1)$ since the Lorentz inner product is rotationally symmetric. Its radius is defined by the height of the plane.
+3. A Lorentz boost preserves distances and can move the center point to any other point on $H^2$, so any circle can be defined with an affine plane.
+4. Taking the limit of such a boost to infinity, we get a plane with a time-like normal (visually at a $45^degree$ angle), which is the usual intuition for horocycles as circles with a point at infinity. //TODO be a little bit more precise here
