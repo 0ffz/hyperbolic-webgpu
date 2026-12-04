@@ -3,12 +3,11 @@
 
 = Bounding shapes
 
-We cover how to go from NDC to hyperbolic coordinates in @topic:mapping-pixels, however to actually render on screen we need to output triangles.
+We cover how to go from pixels to hyperbolic coordinates in @topic:mapping-pixels, however to actually render on screen we need to output triangles.
 Naively, we could simply pass all of NDC as a quad, this is referred to as a _fullscreen quad_ and would work with our SDF method.
 However, most shapes do not take up the entire screen, and so we would waste time computing distances for mostly blank pixels.
 
 Instead, we would like to find the _smallest quad_ which fully covers a hyperbolic shape in a given projection.
-
 == Example bounding quads
 
 #example[
@@ -25,7 +24,7 @@ Instead, we would like to find the _smallest quad_ which fully covers a hyperbol
 == Bounding quads for circular shapes
 
 Notice that in both the Poincaré disk and upper-half plane models, line segments and circles look like parts of a euclidean circle.
-#todo[Cite, @needhamVisualDifferentialGeometry2021 might have decent reference for this in at least upper-half plane]
+// TODO Cite, @needhamVisualDifferentialGeometry2021 might have decent reference for this in at least upper-half plane
 Thus, finding a bounding quad for these shapes just requires bounding arcs of a circle.
 
 These can always be found knowing the arc endpoints and circle extrema (see @proof:extrema-give-optimal-quads):

@@ -48,7 +48,7 @@
       "content/technical/topics/pixel-coordinates.typ",
       "content/technical/topics/signed-distances.typ",
       "content/technical/topics/bounding-quads.typ",
-      "content/technical/topics/antialiasing.typ",
+      // "content/technical/topics/antialiasing.typ",
       "content/technical/topics/construction/interpreter.typ",
     ),
   ),

@@ -39,7 +39,8 @@ The intersection of a plane passing through origin with the hyperboloid, with a 
 
 == Circle
 
-*Representation:* #todo[Pretty sure this is intersection of a plane with timelike normal and some offset, verify and find some place to cite for this]
+*Representation:* TODO
+// TODO Pretty sure this is intersection of a plane with timelike normal and some offset, verify and find some place to cite for this
 
 Represented as center $C in H^2$ and radius $r in RR$.
 

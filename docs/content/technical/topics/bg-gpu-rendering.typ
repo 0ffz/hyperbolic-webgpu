@@ -7,15 +7,15 @@
 
 This application makes heavy use of GPU shaders for rendering hyperbolic shapes in real-time. We can calculate the signed distance to a hyperbolic shape at any pixel and use this information to draw the shape when we're inside it. We explain how to derive such SDFs in @topic:sdfs, but to do this efficiently for each pixel _every frame_, we need to use the GPU.
 
-#definition[A *vertex* is a list of properties in $RR^n$.]
+#definition[A _vertex_ is a list of properties in $RR^n$.]
 #example[Let $V_a$ have $("color" in RR^4, "position" in RR^2)$.]
 
 #definition[
-  A *vertex shader* is a function $f: V_a -> V_b$ that maps a vertex to another vertex.
+  A _vertex shader_ is a function $f: V_a -> V_b$ that maps a vertex to another vertex.
 ]
 
 #definition[
-  A *fragment shader* is a function $f: V -> RR^4$ that outputs a color at a vertex.
+  A _fragment shader_ is a function $f: V -> RR^4$ that outputs a color at a vertex.
 ]
 
 == Interpolation

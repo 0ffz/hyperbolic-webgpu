@@ -570,11 +570,34 @@
         &.definition {
             border-left-color: var(--link);
             background-color: color-mix(in srgb, var(--link) 5%, transparent);;
+
+            .env-label {
+                color: var(--link);
+                font-style: normal;
+                font-weight: 600;
+            }
         }
 
         &.example {
             border-left-color: var(--hyp-green);
             background-color: color-mix(in srgb, var(--hyp-green) 5%, transparent);;
+
+            .env-label {
+                color: var(--hyp-green);
+                font-style: normal;
+                font-weight: 600;
+            }
+        }
+
+        &.future {
+            border-left-color: var(--link);
+            background-color: color-mix(in srgb, var(--link) 12%, transparent);
+
+            .env-label {
+                color: var(--link);
+                font-style: normal;
+                font-weight: 600;
+            }
         }
 
         .env-label {
@@ -590,10 +613,6 @@
         }
     }
 
-    .todo {
-        color: var(--link);
-        background: color-mix(var(--link) 12%, transparent);
-    }
 }
 
 @layer utilities {

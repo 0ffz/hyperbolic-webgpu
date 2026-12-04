@@ -7,7 +7,7 @@ import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.Align
-import me.dvyy.engine.ui.components.foundation.column
+import me.dvyy.engine.ui.components.foundation.box
 import me.dvyy.engine.ui.components.foundation.spacer
 import me.dvyy.engine.ui.components.foundation.surface
 import me.dvyy.engine.ui.layout.Fill
@@ -68,7 +68,7 @@ fun Scene.hyperbolicGeometryScene() {
                 }
                 // Bottom toolbar
                 // TODO box layout to place this more nicely
-                column(width = Fill, align = Align.Center) {
+                box(width = Fill, height = Fill, alignY = Align.End, alignX = Align.Center) {
                     spacer(weight = 1f)
                     toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
                     spacer(height = 4.dp)

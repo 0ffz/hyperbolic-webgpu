@@ -15,7 +15,7 @@ Our vector, matrix, and other primitives take this as a generic parameter purely
 
 === Normalized Device Coordinates
 
-#todo[Explain difference between clip space and NDC, might be best to rename this usage internally]
+// TODO Explain difference between clip space and NDC, might be best to rename this usage internally
 
 The exact details differ between graphics APIs but WebGPU uses $(-1, -1, 0)$ as the close bottom left corner of the cube, $(1, 1, 1)$ as the far top-right corner.
 

@@ -8,11 +8,11 @@ For users with an AMD GPU on Linux:
 
 - Install #link("https://gpuopen.com/rgp/#downloads")[Radeon GPU Profiler]
 - Collect profile data by running the app with the following environment variables:
-  ```shell
+  ```bash
   HYPERBOLIC_CONTINUOUS=1 MESA_VK_TRACE=rgp MESA_VK_TRACE_TRIGGER=/tmp/rgp_trigger ./gradlew :application:runJvm
   ```
 - Set up the scene as needed then collect the current frame's data with the following in another shell:
-  ```shell
+  ```bash
   touch /tmp/rgp_trigger
   ```
   - Note: Make sure your application is fullscreen to get a more accurate representation of render times

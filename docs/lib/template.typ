@@ -5,7 +5,7 @@
 //   #example[...]      "ex"
 //   #remark[...]       "idea" (beautiframe has no #idea; map to the nearest environment it provides)
 //   #point[...]        "—"  followed by a sentence (title-like dashes become headings instead)
-//   #todo[...]         inline "check this" marker, collected in #open-questions()
+//   #todo[...]         "check this" / future plans, framed like a remark, collected in #open-questions()
 
 #import "@preview/beautiframe:0.4.6" as bf
 #import "math.typ": *
@@ -244,19 +244,13 @@
   block(above: 0.8em, below: 0.8em, labelled("—", body))
 }
 
-// Inline marker for something still to verify. Every #todo is listed by #open-questions().
-#let todo(body) = context if target() == "html" {
-  html.elem("span", attrs: (class: "todo"), [*TODO:* #body])
-  [#metadata(body)<todo>]
-} else {
-  box(
-    fill: accent.lighten(85%),
-    inset: (x: 3pt, y: 1pt),
-    outset: (y: 2pt),
-    radius: 2pt,
-    text(fill: accent, size: 0.9em)[*TODO:* #body],
-  )
-  [#metadata(body)<todo>]
+// Something still to verify or plan, framed like the other environments ("Todo") and
+// unnumbered. Every #todo is listed by #open-questions(). It's a block, so put it after the
+// sentence it's about rather than inside it.
+#let todo-env = env("future plans", bf.new-env("Future plans", base: "remark", numbered: false, color: accent))
+#let todo(..args) = {
+  [#metadata(args.pos().last())<todo>]
+  todo-env(..args)
 }
 
 #let open-questions() = context {

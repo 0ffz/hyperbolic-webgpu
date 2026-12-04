@@ -12,13 +12,13 @@
 #proof[
   Let $ell$ be the arc and $(x,y) in ell$ be a point on it.
   We want to show such point is always contained in the bounding quad, and that any smaller quad would necessarily exclude some point on $ell$.
-
-  #todo[Write out, first half is fairly trivial, the latter seems less obvious, perhaps an easier way to reframe what we want?]
+  TODO
+  //TODO Write out, first half is fairly trivial, the latter seems less obvious, perhaps an easier way to reframe what we want?
 ]
 
 == Finding circle centers for lines <appendix:circle-centers-for-lines>
 
-#todo[Earlier draft, rewrite]
+//TODO Earlier draft, rewrite
 
 #grid(
   columns: (auto, 1fr),
@@ -72,6 +72,6 @@ Note the singularity at $x_A = x_B$, where we must draw a vertical line instead.
 
 Recall that in the Poincare disk, our line segment from $A$ to $B$ is an arc of a circle with center
 $P$ and radius $r$, which meets the unit circle at right angles:
-#todo[Write out explanation here, I've got a #link("https://www.desmos.com/3d/3fzofd3cpj")[*Desmos construction*] I built for this earlier that I need to review :')]
+// Write out explanation here, I've got a #link("https://www.desmos.com/3d/3fzofd3cpj")[*Desmos construction*] I built for this earlier that I need to review :')
 
 #figure(diagrams.arc-extremes)<fig:arc-extremes-draft>

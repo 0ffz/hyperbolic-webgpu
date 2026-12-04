@@ -12,33 +12,33 @@ In @topics:hyperboloid, I argued that Lorentz-$n$ space gives us a good language
 
 This project uses the second approach mostly for technical reasons, though as an added benefit it generalizes to any hyperbolic plane model, and any shape for which we can calculate a signed distance field (which we'll introduce in @topic:sdfs). The main requirement we have here is to be able to correctly map any pixel position to a point in $H^2$.
 
-// We can consider the hyperboloid as an object in $RR^3$, i.e. we map $(x,y,t)$ coordinates directly to points in $RR^3$, this gives a sort of "canonical" embedding of the plane in Euclidean space. A #link("https://en.wikipedia.org/wiki/Hilbert's_theorem_(differential_geometry)")[theorem] from Hilbert tells us it's impossible to represent distances faithfully for the full hyperbolic plane, so indeed the surface distorts shapes as they move away from the origin.
-// #todo[I think reframe this as we always shoot out a ray and support each model]
-
 We'll be working in a lot of different spaces and projecting between them throughout this page. The next section gives a quick introduction, with more visuals in @ref:coord-spaces for reference.
 
-== Flat models
+== Types of models
 
-Models like the Poincare disk or upper-half plane are flat //TODO saying they're conformal more correct? Some special type of projection? Look up terms for this
+Similar to the problem of representing a sphere on a two-dimensional plane, a #link("https://en.wikipedia.org/wiki/Hilbert's_theorem_(differential_geometry)")[theorem] from Hilbert tells us it's impossible to represent distances faithfully for the full hyperbolic plane even in $RR^3$.
+Differential geometry gives us a language to talk about the different ways we can represent the $H^2$ and their tradeoffs. For the models we want to support, the main issue is that some are 2-dimensional charts while others are 3-dimensional embeddings.
+
+By 2-dimensional charts we mean a bijection $phi: H^2 -> U$, where $U subset.eq RR^2$ is open. These include the Poincare disk and upper half plane models.
+Here, it's fairly intuitive to use the bijection directly on pixels with $phi^(-1)$ giving points in $H^2$.
+
+To generalize these to our 3-dimensional embeddings like the hyperboloid or hemisphere models, we notice that we have a similar bijection, just with $RR^3$ space. Thus, we only have one added step: that for each pixel we must first find its _world position_ in $RR^3$ where it intersects with the surface, then map it to $H^2$. This also generalizes to charts if we just consider their world position as having $z=0$
 
 == Pixels as camera rays
 
-Complicating matters further, the hyperboloid model used by this application allows users to move the camera in 3D Euclidean space, while other projections are 2D.
-
-Given a Hyperbolic point, what is its 3D world coordinate, and given a ray extending from the camera, where does that ray intersect with our 3D embedding.
-
-It's fairly simple to calculate such a ray extending from an arbitrary pixel on screen using our 4x4 camera matrix. Write it as $r(t) = p + t d$ for a position vector $p$ and direction vector $d$.
+To find world coordinates for pixels, we cast a ray $r: RR -> RR^3$ out from the camera, then find intersections with our surface for this ray.
+It's fairly simple to calculate such a ray extending from an arbitrary pixel on screen using our 4x4 camera matrix. Write it as $ r(t) = p + t d $ for a position vector $p in RR^3$ and direction vector $d in RR^3$.
+//TODO add a diagram showing NDC box with a ray from z = 0 to z = 1 being mapped back to world space?
 
 Then we are looking for $t$ such that $r(t)$ lands on our 3D surface. Note that sometimes this may have multiple solutions or none if our ray never intersects our surface.
 
-== Finding ray intersections
+=== Finding ray intersections
 
 #example(name: [Intersection with the hyperboloid])[
-  We just want $lorentz(p + t d, p + t d) = -1$, by definition of the hyperboloid.
+  We just want $lorentz(p + t d, p + t d) = -1$, by definition of the hyperboloid. Expand to:
+  $ lorentz(d, d)t^2+2 lorentz(p, d)t + lorentz(p, p) + 1 = 0 $
 
-  Expand to $lorentz(d, d)t^2+2 lorentz(p, d)t + lorentz(p, p) + 1 = 0$
-
-  Solve for $t$. We also do additional checks to make sure $r(t)$'s $z$ component is indeed above 0 and that only the closer solution $t$ is returned.
+  Solve for $t$ as a quadratic. We also do additional checks to make sure $r(t)$ has $z$ component above 0 and that only the closer solution $t$ is returned.
 ]
 
 == Putting it together

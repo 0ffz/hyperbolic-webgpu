@@ -3,7 +3,7 @@
 
 = The hyperboloid model <topics:hyperboloid>
 
-In @topic:gpu-rendering we set the stage for the gpu shader pipeline. Notably, we get quite a lot of freedom for what data to output in a vertex shader, so long as we can transform our shapes into triangles with positions in NDC.
+In @topic:gpu-rendering we set the stage for the GPU shader pipeline. Notably, we get quite a lot of freedom for what data to output in a vertex shader, so long as we can transform our shapes into triangles with positions in NDC.
 Since we can project between models fairly easily and would like to let users see the same construction in multiple projections, we need to choose a model to use as our underlying coordinate system.
 
 We cover some common hyperbolic plane models in @reference:plane-models. For this project we chose the hyperboloid, mostly for the nice language (linear algebra) it gives us for shapes and transformations. The broader space is Lorentzian $n$-space as Ratcliffe calls it in @ratcliffeFoundationsHyperbolicManifolds2006[§3].
@@ -26,7 +26,7 @@ For the things we'll be implementing, we need a little more machinery!
 
 Instead, we start by describing a vector space and equipping it with an inner product:
 #definition(name: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[
-  We define the Lorentzian inner product $ lorentz(x, y) = x_1y_1 + x_2y_2 + ... - x_n y_n $
+  We define the _Lorentzian inner product_ $ lorentz(x, y) = x_1y_1 + x_2y_2 + ... - x_n y_n $
   Then Lorentzian $n$-space is the inner product space consisting of the vector space $RR^n$ with this inner product.
 ]
 
@@ -38,7 +38,7 @@ This gives us the Lorentzian norm (length) of _x_: $ norm(x) = lorentz(x, x)^(1/
 )[
   Let $ F^n = {x ∈ RR^(n+1) : norm(x)^2 = −1} $
 
-  Then the hyperboloid model $H^n$ is defined as the positive sheet of $F^n$.
+  Then the _hyperboloid model_ $H^n$ is defined as the positive sheet of $F^n$.
 ]
 
 With these definitions we get pretty familiar vector operations for hyperbolic space that let us cleanly define hyperbolic shapes, transformations, and distances calculations.

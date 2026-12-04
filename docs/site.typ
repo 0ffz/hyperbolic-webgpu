@@ -28,7 +28,7 @@
 }
 
 #web-page("notes/open-questions.html", "appendix")[
-  #heading(numbering: none)[TODOs]
+  #heading(numbering: none)[Future plans]
   #open-questions()
 ]
 
