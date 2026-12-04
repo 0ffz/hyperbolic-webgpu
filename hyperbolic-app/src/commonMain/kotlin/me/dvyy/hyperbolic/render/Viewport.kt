@@ -2,6 +2,7 @@ package me.dvyy.hyperbolic.render
 
 import me.dvyy.engine.core.resources.Size
 import me.dvyy.engine.math.*
+import me.dvyy.hyperbolic.model.geometry.FlatProjection
 import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.geometry.Ray3
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
@@ -36,7 +37,7 @@ class Viewport {
     /** Size of [px] pixels along each screen axis, as a delta in [NDC]. Differs per axis unless the window is square. */
     fun pxToNdcSize(px: Double) = Vec2<NDC>(2 * px / width, 2 * px / height)
 
-    val projections = listOf(Projection.PoincareDisk, Projection.UpperHalfPlane, Projection.Hyperboloid)
+    val projections = listOf(Projection.PoincareDisk, Projection.UpperHalfPlane, Projection.Klein, Projection.Gans, Projection.Band, Projection.Hyperboloid, Projection.Hemisphere)
     val projectionNames = projections.map { it.name }
 
     fun setProjection(projection: Projection) {
@@ -46,18 +47,22 @@ class Viewport {
     fun update(windowSize: Size.Fixed) {
         width = windowSize.width.toDouble()
         height = windowSize.height.toDouble()
-        when (projection) {
-            Projection.Hyperboloid -> {
-                projectionMatrix = Mat4.perspective(fovY = 70.0 * PI / 180, aspect = aspect, near = 0.1, far = 100.0)
-                val target = Vec3<World>(0.0, 0.0, 1.5)
+        when (val projection = projection) {
+            Projection.Hyperboloid, Projection.Hemisphere -> {
+                projectionMatrix = Mat4.perspective(fovY = 70.0 * PI / 180, aspect = aspect, near = 0.01, far = 100.0)
+                // Both orbit the same camera, the hemisphere is just smaller (radius 1 vs. the hyperboloid drawn up to t = 4)
+                val isHemisphere = projection == Projection.Hemisphere
+                val target = Vec3<World>(0.0, 0.0, if (isHemisphere) 0.3 else 1.5)
+                val dist = if (isHemisphere) dist * 0.4 else dist
                 val eye = target + Vec3(dist * sin(pitch) * cos(yaw), dist * sin(pitch) * sin(yaw), dist * cos(pitch))
                 viewMatrix = Mat4.lookAt(eye, target, up = Vec3(0.0, 0.0, 1.0))
             }
 
-            else -> {
+            is FlatProjection -> {
                 // Flat models have no camera, but panning the chart is a view transform, so it lives here rather than in the projection
                 val offset = if (projection == Projection.UpperHalfPlane) -1.0 else 0.0
-                viewMatrix = Mat4.identityBetween<World, View>() * Mat4.translation(0.0, offset, 0.0)
+                val scale = 1.0 / projection.chartExtent
+                viewMatrix = Mat4.identityBetween<World, View>() * Mat4.scale(scale, scale, 1.0) * Mat4.translation(0.0, offset, 0.0)
                 projectionMatrix = aspectCorrection()
             }
         }

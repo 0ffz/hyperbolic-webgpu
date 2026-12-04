@@ -150,6 +150,10 @@ enum ProjectionType : uint {
     PoincareDisk = 0,
     UpperHalfPlane = 1,
     Hyperboloid = 2,
+    Klein = 3,
+    Gans = 4,
+    Hemisphere = 5,
+    Band = 6,
 };
 
 Projection getProjection(ProjectionType projectionType) {
@@ -160,6 +164,14 @@ Projection getProjection(ProjectionType projectionType) {
         return PoincareDiskProjection();
     case ProjectionType.Hyperboloid:
         return HyperboloidProjection();
+    case ProjectionType.Klein:
+        return KleinProjection();
+    case ProjectionType.Gans:
+        return GansProjection();
+    case ProjectionType.Band:
+        return BandProjection();
+    case ProjectionType.Hemisphere:
+        return HemisphereProjection();
     default:
         return PoincareDiskProjection();
     }
@@ -209,8 +221,10 @@ float4 fragmentMain(VertexOutput input) : SV_Target {
         discard;
     } else if (input.type == ElementType.Background) {
         var pt = p.position;
-        float3 normal = normalize(float3(pt.x, pt.y, -pt.z));
-        bool shaded = material.projection == ProjectionType.Hyperboloid;
+        // Surface normals: the hyperboloid's gradient of x² + y² - t², or for the hemisphere its world position (x, y, 1) / t
+        bool hemisphere = material.projection == ProjectionType.Hemisphere;
+        float3 normal = normalize(hemisphere ? float3(pt.x, pt.y, 1) : float3(pt.x, pt.y, -pt.z));
+        bool shaded = material.projection == ProjectionType.Hyperboloid || hemisphere;
         float aligned = shaded ? pow(dot(normal, normalize(camera.raycast(float2(0, 0)).dir)), 2) : 1;
         return lerp(borderColor, fillColor, aligned);
     }

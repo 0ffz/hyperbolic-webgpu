@@ -100,7 +100,11 @@ fun Scene.hyperbolicGeometryScene() {
                 projection = when (viewport.projection) {
                     Projection.PoincareDisk -> ProjectionType.PoincareDisk
                     Projection.UpperHalfPlane -> ProjectionType.UpperHalfPlane
+                    Projection.Klein -> ProjectionType.Klein
+                    Projection.Gans -> ProjectionType.Gans
+                    Projection.Band -> ProjectionType.Band
                     Projection.Hyperboloid -> ProjectionType.Hyperboloid
+                    Projection.Hemisphere -> ProjectionType.Hemisphere
                 }.id
             }
             // Request redraw when construction state changes

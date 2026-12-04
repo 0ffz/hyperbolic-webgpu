@@ -147,12 +147,13 @@ private fun latticeToNdc(i: Int, j: Int) = Vec2<NDC>(-1.0 + 2.0 * i / LATTICE_SI
  * Hyperbolic distance from [center] to a [corner] of the tile. The largest of these covers the tile.
  *
  * Why the corners are enough in flat projections: hyperbolic balls are Euclidean disks in both the Poincaré disk
- * and the upper half plane, so they are convex on the chart. The camera maps the chart to the screen with a
+ * and the upper half plane, and ellipses in Klein and Gans (a plane section of the hyperboloid, projected centrally
+ * or orthographically), so they are convex on the chart. The camera maps the chart to the screen with a
  * homography, which sends the tile to a convex quadrilateral: the convex hull of its corners. A convex ball holding
  * all four corners therefore holds the whole tile.
  *
  * Shortcuts, so this is not always conservative:
- * - On the hyperboloid, the tile's preimage is a patch of a curved surface, not the hull of its corners, so the ball
+ * - On the hyperboloid and hemisphere, the tile's preimage is a patch of a curved surface, not the hull of its corners, so the ball
  *   can miss a little of it. Strokes/anti-aliasing padding added by the caller hide this in practice.
  * - Corners that miss the model (null from [toHyperbolic]) are dropped, so at the smallest tile size, tiles straddling
  *   the edge of the model only account for the part we did hit (see `trustRho` in [cover]).

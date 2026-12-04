@@ -91,6 +91,39 @@ struct UpperHalfPlaneProjection : FlatProjection {
     }
 }
 
+// Central projection from the origin onto t = 1, geodesics are straight chords
+struct KleinProjection : FlatProjection {
+    bool contains(float2 uv) { return dot(uv, uv) < 1; }
+    HyperbolicPoint invProject(float2 uv) {
+        static const float MAX_A = 1.0 - 1e-4;
+        var A = dot(uv, uv);
+        if (A > MAX_A) { uv *= sqrt(MAX_A / A); A = MAX_A; }
+        // (u, v, 1) has Lorentz norm A - 1, rescale it onto the hyperboloid
+        return HyperbolicPoint(float3(uv, 1.0) / sqrt(1.0 - A));
+    }
+    float2 project(HyperbolicPoint point) { return point.position.xy / point.position.z; }
+}
+
+// Orthographic projection onto t = 0 (drop t), covers the whole plane
+struct GansProjection : FlatProjection {
+    bool contains(float2 uv) { return true; }
+    HyperbolicPoint invProject(float2 uv) { return HyperbolicPoint(liftToHyperboloid(float3(uv, 0))); }
+    float2 project(HyperbolicPoint point) { return point.position.xy; }
+}
+
+// Strip |v| < pi/2, the disk under 2 atanh(w). Composed with the disk's inverse: (u, v) -> (sinh u, sin v, cosh u) / cos v
+struct BandProjection : FlatProjection {
+    bool contains(float2 uv) { return abs(uv.y) < 1.5707963; }
+    HyperbolicPoint invProject(float2 uv) {
+        float v = clamp(uv.y, -1.5706963, 1.5706963); // cos v >= 1e-4, like the disk's clamp
+        return HyperbolicPoint(float3(sinh(uv.x), sin(v), cosh(uv.x)) / cos(v));
+    }
+    float2 project(HyperbolicPoint point) {
+        var p = point.position;
+        return float2(asinh(p.x / sqrt(1.0 + p.y * p.y)), atan(p.y));
+    }
+}
+
 static const float hyperboloidTopCutoff = 4;
 
 struct HyperboloidProjection : Projection {
@@ -128,6 +161,35 @@ struct HyperboloidProjection : Projection {
         return true;
     }
 }
+
+// Unit upper hemisphere, a hyperboloid point (x, y, t) sits at (x, y, 1) / t
+struct HemisphereProjection : Projection {
+    bool intersect(Ray ray, out HyperbolicPoint point) {
+        var p = ray.pos;
+        var d = ray.dir;
+        float a = dot(d, d);
+        float b = dot(p, d);
+        float c = dot(p, p) - 1.0;
+        float disc = b * b - a * c;
+        if (disc < 0) {
+            // Misses still return a nearby point for ddx/ddy: the point on the ray closest to the centre, pushed onto
+            // the sphere. At the silhouette this is exactly the tangent point, so it's continuous across the edge.
+            point = fromHemisphere(normalize(p + max(-b / a, 0.0) * d));
+            return false;
+        }
+        float sqrtD = sqrt(disc);
+        float t1 = (-b - sqrtD) / a;
+        float t2 = (-b + sqrtD) / a;
+        bool v1 = t1 > 0 && p.z + t1 * d.z >= 0;
+        bool v2 = t2 > 0 && p.z + t2 * d.z >= 0;
+        float t = v1 ? t1 : (v2 ? t2 : max(t1, 0.0));
+        point = fromHemisphere(p + t * d);
+        return v1 || v2;
+    }
+}
+
+// Inverse of (x, y, t) -> (x, y, 1) / t. Clamping the height keeps points below the rim finite (t <= 1e4).
+HyperbolicPoint fromHemisphere(float3 h) { return HyperbolicPoint(float3(h.xy, 1.0) / max(h.z, 1e-4)); }
 
 bool inRange(float x, float a, float b) { return x >= min(a, b) && x <= max(a, b); }
 
