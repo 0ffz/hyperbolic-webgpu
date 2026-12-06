@@ -22,8 +22,8 @@
 //
 // To add a figure: copy `plane-cut` below, keep the helpers, and change the scene.
 #import "@preview/cetz:0.5.2": canvas, draw
-#import "@preview/larnt:0.1.0" as la;
 #import "/lib/template.typ": accent, hyp-green, hyp-red, lorentz
+#import "/figures/prerendered.typ": prerendered
 
 // ---- Maths ---------------------------------------------------------------------------
 
@@ -224,7 +224,7 @@
 
 // The plane through O, A and B cuts the sheet in the geodesic through A and B; projecting
 // through (0, 0, -1) maps it to a circular arc in the Poincaré disk.
-#let plane-cut = canvas(length: 1.4cm, {
+#let plane-cut() = canvas(length: 1.4cm, {
   import draw: *
   let R = 2 // rim of the sheet
   let A = lift(-0.3, -0.75)
@@ -425,14 +425,6 @@
   }
 })
 
-#let (min, max) = ((-3., -3., -4.), (3., 3., 2.))
-#let test-render = image(la.render(
-  eye: (3., 0., 3.),
-  center: (1.1, 0., 0.),
-  step: 0.01,
-  la.func((x, y) => x * x + y * y, min, max, texture: "Swirl", n: 201, step: 0.1),
-))
-
 // The upper half of the light cone <X, X> = 0 (after Ratcliffe's Figure 3.1.1) with the
 // hyperboloid <X, X> = -1 inside it. Inside the cone <X, X> < 0 (time-like), outside
 // <X, X> > 0 (space-like), and on it <X, X> = 0 (light-like).
@@ -441,7 +433,7 @@
 // stay a line drawing. Its silhouettes are the generators where the surface normal
 // (cos φ, sin φ, -1) is perpendicular to the view direction
 // v = (cos e cos a, cos e sin a, sin e), i.e. cos(φ - a) = tan(e).
-#let light-cone(azimuth: -60deg, elevation: 15deg) = canvas(length: 1.25cm, {
+#let light-cone-src(azimuth: -60deg, elevation: 15deg) = canvas(length: 1.25cm, {
   let (ca, sa, ce, se) = (calc.cos(azimuth), calc.sin(azimuth), calc.cos(elevation), calc.sin(elevation))
   let toward = (ce * ca, ce * sa, se)
   let right = (-sa, ca, 0)
@@ -512,6 +504,9 @@
   content((2.0, 0.35), label[*space-like* \ $lorentz(X, X) > 0$], anchor: "west")
 })
 
+// Pre-rendered (figures/render.typ); `light-cone-src` draws it.
+#let light-cone() = prerendered("light-cone")
+
 // A line from a point and a direction, in the plane and on the hyperboloid (redrawn from the
 // last page of the notebook). In both, P (blue) is a point on the line and v (green) its
 // direction / tangent at P. Copying v to the origin shows that P and v span the plane
@@ -534,7 +529,7 @@
   circle(V(P), radius: 0.035, fill: black, stroke: none)
 }
 
-#let line-span-euclidean = canvas(length: 1.3cm, {
+#let line-span-euclidean() = canvas(length: 1.3cm, {
   import draw: circle, content, line
   let n = line-span-n
   let (a, b, c) = n
@@ -571,7 +566,7 @@
   })
 })
 
-#let line-span-hyperboloid = canvas(length: 1.3cm, {
+#let line-span-hyperboloid() = canvas(length: 1.3cm, {
   import draw: circle, content, line
   let n = line-span-n
   let (e1, e2) = basis(n)
@@ -600,7 +595,7 @@
   columns: 2,
   column-gutter: 1.5em,
   align: bottom,
-  line-span-euclidean, line-span-hyperboloid,
+  prerendered("line-span-euclidean"), prerendered("line-span-hyperboloid"),
 )
 
 // Circles and horocycles as affine planes cutting the sheet (redrawn from hyperboloid.svgz,
@@ -656,5 +651,8 @@
   columns: 3,
   column-gutter: 1em,
   align: bottom,
-  boosted-circle(0, 0.9), boosted-circle(-0.6, 0.7), horocycle(1.4),
+  ..range(1, 4).map(i => prerendered("circles-" + str(i))),
 )
+
+// The panels of `circles`, rendered by figures/render.typ.
+#let circles-panels = (() => boosted-circle(0, 0.9), () => boosted-circle(-0.6, 0.7), () => horocycle(1.4))

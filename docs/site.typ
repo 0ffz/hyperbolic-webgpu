@@ -4,6 +4,7 @@
 // Watch:   typst watch --features html,bundle site.typ site/ --format bundle
 
 #import "lib/web.typ": *
+#import "figures/render.typ": figures as prerendered-figures
 
 #show: base
 
@@ -48,4 +49,10 @@
   "JetBrainsMono-Italic-VariableFont_wght.woff2",
 ) {
   asset("fonts/" + font, read("assets/fonts/" + font, encoding: none))
+}
+
+// Pre-rendered figures (figures/render.typ), linked from the pages rather than inlined.
+#for name in prerendered-figures.keys() {
+  let path = "figures/svg/" + name + ".svg"
+  asset(path, read(path, encoding: none))
 }

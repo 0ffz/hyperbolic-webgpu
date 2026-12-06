@@ -95,8 +95,21 @@
   show grid: it => if target() == "html" { html-grid(it) } else { it }
   show figure.where(kind: image): it => if target() == "html" {
     // HTML export: raster images become a plain <img> (sized by CSS), anything else (e.g. a
-    // canvas) is laid out as a frame and emitted as inline SVG.
-    let embed(body) = if body.func() == image { body } else { html.frame(body) }
+    // canvas) is laid out as a frame and emitted as inline SVG. Typst inlines images as data
+    // URLs, so pre-rendered figures (figures/prerendered.typ) instead link the copy that
+    // site.typ adds as an asset at the same path, relative to the current page. Its width is
+    // in em, like the inline SVG Typst emits for a frame, so it scales with the page's text.
+    let linked(path) = context {
+      let page = query(selector(<page-start>).before(here())).last().value.path
+      let width = measure(image(path)).width / text.size
+      html.elem("img", attrs: (
+        src: "../" * (page.split("/").len() - 1) + path.trim("/", at: start),
+        style: "width: " + str(calc.round(width, digits: 4)) + "em",
+      ))
+    }
+    let embed(body) = if body.func() == image {
+      if type(body.source) == str and body.source.starts-with("/figures/svg/") { linked(body.source) } else { body }
+    } else { html.frame(body) }
     html.elem("figure", attrs: (id: if it.has("label") { str(it.label) } else { "" }), {
       // A grid is split into cells first: framed whole, its `fr` columns get zero width.
       if it.body.func() == grid { html-grid(it.body, cell: embed) } else { embed(it.body) }

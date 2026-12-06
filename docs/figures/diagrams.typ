@@ -1,6 +1,7 @@
 // CeTZ redraws of the hand-drawn sketches.
 #import "@preview/cetz:0.5.2": canvas, draw
 #import "/lib/template.typ": accent, hyp-green, hyp-red, lorentz
+#import "/figures/prerendered.typ": prerendered
 
 // Interpolating an attribute u over a triangle with positions in R^2.
 #let interpolation = canvas(length: 1cm, {
@@ -625,7 +626,7 @@
 // becomes a heptagon, and each {7,3} vertex becomes a triangle (3 edges meet there).
 // `rectified-faces` is model-independent (hyperboloid points); the figures below only differ
 // in the projection applied to it.
-#let rectified-faces = {
+#let rectified-faces() = {
   // Lorentz form <u, v> = u_x v_x + u_y v_y - u_t v_t, with <P, P> = -1 on the hyperboloid.
   let lor(u, v) = u.at(0) * v.at(0) + u.at(1) * v.at(1) - u.at(2) * v.at(2)
   let add(u, v) = u.zip(v).map(((a, b)) => a + b)
@@ -707,36 +708,53 @@
 // the Klein model and circular arcs in the Poincaré disk; `steps` is the samples per edge.
 #let draw-rectified(project, steps) = {
   let lor(u, v) = u.at(0) * v.at(0) + u.at(1) * v.at(1) - u.at(2) * v.at(2)
+  // Detail below these sizes (in disk radii; the disk is 2.5cm) can't be seen, so faces
+  // smaller than `min-size` are skipped and edges that bend less than `flat` are drawn
+  // as one straight segment. Near the rim that is most of the tiling.
+  let min-size = 0.006 // 0.15mm
+  let flat = 0.003 // 0.075mm
+  // The point a fraction s along the geodesic from u to v, d = their distance.
+  let along(u, v, d, s) = u.zip(v).map(((a, b)) => (calc.sinh((1 - s) * d) * a + calc.sinh(s * d) * b) / calc.sinh(d))
   // Points from u (included) to v (excluded), so consecutive edges chain without repeats.
   let geodesic(u, v) = {
-    if steps == 1 { return (project(u),) }
+    let (pu, pv) = (project(u), project(v))
+    if steps == 1 { return (pu,) }
     let d = calc.ln(-lor(u, v) + calc.sqrt(calc.pow(lor(u, v), 2) - 1))
-    range(steps).map(k => {
-      let s = k / steps
-      let w = u.zip(v).map(((a, b)) => (calc.sinh((1 - s) * d) * a + calc.sinh(s * d) * b) / calc.sinh(d))
-      project(w)
-    })
+    // How far the projected edge bows away from its chord, measured at the middle.
+    let pm = project(along(u, v, d, 0.5))
+    let bow = calc.max(calc.abs(pm.at(0) - (pu.at(0) + pv.at(0)) / 2), calc.abs(pm.at(1) - (pu.at(1) + pv.at(1)) / 2))
+    if bow < flat { return (pu,) }
+    range(steps).map(k => project(along(u, v, d, k / steps)))
   }
   let outline(face) = range(face.len()).map(i => geodesic(face.at(i), face.at(calc.rem(i + 1, face.len())))).join()
+  let visible(face) = {
+    let pts = face.map(project)
+    let (xs, ys) = (pts.map(p => p.at(0)), pts.map(p => p.at(1)))
+    calc.max(calc.max(..xs) - calc.min(..xs), calc.max(..ys) - calc.min(..ys)) >= min-size
+  }
   let yellow = rgb("#e0e000")
   let red = rgb("#f5290d")
   canvas(length: 2.5cm, {
     import draw: *
     circle((0, 0), radius: 1, fill: red, stroke: none)
-    for t in rectified-faces.triangles {
+    let faces = rectified-faces()
+    for t in faces.triangles.filter(visible) {
       line(..outline(t), close: true, fill: yellow, stroke: none)
     }
-    for h in rectified-faces.heptagons {
+    for h in faces.heptagons.filter(visible) {
       line(..outline(h), close: true, fill: none, stroke: 0.3pt + red.darken(30%))
     }
     circle((0, 0), radius: 1, stroke: 0.7pt)
   })
 }
 
+// These two are pre-rendered (figures/render.typ): `*-src` draws them, the plain names embed the SVG.
 // Klein model: (x, y, t) -> (x / t, y / t). Geodesics are straight.
-#let rectified-klein = draw-rectified(u => (u.at(0) / u.at(2), u.at(1) / u.at(2)), 1)
+#let rectified-klein-src() = draw-rectified(u => (u.at(0) / u.at(2), u.at(1) / u.at(2)), 1)
 // Poincaré disk: (x, y, t) -> (x, y) / (1 + t). Geodesics are circular arcs.
-#let rectified-poincare = draw-rectified(u => (u.at(0) / (1 + u.at(2)), u.at(1) / (1 + u.at(2))), 8)
+#let rectified-poincare-src() = draw-rectified(u => (u.at(0) / (1 + u.at(2)), u.at(1) / (1 + u.at(2))), 8)
+#let rectified-klein = prerendered("rectified-klein")
+#let rectified-poincare = prerendered("rectified-poincare")
 
 // Exact bounds of an arc A–B on a circle with centre P. The four points where the circle
 // has a horizontal or vertical tangent are candidates; only those on the arc (E_1, E_2,

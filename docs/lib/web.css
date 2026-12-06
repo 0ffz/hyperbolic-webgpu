@@ -181,11 +181,6 @@
         /* .keep-colors opt-outs available in utilities */
     }
 
-    /* Math (MathML) */
-    math {
-        font-family: var(--math);
-    }
-
     /* Shrink to fit the content column, never upscale; height follows the aspect ratio. */
     img {
         max-width: 100%;
@@ -211,8 +206,13 @@
         padding-top: 0.12em;
     }
 
+    /* Math (MathML) */
+    math {
+        font-family: var(--math), math;
+    }
+
     math[display="block"] {
-        margin: 0.8em 0;
+        margin: 0;
         overflow-x: auto;
         overflow-y: hidden;
     }
@@ -251,8 +251,12 @@
         }
 
         > * + *,
-        :is(.title-page, section) > * + * {
+        :is(.title-page, section, .env) > * + * {
             margin-top: var(--space-s);
+        }
+
+        * + math, math + * {
+            margin-top: var(--space-2xs);
         }
 
         p + ol, p + ul, p + ul > li {

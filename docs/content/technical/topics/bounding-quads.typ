@@ -33,4 +33,42 @@ Instead, we should use something we already have in each model: our map from pix
 
 == Tile-based approach
 
-We subdivide the screen into an $8 times 8$ grid of tiles.
+We subdivide the screen into an $8 times 8$ grid of tiles. For each tile we'll classify whether it fully contains the shape, definitely does _not_ contain the shape, or if it's ambiguous. Then, we subdivide each ambiguous tile into four more tiles and classify them again. This process is repeated up to $m$ times, at which point we find a bounding shape for all the tiles which may contain our hyperbolic shape (including ambiguous ones).
+This bounding shape can be any polygon, for simplicity we just find the smallest quad which bounds them.
+
+//TODO diagram example of this process.
+
+We can determine these cases using only our shape's SDF, model projection, and the hyperbolic distances to the four corners of our square. Let's see why more formally:
+
+#theorem[
+  - Let $T$ be a rectangular tile with corners $C={c_1,...,c_4}$ and center $x$
+  - $phi: H^2 -> RR$ be a hyperbolic SDF for a shape $S$. //TODO we mean S in H^2
+  - $rho = max(d_(H)(C))$
+  - $r = phi(x)$
+//TODO need to define our map $m$ and that it maps circles to convex shapes
+  Then $T$ fully contains $S$ when $r > rho$, and definitely does not contain $S$ when $r < -rho$
+]
+#proof[
+  Let's think first in Euclidean space.
+  - Let $T$ be the set of pixels contained in a tile (a rectangle on screen)
+  - Let $rho$ be the distance from the tile's center to its corner.
+  Then the ball $scr(B)(C, r)$ covers the tile $T$. //TODO Is there a better word from topology than covers?
+
+  Let $phi$ be our SDF, and $r = phi(x) > 0$. By definition of our SDF tells us all points inside the ball $scr(B)(C, r)$ are inside the shape.
+  Thus $ rho < r => T subset.eq scr(B)(x, rho) subset.eq scr(B)(x, r) $
+
+  So the tile must fully contain our shape.
+
+  A similar argument holds when $r < -rho$,
+  then $ scr(B)(x,abs(r))^c subset.eq scr(B)(x, rho)^c subset.eq T^c $
+  So the tile must not contain the shape.
+
+  Now, in hyperbolic space our SDF only gives us balls in hyperbolic space, what we're interested in is that these subset relations are conserved after mapping to any given model. That $m(scr(B)(x, rho)) subset.eq m(scr(B)(c, r))$ (and likewise for the complements) follows when $m$ is continuous. //TODO Double check topology definition here
+
+  We need only $T subset.eq m(scr(B)(x, rho))$.
+  Choose $rho$ to be the maximum hyperbolic distance from the center to any edges,
+  then for the above to be true it suffices that hyperbolic balls are mapped to convex sets, where by convex we mean that for $a,b in X$, all points on the line segment from $a$ to $b$ are in $X$.
+
+  Why? Because by choice of $rho$, each corner point is contained in $m(scr(B)(x, rho))$, so when this shape is convex, it contains all points in $T$ because $T$ itself is convex (a rectangle).
+
+]
