@@ -5,10 +5,7 @@
 = From pixels to hyperbolic points <topic:mapping-pixels>
 
 In @topics:hyperboloid, I argued that Lorentz-$n$ space gives us a good language for working with shapes and transformations in $H^2$. We can project these coordinates to other models as described in @reference:plane-models, which gives us two different approaches for rendering a model.
-
-- We could generate a @def:triangulation[mesh] for our shapes on the CPU, then upload an approximation of our hyperbolic shapes as a large list of triangles.
-//TODO tesselation of a hyperbolic triangle as example
-- We could test per pixel whether it is contained inside our outside our shape like the circle in @topic:gpu-rendering.
+For the signed distance field method we introduced
 
 This project uses the second approach mostly for technical reasons, though as an added benefit it generalizes to any hyperbolic plane model, and any shape for which we can calculate a signed distance field (which we'll introduce in @topic:sdfs). The main requirement we have here is to be able to correctly map any pixel position to a point in $H^2$.
 

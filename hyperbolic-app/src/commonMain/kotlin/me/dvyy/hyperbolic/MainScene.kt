@@ -6,10 +6,7 @@ import me.dvyy.engine.core.Scene
 import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.GUI
-import me.dvyy.engine.ui.components.foundation.Align
-import me.dvyy.engine.ui.components.foundation.box
-import me.dvyy.engine.ui.components.foundation.spacer
-import me.dvyy.engine.ui.components.foundation.surface
+import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
 import me.dvyy.engine.ui.render.UiRenderer
@@ -63,15 +60,16 @@ fun Scene.hyperbolicGeometryScene() {
             ui.use(windowSize.width, windowSize.height) {
                 constructionLabels(construction)
                 // Left sidebar
-                surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
-                    constructionPanel(coroutineScope)
-                }
-                // Bottom toolbar
-                // TODO box layout to place this more nicely
-                box(width = Fill, height = Fill, alignY = Align.End, alignX = Align.Center) {
-                    spacer(weight = 1f)
-                    toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
-                    spacer(height = 4.dp)
+                row {
+                    surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
+                        constructionPanel(coroutineScope)
+                    }
+                    // Bottom toolbar
+                    // TODO box layout to place this more nicely
+                    spacer(width = 4.dp)
+                    box(width = Fill, height = Fill, alignX = Align.Start, alignY = Align.Center) {
+                        toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
+                    }
                 }
 //                box(Fill, Fill, alignX = Align.End, alignY = Align.End) {
 //                    text("FPS: ${Time.fps.toStringDecimal(1)}")

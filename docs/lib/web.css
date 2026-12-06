@@ -335,7 +335,8 @@
     /* TODO rename to something like flex row to avoid confusion */
     .grid {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: row;
+        flex-wrap: balance;
         gap: var(--grid-gutter);
         align-items: center;
         justify-content: center;

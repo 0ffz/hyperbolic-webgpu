@@ -52,13 +52,17 @@ For certain models in 2D specifically, there is one more trick we can apply used
   caption: [A construction in the Upper half-plane model in NonEuclid],
 )<fig:3dimensional-space>]
 
-== What we use
+== Overview of our rendering method
 
 Our main goals with this software were to:
 - Support various models of the plane
 - Implement isometries interactively
 - Render relatively small constructions (\~100 shapes maximum)
 
-For this reason we chose to represent shapes with SDFs in Lorentz $2$-space, and project them per pixel.
-The performance of this method is good enough for the number of shapes we wish to support, though we take care to optimize things slightly in @topics:bounding-quads.
-The rest of this section will go into detail on this method.
+Our small number of shapes make per-pixel methods viable, and Lorentz $2$-space gives clean definitions for shapes.
+Thus, for each shape, we define a hyperbolic signed distance function (SDF). For any hyperbolic point $P in H^2$, this gives the hyperbolic distance to the surface of the shape, being negative when outside, positive when inside.
+
+Using a _fragment shader_, we map each pixel to a point in $H^2$ by casting a ray from the camera and finding its intersection with a given model of the plane, then given this distance we evaluate if we're inside or outside a shape.
+Lastly, for performance reasons, we find a polygon which visually contains all pixels inside our shape, and as few transparent pixels outside of it as possible.
+
+The rest of this section covers each step in more detail and gives background to better understand the implementation.

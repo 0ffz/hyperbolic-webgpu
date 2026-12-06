@@ -13,7 +13,7 @@ import me.dvyy.hyperbolic.editor.tools.Tool
 fun GUI.toolBar(currentTool: Tool, onChangeTool: (Tool) -> Unit) {
     surface(padding = 4.dp, color = theme.surfaceContainerHigh) {
         withContentColor(theme.onSurface) {
-            row(gap = 4.dp) {
+            column(gap = 4.dp) {
                 for ((tool, subtools) in Tool.toolPanel) {
                     toolTile(tool, subtools, selected = tool == currentTool, onChangeTool)
                 }

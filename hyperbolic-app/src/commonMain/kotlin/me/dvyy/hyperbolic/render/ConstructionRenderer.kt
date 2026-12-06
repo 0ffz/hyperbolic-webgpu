@@ -13,6 +13,7 @@ import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.engine.ui.theme.Themes
+import me.dvyy.engine.ui.theme.mix
 import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
@@ -90,8 +91,9 @@ class ConstructionRenderer(
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
-                                fill((if (selected) theme.primary else options.color).copy(a = 0.1))
-                                outline(if (selected) theme.primary else options.color)
+                                val colored = if (selected) options.color.mix(theme.primary, 0.7) else options.color
+                                fill(colored.copy(a = 0.1))
+                                outline(colored)
                             }
                             when (primitive) {
                                 is Circle -> {

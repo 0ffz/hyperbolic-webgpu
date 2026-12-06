@@ -6,6 +6,17 @@ import kotlin.math.pow
 fun srgbToLinear(c: Double): Double =
     if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
 
+/**
+ * Linearly interpolates from [this] to [other] by [t] (0 gives [this], 1 gives [other]), per channel including alpha.
+ * Colors are stored in linear space, so this is a physically-correct blend (e.g. like light mixing).
+ */
+fun Color.mix(other: Color, t: Double): Color = Color(
+    r + (other.r - r) * t,
+    g + (other.g - g) * t,
+    b + (other.b - b) * t,
+    a + (other.a - a) * t,
+)
+
 /** Parses an sRGB hex string (`#RGB`, `#RRGGBB` or `#AARRGGBB`) into a linear-space [Color]. */
 fun hexColor(value: Long): Color {
     return Color(

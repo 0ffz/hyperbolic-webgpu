@@ -86,18 +86,20 @@
     it
   }
   // HTML export has no grid: render cells as a wrapping flex row.
-  show grid: it => if target() == "html" {
-    html.elem(
-      "div",
-      attrs: (class: "grid"),
-      it.children.map(c => html.elem("div", if c.func() == grid.cell { c.body } else { c })).join(),
-    )
-  } else { it }
+  // `cell` maps each cell's content (figures use it to frame canvases).
+  let html-grid(it, cell: c => c) = html.elem(
+    "div",
+    attrs: (class: "grid"),
+    it.children.map(c => html.elem("div", cell(if c.func() == grid.cell { c.body } else { c }))).join(),
+  )
+  show grid: it => if target() == "html" { html-grid(it) } else { it }
   show figure.where(kind: image): it => if target() == "html" {
-    // HTML export: lay the canvas out as a frame and emit it as inline SVG.
-    html.elem("figure", attrs: (id: if it.has("label") { str(it.label) } else { none }), {
-      // Raster images export as a plain <img> (sized by CSS); anything else becomes an SVG frame.
-      if it.body.func() == image { it.body } else { html.frame(it.body) }
+    // HTML export: raster images become a plain <img> (sized by CSS), anything else (e.g. a
+    // canvas) is laid out as a frame and emitted as inline SVG.
+    let embed(body) = if body.func() == image { body } else { html.frame(body) }
+    html.elem("figure", attrs: (id: if it.has("label") { str(it.label) } else { "" }), {
+      // A grid is split into cells first: framed whole, its `fr` columns get zero width.
+      if it.body.func() == grid { html-grid(it.body, cell: embed) } else { embed(it.body) }
       html.elem("figcaption", {
         [#it.supplement #context it.counter.display(it.numbering)]
         if it.caption != none and it.caption.body != [] [: #it.caption.body]
