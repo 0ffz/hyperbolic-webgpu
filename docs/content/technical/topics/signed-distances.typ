@@ -7,7 +7,7 @@ In @topic:gpu-rendering we gave an example for rendering circles by checking whe
 There are ways to do something similar for hyperbolic shapes too, however there is a more general method with other benefits.
 
 First, notice that we don't just need to know whether we are _inside_ an object or not, but also how _far_ from an object's surface we are.
-For instance, to render geodesics or outlines of a fixed hyperbolic thickness (e.g. which correctly shrink towards the edges of the Poincare disk), we must be able to calculate distances to our shape's surface.
+For instance, to render geodesics or outlines of a fixed hyperbolic thickness (e.g. which correctly shrink towards the edges of the Poincaré disk), we must be able to calculate distances to our shape's surface.
 
 This problem is common enough in computer graphics that it has a name: signed distance fields. Evaluating an SDF at any point tells you its distance to the nearest surface, with positive distance inside and negative outside.
 

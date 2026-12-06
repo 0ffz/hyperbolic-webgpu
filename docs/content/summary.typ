@@ -22,7 +22,10 @@
     title: "Topics",
     tab: "users",
     heading-numbering: "1.1",
-    files: ("content/users/topics/applications.typ", "content/users/topics/dragging-shapes.typ"),
+    files: (
+      "content/users/topics/applications.typ",
+      "content/users/topics/dragging-shapes.typ",
+    ),
   ),
   user-ref: (
     title: "Reference guides",
@@ -39,16 +42,24 @@
   ),
   // How the app renders hyperbolic geometry on the GPU.
   topics: (
-    title: "Topics",
+    title: "Topics in rendering",
     tab: "technical",
     heading-numbering: "1.1",
     files: (
+      "content/technical/topics/methods.typ",
       "content/technical/topics/bg-gpu-rendering.typ",
       "content/technical/topics/hyperboloid-model.typ",
       "content/technical/topics/pixel-coordinates.typ",
       "content/technical/topics/signed-distances.typ",
       "content/technical/topics/bounding-quads.typ",
       // "content/technical/topics/antialiasing.typ",
+    ),
+  ),
+  topics-construction: (
+    title: "Topics in construction",
+    tab: "technical",
+    heading-numbering: "1.1",
+    files: (
       "content/technical/topics/construction/interpreter.typ",
     ),
   ),

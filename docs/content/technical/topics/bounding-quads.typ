@@ -1,7 +1,7 @@
 #import "/lib/template.typ": *
 #import "/figures/diagrams.typ"
 
-= Bounding shapes
+= Bounding shapes <topics:bounding-quads>
 
 We cover how to go from pixels to hyperbolic coordinates in @topic:mapping-pixels, however to actually render on screen we need to output triangles.
 Naively, we could simply pass all of NDC as a quad, this is referred to as a _fullscreen quad_ and would work with our SDF method.
@@ -35,7 +35,7 @@ What's left is finding the (visual) center of circles in each model. In the uppe
 
 #figure(diagrams.circle-centre)<fig:circle-centre>
 
-On the Poincare disk we have a bit of added complexity in also needing to find points at infinity (to render full geodesics), but this also turns out to be useful for finding the visual circle center.
+On the Poincaré disk we have a bit of added complexity in also needing to find points at infinity (to render full geodesics), but this also turns out to be useful for finding the visual circle center.
 
 #figure(diagrams.arc-extremes)<fig:arc-extremes-draft>
 

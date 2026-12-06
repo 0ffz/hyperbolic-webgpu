@@ -9,6 +9,14 @@
 //   - Things that must always be on top go in a second `view` block after the first,
 //     with `sorted: false`: points, labels, and curves lying *on* a surface (a curve in
 //     the cutting plane ties with the plane's quads in depth, and the quads win).
+//   - Surfaces that pass through each other can't be fixed by sorting: a quad crossing a
+//     plane gets one depth and lands wholly in front of it or behind it. Split the other
+//     surface along the plane with `sides(n)` and draw it in layers instead: far side,
+//     plane, near side (see `plane-cut`). With an orthographic camera this is exact, since
+//     the view ray to a point behind a plane crosses that plane first.
+//
+// Style: mesh grid lines take the colour of their mesh's fill (`stroke: auto` in `sheet`),
+// so the grid stays faint and covers the seams between quads. Don't use white grid lines.
 //
 // All coordinates are hyperboloid coordinates (x, y, t), with t pointing up on the page.
 //
@@ -103,21 +111,42 @@
 // The camera every figure in this file shares. Pass `sorted: false` for an overlay.
 #let view(sorted: true, x: 20deg, y: 30deg, body) = draw.ortho(x: x, y: y, sorted: sorted, body)
 
-// Upper sheet t = sqrt(1 + r^2) for r <= R, as a polar mesh.
+// The direction from the scene towards the camera of `view(x: x, y: y)`, in (x, y, t).
+// (`ortho` rotates by x, then y, and draws larger view-space z on top.)
+#let toward-camera(x: 20deg, y: 30deg) = (
+  calc.cos(x) * calc.sin(y),
+  calc.cos(x) * calc.cos(y),
+  calc.sin(x),
+)
+
+// The two sides of the plane n . X = k as clip regions, `far` (away from the camera of
+// `view(..cam)`) and `near`.
+#let sides(n, k: 0, ..cam) = {
+  let s = if dot(n, toward-camera(..cam)) >= 0 { 1 } else { -1 }
+  let f = p => s * (dot(n, p) - k)
+  (far: (f,), near: (p => -f(p),))
+}
+
+// Upper sheet t = sqrt(1 + r^2) for r <= R, as a polar mesh. `clip` (a region, see
+// Clipping) keeps only part of it, cutting quads exactly along the region's planes.
 #let sheet(
   R: 2,
   rings: 10,
   sectors: 32,
   fill: hyp-green.lighten(60%).transparentize(30%),
-  stroke: 0.3pt + white.transparentize(40%),
+  stroke: auto,
+  clip: none,
 ) = {
+  if stroke == auto { stroke = 0.3pt + fill }
   let rs = lin(rings, 0, R)
   let angles = lin(sectors, 0, 2 * calc.pi)
-  let H(r, a) = V((r * calc.cos(a), r * calc.sin(a), calc.sqrt(1 + r * r)))
+  let H(r, a) = (r * calc.cos(a), r * calc.sin(a), calc.sqrt(1 + r * r))
   for i in range(rings) {
     for j in range(sectors) {
       let (r0, r1, a0, a1) = (rs.at(i), rs.at(i + 1), angles.at(j), angles.at(j + 1))
-      draw.line(H(r0, a0), H(r1, a0), H(r1, a1), H(r0, a1), close: true, fill: fill, stroke: stroke)
+      let quad = (H(r0, a0), H(r1, a0), H(r1, a1), H(r0, a1))
+      if clip != none { quad = clip-poly(quad, clip) }
+      if quad.len() > 2 { draw.line(..quad.map(V), close: true, fill: fill, stroke: stroke) }
     }
   }
 }
@@ -205,14 +234,23 @@
   let thin = hyp-red.lighten(40%) + 0.7pt
   let bold = hyp-red + 1.4pt
 
+  // Seen from above, the disk at t = 0 is behind everything else. The sheet is split along
+  // the plane through O, A, B (normal A × B) and drawn around it, and so is the t axis.
+  let (far, near) = sides(cross(A, B))
+  let tR = calc.sqrt(1 + R * R)
+  let axis(half) = curve3d(lin(30, 0, 2.9).map(t => (0, 0, t)).filter(p => half.all(f => f(p) <= 0)), stroke: 0.5pt)
+  view(disk())
   view({
-    sheet(R: R)
-    // The plane through O, A, B, trimmed to the rim's cylinder and height.
-    let tR = calc.sqrt(1 + R * R)
-    plane-patch(e1, e2, us: (0, 2.6), vs: (-2.2, 2.2), n: 16, keep: p => within(R)(p) and p.at(2) <= tR)
-    disk()
-    line(V((0, 0, 0)), V((0, 0, 3)), stroke: 0.5pt, mark: (end: ">", fill: black))
+    sheet(R: R, clip: far)
+    axis(far)
   })
+  // The plane through O, A, B, trimmed to the rim's cylinder and height.
+  view(plane-patch(e1, e2, us: (0, 2.6), vs: (-2.2, 2.2), n: 16, clip: cylinder(R, 0, tR)))
+  view({
+    sheet(R: R, clip: near)
+    axis(near)
+  })
+  view(sorted: false, line(V((0, 0, 2.9)), V((0, 0, 3)), stroke: 0.5pt, mark: (end: ">", fill: black)))
 
   view(sorted: false, {
     // The geodesic on the sheet (up to the rim) and its image in the disk.
@@ -263,11 +301,34 @@
   }
   view(..cam, planes(p => p.at(2)))
   view(..cam, disk())
-  view(..cam, {
-    planes(p => -p.at(2))
-    sheet(R: R)
-    line(V((0, 0, 0)), V((0, 0, 2.4)), stroke: 0.5pt, mark: (end: ">", fill: black))
-  })
+  // Above t = 0 the sheet passes through both planes, so it is cut into three slabs along
+  // them and drawn back to front with the planes in between. The two planes are parallel
+  // (n . X = 0 through O, n . X = n . S through S), so one of them is the farther one.
+  let up = p => -p.at(2)
+  let patch = (us: (-4, 4), vs: (-4, 4), n: 28, clip: (..region, up))
+  let grey = plane-patch(e1, e2, ..patch, fill: luma(130).transparentize(72%))
+  let blue = plane-patch(e1, e2, origin: S, ..patch, fill: accent.lighten(20%).transparentize(75%))
+  let (k0, kS) = (0, dot(n, S))
+  let (far0, near0) = sides(n, k: k0, ..cam).values()
+  let (farS, nearS) = sides(n, k: kS, ..cam).values()
+  // Whether the plane through S is the farther of the two.
+  let S-behind = farS.all(f => f((0, 0, 0)) > 0)
+  let (back, front) = if S-behind { (blue, grey) } else { (grey, blue) }
+  let (behind, between, before) = if S-behind {
+    (farS, (..nearS, ..far0), near0)
+  } else {
+    (far0, (..near0, ..farS), nearS)
+  }
+  let axis(half) = curve3d(lin(30, 0, 2.3).map(t => (0, 0, t)).filter(p => half.all(f => f(p) <= 0)), stroke: 0.5pt)
+  for (i, slab) in (behind, between, before).enumerate() {
+    view(..cam, {
+      sheet(R: R, clip: slab)
+      axis(slab)
+    })
+    if i == 0 { view(..cam, back) }
+    if i == 1 { view(..cam, front) }
+  }
+  view(..cam, sorted: false, line(V((0, 0, 2.3)), V((0, 0, 2.4)), stroke: 0.5pt, mark: (end: ">", fill: black)))
 
   view(..cam, sorted: false, {
     // Rays from S towards the line's ends: they run in the red plane, through I_1, I_2.
@@ -394,7 +455,7 @@
   let sheet-pt(r, a) = (r * calc.cos(a), r * calc.sin(a), calc.sqrt(1 + r * r))
   let s = calc.acos(calc.tan(elevation)) // silhouettes at azimuth ± s
 
-  let cone = 1pt + black
+  let cone = 0.5pt + black
   let axis = 0.4pt + luma(90)
   let pointer = (stroke: 0.4pt, mark: (end: ">", fill: black, scale: 0.6))
   let label(body) = text(size: 9pt, body)
@@ -420,7 +481,8 @@
     }
   }
   for (_, q) in quads.sorted(key: it => it.at(0)) {
-    line(..q.map(P), close: true, fill: hyp-green.lighten(55%).transparentize(35%), stroke: 0.25pt + white.transparentize(40%))
+    let col = hyp-green.lighten(55%).transparentize(35%)
+    line(..q.map(P), close: true, fill: col, stroke: 0.25pt + col)
   }
 
   // ---- The cone: rim and silhouette generators.
@@ -442,10 +504,157 @@
 
   // Light-like: pointing at the right-hand silhouette.
   let on-cone = P(rim(1.4, azimuth + s))
-  let ll-at = (on-cone.at(0) + 0.9, on-cone.at(1) + 0.6)
+  let ll-at = (on-cone.at(0) + 0.9, on-cone.at(1) + 0.3)
   line(ll-at, on-cone, ..pointer)
   content(ll-at, label[*light-like* \ $lorentz(X, X) = 0$], anchor: "south-west", padding: 0.03)
 
   // Space-like: off to the right of the cone.
   content((2.0, 0.35), label[*space-like* \ $lorentz(X, X) > 0$], anchor: "west")
 })
+
+// A line from a point and a direction, in the plane and on the hyperboloid (redrawn from the
+// last page of the notebook). In both, P (blue) is a point on the line and v (green) its
+// direction / tangent at P. Copying v to the origin shows that P and v span the plane
+// through O (shaded) that cuts out the line: the plane t = 1 for homogeneous coordinates
+// (left), the sheet for H^2 (right). Both panels use the same plane n . X = 0.
+#let line-span-n = (-1, -0.35, 0.55)
+#let line-span-cam = (x: 15deg, y: 45deg)
+
+#let line-span-labels(P, v, line-col) = {
+  import draw: circle, content, line
+  let O = (0, 0, 0)
+  let vec(from, to, col) = line(V(from), V(to), stroke: col + 1pt, mark: (end: ">", fill: col, scale: 0.7))
+  vec(O, P, accent)
+  vec(P, add(P, v), hyp-green)
+  vec(O, v, hyp-green)
+  content(V(scale(0.55, P)), text(fill: accent, $P$), anchor: "west", padding: 0.08)
+  content(V(add(P, v)), text(fill: hyp-green, $arrow(v)$), anchor: "south", padding: 0.08)
+  content(V(v), text(fill: hyp-green, $arrow(v)$), anchor: "north-west", padding: 0.04)
+  point3d(O, $O$, anchor: "north-east")
+  circle(V(P), radius: 0.035, fill: black, stroke: none)
+}
+
+#let line-span-euclidean = canvas(length: 1.3cm, {
+  import draw: circle, content, line
+  let n = line-span-n
+  let (a, b, c) = n
+  let (e1, e2) = basis(n)
+  // The line a x + b y + c = 0 in t = 1, from its point P closest to the t axis.
+  let d = normalize((-b, a, 0))
+  let P0 = (-a * c / (a * a + b * b), -b * c / (a * a + b * b), 1)
+  let P = add(P0, scale(-0, d))
+  let v = scale(0.8, d)
+  let L = 1.6 // half-width of the drawn patch of t = 1
+  let box = (p => calc.abs(p.at(0)) - L, p => calc.abs(p.at(1)) - L)
+  let (far, near) = sides(n, ..line-span-cam)
+  let col = luma(200).transparentize(35%)
+  let flat(half) = plane-patch(
+    (1, 0, 0),
+    (0, 1, 0),
+    origin: (0, 0, 1),
+    us: (-L, L),
+    vs: (-L, L),
+    n: 12,
+    clip: half,
+    fill: col,
+    stroke: 0.3pt + col,
+  )
+
+  view(..line-span-cam, flat(far))
+  view(..line-span-cam, plane-patch(e1, e2, us: (-0.3, 1.7), vs: (-1.5, 1.5), n: 14, keep: p => p.at(2) <= 1.5))
+  view(..line-span-cam, flat(near))
+  view(..line-span-cam, sorted: false, {
+    let pts = lin(60, -4, 4).map(s => add(P0, scale(s, d))).filter(p => box.all(f => f(p) <= 0))
+    curve3d(pts, stroke: hyp-red + 1.2pt)
+    content(V((L, -L, 1)), text(size: 8pt)[$t = 1$], anchor: "north-west", padding: 0.05)
+    line-span-labels(P, v, hyp-red)
+  })
+})
+
+#let line-span-hyperboloid = canvas(length: 1.3cm, {
+  import draw: circle, content, line
+  let n = line-span-n
+  let (e1, e2) = basis(n)
+  let R = 1.8 // rim of the sheet
+  let tR = calc.sqrt(1 + R * R)
+  let (geo, M, W) = geodesic-of(n)
+  // P = γ(u0), and its unit tangent v = γ'(u0): <P, P> = -1, <P, v> = 0, <v, v> = 1.
+  let u0 = 0
+  let P = geo(u0)
+  let v = add(scale(calc.sinh(u0), M), scale(calc.cosh(u0), W))
+  let (far, near) = sides(n, ..line-span-cam)
+  let col = hyp-green.lighten(60%).transparentize(30%)
+  let half-sheet(half) = sheet(R: R, clip: half, fill: col)
+
+  view(..line-span-cam, half-sheet(far))
+  view(..line-span-cam, plane-patch(e1, e2, us: (-0.3, 2.5), vs: (-1.5, 1.5), n: 16, clip: cylinder(R, -1, tR)))
+  // view(..line-span-cam, half-sheet(near))
+  view(..line-span-cam, sorted: false, {
+    curve3d(lin(120, -3, 3).map(geo).filter(within(R)), stroke: hyp-red + 1.2pt)
+    // content(V((-R, 0, tR)), text(size: 8pt)[$H^2$], anchor: "east", padding: 0.08)
+    line-span-labels(P, v, hyp-red)
+  })
+})
+
+#let line-span = grid(
+  columns: 2,
+  column-gutter: 1.5em,
+  align: bottom,
+  line-span-euclidean, line-span-hyperboloid,
+)
+
+// Circles and horocycles as affine planes cutting the sheet (redrawn from hyperboloid.svgz,
+// third panel added for the horocycle). Each panel is the plane <X, N> = k, i.e. the
+// Euclidean plane (x_N, y_N, -t_N) . X = k, with its curve on the sheet in red and N in blue:
+//   1. the circle of radius r about C = (0, 0, 1): <X, C> = -cosh r, a horizontal plane;
+//   2. the same circle boosted along x, about C = (sinh s, 0, cosh s);
+//   3. the limit of that boost, a horocycle: <X, L> = -1 with L = a (-1, 0, 1) light-like.
+#let circles-cam = (x: 20deg, y: 30deg)
+
+#let circle-panel(N, k, curve, label, R: 2) = canvas(length: 1.1cm, {
+  import draw: content, line
+  let n = (N.at(0), N.at(1), -N.at(2)) // Euclidean normal of <X, N> = k
+  let (e1, e2) = if n.at(0) == 0 and n.at(1) == 0 { ((1, 0, 0), (0, 1, 0)) } else { basis(n) }
+  let (far, near) = sides(n, k: k, ..circles-cam)
+  // A rectangle in the plane around the visible part of the curve, with a margin m.
+  let curve = curve.filter(within(R))
+  let origin = scale(1 / curve.len(), curve.fold((0, 0, 0), add)) // lies in the plane
+  let coords(e) = curve.map(p => dot(add(p, scale(-1, origin)), e))
+  let m = 0.35
+  let range-of(e) = (calc.min(..coords(e)) - m, calc.max(..coords(e)) + m)
+
+  view(..circles-cam, sheet(R: R, clip: far))
+  view(..circles-cam, plane-patch(e1, e2, origin: origin, us: range-of(e1), vs: range-of(e2), n: 12))
+  view(..circles-cam, sheet(R: R, clip: near))
+  view(..circles-cam, sorted: false, {
+    curve3d(curve, stroke: hyp-red + 1.2pt)
+  })
+})
+
+// The circle of radius r about C = (sinh s, 0, cosh s): cosh(r) C + sinh(r) (cos θ E_1 + sin θ E_2),
+// with E_1 = (cosh s, 0, sinh s), E_2 = (0, 1, 0) Lorentz orthonormal at C.
+#let boosted-circle(s, r) = {
+  let C = (calc.sinh(s), 0, calc.cosh(s))
+  let E1 = (calc.cosh(s), 0, calc.sinh(s))
+  let pts = lin(96, 0, 2 * calc.pi).map(a => add(
+    scale(calc.cosh(r), C),
+    scale(calc.sinh(r), add(scale(calc.cos(a), E1), (0, calc.sin(a), 0))),
+  ))
+  circle-panel(C, -calc.cosh(r), pts, $C$)
+}
+
+// The horocycle <X, L> = -1, L = a (-1, 0, 1): x + t = 1 / a and t - x = a (1 + y^2).
+#let horocycle(a) = {
+  let pts = lin(120, -3, 3).map(y => {
+    let (p, m) = (1 / a, a * (1 + y * y))
+    ((p - m) / 2, y, (p + m) / 2)
+  })
+  circle-panel((-a, 0, a), -1, pts, $L$)
+}
+
+#let circles = grid(
+  columns: 3,
+  column-gutter: 1em,
+  align: bottom,
+  boosted-circle(0, 0.9), boosted-circle(-0.6, 0.7), horocycle(1.4),
+)

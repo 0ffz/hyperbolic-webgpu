@@ -1,43 +1,18 @@
 // Shared styling and note environments for the hyperbolic rendering notes.
 //
-// Environments mirror the margin labels of the original handwritten notes:
-//   #definition[...]   "def"    (from beautiframe; numbered per chapter, see beautiframe-setup in base())
+// Environments (lib/theorion-theme.typ, a theorion theme) mirror the margin labels of the
+// original handwritten notes:
+//   #definition[...]   "def"    (numbered per chapter)
 //   #example[...]      "ex"
-//   #remark[...]       "idea" (beautiframe has no #idea; map to the nearest environment it provides)
+//   #remark[...]       "idea"   (unnumbered)
 //   #point[...]        "—"  followed by a sentence (title-like dashes become headings instead)
 //   #todo[...]         "check this" / future plans, framed like a remark, collected in #open-questions()
 
-#import "@preview/beautiframe:0.4.6" as bf
 #import "math.typ": *
+#import "colors.typ": *
 #import "/content/summary.typ": parts, tabs
-
-// In PDF export these are exactly beautiframe's environments. Beautiframe's layout is
-// made of paged-only elements, so HTML export renders a labelled div instead (styled by
-// lib/web.css). Only the body and an optional `name:` carry over; numbering is PDF-only.
-#let env(name, fn) = (..args) => context if target() == "html" {
-  let title = args.named().at("name", default: none)
-  html.div(class: "env " + name, {
-    html.span(class: "env-label", {
-      upper(name.first()) + name.slice(1)
-      if title != none [ (#title)]
-      [.]
-    })
-    [ ]
-    args.pos().last()
-  })
-} else { fn(..args) }
-#let definition = env("definition", bf.definition)
-#let example = env("example", bf.example)
-#let remark = env("remark", bf.remark)
-#let theorem = env("theorem", bf.theorem)
-#let lemma = env("lemma", bf.lemma)
-#let proposition = env("proposition", bf.proposition)
-#let corollary = env("corollary", bf.corollary)
-#let proof = env("proof", bf.proof)
-
-#let accent = rgb("#1f4fd1")
-#let hyp-green = rgb("#1b8a2f")
-#let hyp-red = rgb("#c62828")
+#import "@preview/theorion:0.6.0": *
+#import "theorion-theme.typ": *
 
 // Compile with `--input draft=true` to print each figure's label under it.
 #let draft = sys.inputs.at("draft", default: "false") == "true"
@@ -75,6 +50,9 @@
 // and figures. Anything about pages, fonts or the title block lives in `project` below.
 #let base(body) = {
   set heading(numbering: "1.1")
+  // Must be applied here, not at the top of this file: a top-level show rule only affects
+  // the file it is written in, so chapters importing the template would never see it.
+  show: show-theorion
   // A reference to a heading reads as the title of the page it's on, linked:
   // `@guide-models` prints "Models of the plane". Pages are the unit a reader navigates
   // (one sidebar entry, one HTML file), so the title locates them better than a number
@@ -89,28 +67,6 @@
     }
     link(target.location(), "§ " + text)
   }
-  // Environments are numbered per chapter ("Definition 1.2") and restart at each level-1
-  // heading. Vertical gaps are tight so consecutive definitions/examples sit close together.
-  bf.beautiframe-setup(
-    definition-label: "Def",
-    example-label: "Ex",
-    link-to-section: true,
-    counter-reset: "section",
-    definition-above: 0.3em,
-    definition-below: 0.25em,
-    example-above: 0.3em,
-    example-below: 0.25em,
-    theorem-above: 0.3em,
-    theorem-below: 0.25em,
-    lemma-above: 0.3em,
-    lemma-below: 0.25em,
-    proposition-above: 0.3em,
-    proposition-below: 0.25em,
-    corollary-above: 0.3em,
-    corollary-below: 0.25em,
-    remark-above: 0.3em,
-    remark-below: 0.25em,
-  )
   set math.equation(numbering: none)
   // Figures are numbered per chapter ("Figure 4.2", "Figure C.1" in Usage) and always show
   // their number, even without a caption. The chapter part is formatted like the chapter's
@@ -140,7 +96,8 @@
   show figure.where(kind: image): it => if target() == "html" {
     // HTML export: lay the canvas out as a frame and emit it as inline SVG.
     html.elem("figure", attrs: (id: if it.has("label") { str(it.label) } else { none }), {
-      html.frame(it.body)
+      // Raster images export as a plain <img> (sized by CSS); anything else becomes an SVG frame.
+      if it.body.func() == image { it.body } else { html.frame(it.body) }
       html.elem("figcaption", {
         [#it.supplement #context it.counter.display(it.numbering)]
         if it.caption != none and it.caption.body != [] [: #it.caption.body]
@@ -247,10 +204,9 @@
 // Something still to verify or plan, framed like the other environments ("Todo") and
 // unnumbered. Every #todo is listed by #open-questions(). It's a block, so put it after the
 // sentence it's about rather than inside it.
-#let todo-env = env("future plans", bf.new-env("Future plans", base: "remark", numbered: false, color: accent))
 #let todo(..args) = {
   [#metadata(args.pos().last())<todo>]
-  todo-env(..args)
+  future(..args)
 }
 
 #let open-questions() = context {
@@ -289,6 +245,20 @@
 #let keep-colors(body) = context if target() == "html" {
   html.div(class: "keep-colors", body)
 } else { body }
+
+// Small rounded tag, coloured like a link: #tag[Conformal]. Styled by `.tag` in lib/web.css.
+#let tag(title) = context if target() == "html" {
+  html.span(class: "tag", title)
+} else {
+  box(
+    fill: accent.lighten(88%),
+    stroke: 0.5pt + accent.lighten(50%),
+    radius: 1em,
+    inset: (x: 0.55em, y: 0.2em),
+    baseline: 0.2em,
+    text(fill: accent, size: 0.85em, weight: "medium", title),
+  )
+}
 
 // Embed a crop of the handwritten notebook as a figure. Label it after the file:
 //   #scan("bulge-large.png", width: 30%)<fig:bulge-large>

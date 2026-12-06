@@ -31,7 +31,7 @@ Position from the top-left corner of the screen in pixels. For instance at a com
 
 === Chart space
 
-== Example rendering the Poincare Disk
+== Example rendering the Poincaré Disk
 
 == Further reading
 

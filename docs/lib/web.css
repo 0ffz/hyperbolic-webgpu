@@ -257,6 +257,7 @@
 
         p + ol, p + ul, p + ul > li {
             margin-top: var(--space-3xs);
+            margin-bottom: var(--space-3xs);
         }
     }
 }
@@ -562,41 +563,28 @@
         padding-left: var(--space-m);
     }
 
+    /* Theorion frames (lib/theorion-theme.typ). Each sets --env-color (a var() below, so
+       dark mode works) and --env-tint inline; neutral ones (remark, note, proof) don't. */
     .env {
+        --env-color: var(--rule);
+        --env-tint: 10%;
         padding: var(--space-2xs) var(--space-xs);
-        border-left: 2px solid var(--rule);
-        background-color: color-mix(in srgb, var(--rule) 10%, transparent);;
+        border-left: 2px solid var(--env-color);
+        background-color: color-mix(in srgb, var(--env-color) var(--env-tint), transparent);
 
-        &.definition {
-            border-left-color: var(--link);
-            background-color: color-mix(in srgb, var(--link) 5%, transparent);;
-
-            .env-label {
-                color: var(--link);
-                font-style: normal;
-                font-weight: 600;
-            }
+        &:not(.neutral) .env-label {
+            color: var(--env-color);
+            font-style: normal;
+            font-weight: 600;
         }
 
-        &.example {
-            border-left-color: var(--hyp-green);
-            background-color: color-mix(in srgb, var(--hyp-green) 5%, transparent);;
+        /* A restatement's label links to the original; keep the label's colour. */
 
-            .env-label {
-                color: var(--hyp-green);
-                font-style: normal;
-                font-weight: 600;
-            }
-        }
+        .env-label a {
+            color: inherit;
 
-        &.future {
-            border-left-color: var(--link);
-            background-color: color-mix(in srgb, var(--link) 12%, transparent);
-
-            .env-label {
-                color: var(--link);
-                font-style: normal;
-                font-weight: 600;
+            &:hover {
+                text-decoration: underline;
             }
         }
 
@@ -613,6 +601,21 @@
         }
     }
 
+
+    /* tag() in lib/template.typ */
+    .tag {
+
+        padding: var(--space-3xs) var(--space-2xs);
+        font-variant: all-small-caps;
+        border-radius: 1em;
+        background-color: color-mix(in srgb, var(--link) 12%, transparent);
+        color: var(--link);
+        font-size: var(--step--1);
+        font-weight: 500;
+        display: inline;
+        line-height: 1;
+        vertical-align: center;
+    }
 }
 
 @layer utilities {

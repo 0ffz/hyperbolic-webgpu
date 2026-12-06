@@ -7,15 +7,18 @@
 
 This application makes heavy use of GPU shaders for rendering hyperbolic shapes in real-time. We can calculate the signed distance to a hyperbolic shape at any pixel and use this information to draw the shape when we're inside it. We explain how to derive such SDFs in @topic:sdfs, but to do this efficiently for each pixel _every frame_, we need to use the GPU.
 
-#definition[A _vertex_ is a list of properties in $RR^n$.]
-#example[Let $V_a$ have $("color" in RR^4, "position" in RR^2)$.]
+#definition[
+  A _vertex inputs/outputs_ are a named list of attributes in $RR^n$ or $ZZ^n$ (called _vertex attributes_).
+  Vertex outputs must always contain at least a homogeneous coordinate $mono("position") in RR^4$.
+]
+#example[Let $V_a$ have $(mono("color") in RR^4, mono("position") in RR^2)$.]
 
 #definition[
-  A _vertex shader_ is a function $f: V_a -> V_b$ that maps a vertex to another vertex.
+  A _vertex shader_ is a function $f: V_a -> V_b$ that maps vertex inputs to vertex outputs.
 ]
 
 #definition[
-  A _fragment shader_ is a function $f: V -> RR^4$ that outputs a color at a vertex.
+  A _fragment shader_ is a function $f: V -> RR^4$ that takes interpolated vertex outputs at a pixel and outputs the color at that pixel.
 ]
 
 == Interpolation
@@ -42,9 +45,9 @@ Positions are passed into the fragment shader in NDC, arranged as $[-1, 1]^2$ li
   caption: [The fragment shader is evaluated at each pixel inside the shaded region.],
 )<fig:screen-space>
 
-== Tesselation <def:tessellation>
+== Polygon triangulation and meshes <def:triangulation>
 
-Throughout this project we'll also use a common idea in computer graphics called #link("https://en.wikipedia.org/wiki/Tessellation_(computer_graphics)")[tesselation].
+Throughout this project we'll also use a common idea in computer graphics called #link("https://en.wikipedia.org/wiki/Polygon_triangulation")[triangulation].
 This is the process of dividing a shape into connected triangles.
 These do not need to be aligned to any axes but in general for optimal rendering we want to minimize both the number of triangles per shape, as well as the number of pixels (i.e. area in NDC) they cover.
 
@@ -59,13 +62,13 @@ Suppose we wish to set up shaders that render a circle on the screen.
 Our GPU speaks in triangles, even for a point we must send some tesselation and decide which pixels to keep to render a point.
 To simplify things a little, we actually benefit from using a single tesselation for all our hyperbolic shapes, in particular a *quad*, composed of two triangles aligned to the x and y axes like so:
 
+#let uv = $mono("uv")$
+
 #figure(
   diagrams.quad,
-  caption: [A quad made of two triangles, with the #text(fill: accent)[_uv_] parameter at each vertex.],
+  caption: [A quad made of two triangles, with the #text(fill: accent)[#uv] parameter at each vertex.],
 )<fig:quad>
 
-
-#let uv = $mono("uv")$
 
 Our vertex shader outputs a list of vertices arranged in this shape, in particular it outputs 6 vertices, forming two triangles.
 It also assigns each vertex a $uv$ parameter that goes over $[0,1] times [0,1]$.

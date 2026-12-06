@@ -14,14 +14,14 @@ from pathlib import Path
 LOSSLESS = True        # Lossless mode: exact pixels (or nearly, see SLIGHT_LOSS). Good for diagrams/UI.
 
 # Lossy mode (LOSSLESS = False)
-QUALITY = 85            # 0-100, lower = smaller files and more visible artifacts.
+QUALITY = 90            # 0-100, lower = smaller files and more visible artifacts.
 
 # Lossless mode (LOSSLESS = True)
 SLIGHT_LOSS = 100         # 0-100, 0 = exact pixels. Higher values round colours more to compress better.
 EFFORT = 100            # 0-100, how hard to search for a smaller encoding. Never changes pixels.
 
 METHOD = 6              # 0-6, encoder speed/size trade-off in both modes: higher = smaller, slower.
-RECURSIVE = False       # Also convert PNGs in subfolders.
+RECURSIVE = True       # Also convert PNGs in subfolders.
 OVERWRITE = False       # Re-encode even if an up-to-date .webp already exists.
 DELETE_ORIGINALS = False  # Remove each .png after it converts successfully.
 CWEBP = "cwebp"         # Path to the cwebp executable.

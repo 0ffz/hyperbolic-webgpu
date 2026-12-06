@@ -2,45 +2,129 @@
 #import "/figures/diagrams.typ"
 #import "/figures/diagrams-3d.typ"
 
+// Summary of a model's properties, shown under its heading.
+#let yes-no(b) = if b [#sym.checkmark] else [#sym.crossmark]
+
+#let model-properties(conformal: none, chart: none, bounded: none, geodesics: none) = plain-note({
+  // set par(justify: false)
+  let tags = (
+    (conformal, [Conformal]),
+    (chart, [2D Chart]),
+    (bounded, [Bounded]),
+  )
+    .filter(((on, _)) => on)
+    .map(((_, title)) => tag(title))
+  if tags.len() > 0 {
+    [*Properties:* ]
+    tags.join(context if target() == "html" { [ ] } else { h(0.4em) })
+    linebreak()
+  }
+  [*Geodesics are:* #geodesics]
+})
+
 // Reference
 
 = Models of the hyperbolic plane <reference:plane-models>
 
-We refer to embeddings of the hyperbolic plane as "models" throughout the application, with three currently implemented: the Poincare disk, upper-half plane, and hyperboloid models. The application stores all points in the hyperboloid model embedded in $RR^3$. To get other models, we use various projections described below.
+We refer to embeddings of the hyperbolic plane as "models" throughout the application, with three currently implemented: the Poincaré disk, upper-half plane, and hyperboloid models. The application stores all points in the hyperboloid model embedded in $RR^3$. To get other models, we use various projections described below.
 
 == The hyperboloid
 
-Our underlying coordinate space described in @topics:hyperboloid. Points live on the plane $H^2$. @reference:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Their normals can also be embedded in $RR^3$, to classify them we use terms from Ratcliffe like space-like and time-like which indicate whether they land inside or outside the light cone shown below:
+A vector space with Lorentz inner product, and hyperbolic distance metric definitions. @topics:hyperboloid provides background. Points live on the plane $H^2$. @reference:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Below are definitions mainly from Ratcliffe's textbook @ratcliffeFoundationsHyperbolicManifolds2006 for this model.
 
-// TODO should we refer to the R^3 as R^(2,1) consistently here? Check how terms like "embedding" are used here to be more accurate to Ratcliffe.
+
+#model-properties(
+  conformal: false,
+  chart: false,
+  bounded: false,
+  geodesics: [Planes with space-like normals through the origin intersected with $H^2$],
+)
 
 #figure(
   diagrams-3d.light-cone(),
   caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $t > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
 )<fig:light-cone>
 
-== Gans
+#definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[Lorentzian inner product][
+  We define the _Lorentzian inner product_ $ lorentz(x, y) = x_1y_1 + x_2y_2 + ... - x_n y_n $
+  Then Lorentzian $n$-space is the inner product space consisting of the vector space $RR^n$ with this inner product.
+]<def:lorentzian-inner-product>
+
+#remark[Ratcliffe defines this instead with $x_1 y_1$ being negative, however it turns out for us the form above makes it line up more with GPU matrix conventions.]
+
+//TODO is it worth defining in terms of norm, maybe just saying lorentz(x, x) = -1 is fine, is the length intuition worth it?
+#definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]])[Hyperboloid model $H^n$][
+  Let $ F^n = {x ∈ RR^(n+1) : norm(x)^2 = −1} $
+
+  Then the _hyperboloid model_ $H^n$ is defined as the positive sheet of $F^n$.
+]<def:hyperboloid-model>
+
+// TODO should we refer to the R^3 as R^(2,1) consistently here? Check how terms like "embedding" are used here to be more accurate to Ratcliffe.
+
+//TODO definition of space-like, time-like
+// Shape normals can also be embedded in $RR^3$, to classify them we use terms from Ratcliffe like space-like and time-like which indicate whether they land inside or outside the light cone shown below:
+
+=== Gans
+
+#model-properties(
+  conformal: false,
+  chart: true,
+  bounded: false,
+  geodesics: [Branches of hyperbolas, or lines through the origin],
+)
+
+Projection of the hyperboloid model down to the plane at $t=0$
 
 // The same plane drawn in different ways: switch the projection in the View panel and
 // watch one construction change shape. What is preserved (angles in the disk and
 // half-plane, straight lines in Klein) and what is not (distances).
-=== Poincaré disk
+== Poincaré disk
+
+#model-properties(
+  conformal: true,
+  chart: true,
+  bounded: true,
+  geodesics: [Circular arcs orthogonal to the boundary circle, or diameters],
+)
 #keep-colors[#figure(
   diagrams.rectified-poincare,
-  caption: [Poincaré disk. Geodesics are circular arcs.],
+  caption: [Poincaré disk.], //TODO specify what tiling this is
 )<fig:rectified-poincare>]
 == Upper half-plane
 
+#model-properties(
+  conformal: true,
+  chart: true,
+  bounded: false,
+  geodesics: [Semicircles orthogonal to the real axis, or vertical lines],
+)
+
+=== Band
+
+#model-properties(
+  conformal: true,
+  chart: true,
+  bounded: false,
+  geodesics: [S-shaped curves, or vertical lines],
+)
+
 == Klein
+
+#model-properties(conformal: false, chart: true, bounded: true, geodesics: [Straight chords of the boundary circle])
 
 #keep-colors[#figure(
   diagrams.rectified-klein,
-  caption: [Klein model. Geodesics are straight lines.],
+  caption: [Klein model.],
 )<fig:rectified-klein>]
 
 == Hemisphere
 
-== Band
+#model-properties(
+  conformal: true,
+  chart: false,
+  bounded: true,
+  geodesics: [Vertical planes intersected with the hemisphere],
+)
 
 == Further reading
 

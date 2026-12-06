@@ -70,7 +70,7 @@ Note the singularity at $x_A = x_B$, where we must draw a vertical line instead.
 
 == Optimal quads in the Poincaré disk model
 
-Recall that in the Poincare disk, our line segment from $A$ to $B$ is an arc of a circle with center
+Recall that in the Poincaré disk, our line segment from $A$ to $B$ is an arc of a circle with center
 $P$ and radius $r$, which meets the unit circle at right angles:
 // Write out explanation here, I've got a #link("https://www.desmos.com/3d/3fzofd3cpj")[*Desmos construction*] I built for this earlier that I need to review :')
 

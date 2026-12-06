@@ -1105,3 +1105,92 @@
 //   content((cx, -0.35), text(size: 8pt, [Upper half-plane]), anchor: "north")
 // })
 
+
+// A camera ray r(t) = P + t d crossing the hyperboloid (in profile) twice.
+#let camera-ray = canvas(length: 1cm, {
+  import draw: *
+  set-style(stroke: 0.7pt)
+  // Hyperboloid profile t = sqrt(1 + x^2), centred under the ray.
+  let cx = 1.6
+  line(
+    ..range(41).map(i => {
+      let x = -1.7 + 3.4 * i / 40
+      (cx + x, calc.sqrt(1 + x * x))
+    }),
+    stroke: 0.7pt + hyp-green,
+  )
+  // Camera: a small frustum icon with its apex at the ray's origin.
+  let o = (-1, 1.8)
+  line(o, (-0.45, 2.05), (-0.55, 1.45), close: true, stroke: 0.8pt)
+  // The ray r(t) = o + t dir.
+  let dir = (4.8, -0.7)
+  let at(t) = (o.at(0) + t * dir.at(0), o.at(1) + t * dir.at(1))
+  line(o, at(1), stroke: 0.8pt + accent, mark: (end: ">", fill: accent))
+  content(at(1), text(fill: accent, $r(t)$), anchor: "west", padding: 0.1)
+  // Hits with the profile: y^2 - (x - cx)^2 = 1, a quadratic in t.
+  let x0 = o.at(0) - cx
+  let (dx, dy) = dir
+  let a = dy * dy - dx * dx
+  let b = 2 * (o.at(1) * dy - x0 * dx)
+  let c = o.at(1) * o.at(1) - x0 * x0 - 1
+  let s = calc.sqrt(b * b - 4 * a * c)
+  let hits = ((-b + s) / (2 * a), (-b - s) / (2 * a)).sorted()
+  for (i, t) in hits.enumerate() {
+    circle(at(t), radius: 0.06, fill: hyp-red, stroke: none)
+    content(at(t), text(fill: hyp-red, $I_#(i + 1)$), anchor: "south", padding: 0.12)
+  }
+})
+
+// The ray of a pixel in NDC (fixed x, y; z from 0 to 1) and, through the inverse projection
+// matrix, the same ray in the camera's view frustum.
+#let ndc-frustum = canvas(length: 1cm, {
+  import draw: *
+  set-style(stroke: 0.7pt)
+  // Cabinet projection: x right, y up, depth z up and to the right.
+  let P(p, shift: 0) = (shift + p.at(0) + 0.55 * p.at(2), p.at(1) + 0.4 * p.at(2))
+  // Edges of a box given its 8 corners as f(sx, sy, sz) for signs/ends in {0, 1}.
+  // Edges at the back-bottom-left corner (0, 0, 1) are hidden.
+  let box(f, shift) = {
+    let c(i, j, k) = P(f(i, j, k), shift: shift)
+    for (a, b) in (
+      ((0, 0, 0), (1, 0, 0)),
+      ((0, 1, 0), (1, 1, 0)),
+      ((0, 0, 0), (0, 1, 0)),
+      ((1, 0, 0), (1, 1, 0)),
+      ((0, 1, 1), (1, 1, 1)),
+      ((1, 0, 1), (1, 1, 1)),
+      ((0, 1, 0), (0, 1, 1)),
+      ((1, 0, 0), (1, 0, 1)),
+      ((1, 1, 0), (1, 1, 1)),
+      ((0, 0, 1), (1, 0, 1)),
+      ((0, 0, 1), (0, 1, 1)),
+      ((0, 0, 0), (0, 0, 1)),
+    ) {
+      let hidden = a == (0, 0, 1) or b == (0, 0, 1)
+      line(c(..a), c(..b), stroke: if hidden { (dash: "dashed") } else { 0.7pt })
+    }
+  }
+  // NDC: x, y in [-1, 1], z in [0, 1] (drawn 2 units deep).
+  let ndc(x, y, z) = (x, y, 2 * z)
+  box((i, j, k) => ndc(2 * i - 1, 2 * j - 1, k), 0)
+  // The frustum: invert the perspective divide, with near/far depths n and f.
+  let (n, f, s) = (1.6, 4.4, 0.27)
+  let view(x, y, z) = {
+    let d = n * f / (f - z * (f - n))
+    (x * d * s, y * d * s, d - n)
+  }
+  let shift = 6
+  box((i, j, k) => view(2 * i - 1, 2 * j - 1, k), shift)
+
+  // The pixel's ray in both spaces.
+  let (rx, ry) = (0.35, -0.45)
+  let ray = (stroke: 0.9pt + accent, mark: (end: ">", fill: accent))
+  line(P(ndc(rx, ry, 0)), P(ndc(rx, ry, 1)), ..ray)
+  circle(P(ndc(rx, ry, 0)), radius: 0.05, fill: accent, stroke: none)
+  line(P(view(rx, ry, 0), shift: shift), P(view(rx, ry, 1), shift: shift), ..ray)
+  circle(P(view(rx, ry, 0), shift: shift), radius: 0.05, fill: accent, stroke: none)
+
+  // "inverse projection matrix" arrow between them (NDC back to view space).
+  bezier((2.7, 1.3), (4.5, 1.3), (3.6, 1.8), mark: (end: ">", fill: black))
+  content((3.6, 1.8), [inverse projection matrix], anchor: "south", padding: 0.08)
+})
