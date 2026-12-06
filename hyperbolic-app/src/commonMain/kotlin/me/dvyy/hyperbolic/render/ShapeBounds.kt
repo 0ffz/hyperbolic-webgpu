@@ -1,5 +1,6 @@
 package me.dvyy.hyperbolic.render
 
+import androidx.collection.MutableIntList
 import me.dvyy.engine.math.BoundingRect
 import me.dvyy.engine.math.NDC
 import me.dvyy.engine.math.Vec2
@@ -27,16 +28,22 @@ import me.dvyy.hyperbolic.model.primitive.Triangle
  * from a point on screen back to a hyperbolic point. Since the search starts from the screen, it also never looks at
  * the parts of a shape that are off screen.
  *
+ * Pass [debug] to record what the search did (for the overlay in `boundsDebugOverlay`).
+ *
  * see docs/content/technical/topics/optimal-quads.typ
  */
 context(viewport: Viewport)
-fun calculateBoundingQuad(shape: HyperbolicShape, samples: ScreenSamples): BoundingRect<NDC>? {
+fun calculateBoundingQuad(
+    shape: HyperbolicShape,
+    samples: ScreenSamples,
+    debug: BoundsDebug? = null,
+): BoundingRect<NDC>? {
     val bounds = LatticeBounds()
     val startSize = LATTICE_SIZE / START_TILES
     for (i in 0 until START_TILES) for (j in 0 until START_TILES) {
-        cover(shape, samples, i * startSize, j * startSize, startSize, depth = 0, bounds)
+        cover(shape, samples, i * startSize, j * startSize, startSize, depth = 0, bounds, debug)
     }
-    return bounds.toNdc()
+    return bounds.toNdc().also { if (it != null) debug?.quads?.add(it) }
 }
 
 /**
@@ -52,6 +59,13 @@ class ScreenSamples {
     private val computed = BooleanArray(SIDE * SIDE)
 
     fun reset() = computed.fill(false)
+
+    /** Calls [block] with every lattice point converted since the last [reset], and whether it hit the model. */
+    fun forEachComputed(block: (ndc: Vec2<NDC>, hit: Boolean) -> Unit) {
+        for (index in computed.indices) {
+            if (computed[index]) block(latticeToNdc(index / SIDE, index % SIDE), points[index] != null)
+        }
+    }
 
     /** The hyperbolic point under lattice point ([i], [j]), see [toHyperbolic]. */
     context(viewport: Viewport)
@@ -93,30 +107,109 @@ private fun cover(
     size: Int,
     depth: Int,
     bounds: LatticeBounds,
+    debug: BoundsDebug?,
 ) {
     // Use the centre as c when it's on the model, otherwise the first corner that is (tiles straddling the model's
     // edge). Points that miss the model are left out, see [tileRadius].
     val half = size / 2
     var c: HyperbolicPoint? = null
+    var cIndex = -1
     var hits = 0
     var rho = 0.0
     for (k in 0 until 5) {
         val point = samples[x0 + POINT_OFFSETS_X[k] * half, y0 + POINT_OFFSETS_Y[k] * half] ?: continue
         hits++
-        if (c == null) c = point else rho = maxOf(rho, tileRadius(c, point))
+        if (c == null) {
+            c = point
+            cIndex = k
+        } else rho = maxOf(rho, tileRadius(c, point))
     }
     // Shortcut: if none of the five points hit the model, assume the whole tile misses it, see [START_TILES]
-    if (c == null) return
+    if (c == null) {
+        debug?.record(x0, y0, size, TileResult.OffModel, cIndex)
+        return
+    }
 
     val sd = shape.signedDistance(c)
     // If some points missed the model, ρ only covers the part we hit, which can be far too small (e.g. a large tile
     // with the whole hyperboloid inside it, hitting only its centre). Only trust it once tiles are as small as they get.
     val trustRho = hits == 5 || depth == MAX_DEPTH
-    if (trustRho && sd < -rho) return
-    if (trustRho && sd > rho) return bounds.include(x0, y0, size)
+    if (trustRho && sd < -rho) {
+        debug?.record(x0, y0, size, TileResult.Empty, cIndex)
+        return
+    }
+    if (trustRho && sd > rho) {
+        debug?.record(x0, y0, size, TileResult.Full, cIndex)
+        return bounds.include(x0, y0, size)
+    }
 
-    if (depth == MAX_DEPTH) return bounds.include(x0, y0, size)
-    for (i in 0..1) for (j in 0..1) cover(shape, samples, x0 + i * half, y0 + j * half, half, depth + 1, bounds)
+    if (depth == MAX_DEPTH) {
+        debug?.record(x0, y0, size, TileResult.Boundary, cIndex)
+        return bounds.include(x0, y0, size)
+    }
+    debug?.record(x0, y0, size, TileResult.Split, cIndex)
+    for (i in 0..1) for (j in 0..1) {
+        cover(shape, samples, x0 + i * half, y0 + j * half, half, depth + 1, bounds, debug)
+    }
+}
+
+/** What [cover] decided for a tile. */
+enum class TileResult {
+    /** None of the five points hit the model, skipped without evaluating the shape. */
+    OffModel,
+
+    /** sd(c) < -ρ: the shape is certainly not in the tile. */
+    Empty,
+
+    /** sd(c) > ρ: the shape certainly covers the whole tile. */
+    Full,
+
+    /** Undecided, split into quarters (which get their own records). */
+    Split,
+
+    /** Undecided at [MAX_DEPTH], kept. */
+    Boundary,
+}
+
+/**
+ * Record of what [calculateBoundingQuad] did, for visualizing it. Shared between all shapes in a frame, call [reset]
+ * along with [ScreenSamples.reset].
+ */
+class BoundsDebug {
+    /** One entry per visited tile, five ints each: x0, y0, size (lattice units), [TileResult] ordinal, c's index. */
+    private val tiles = MutableIntList()
+
+    /** Final quad of every shape that had one, before the caller's padding. */
+    val quads = mutableListOf<BoundingRect<NDC>>()
+
+    val tileCount get() = tiles.size / 5
+
+    fun reset() {
+        tiles.clear()
+        quads.clear()
+    }
+
+    internal fun record(x0: Int, y0: Int, size: Int, result: TileResult, cIndex: Int) {
+        tiles.add(x0); tiles.add(y0); tiles.add(size); tiles.add(result.ordinal); tiles.add(cIndex)
+    }
+
+    /**
+     * Calls [block] with every tile visited, in visiting order: its NDC corners, the result, and the NDC point whose
+     * signed distance was evaluated (null for [TileResult.OffModel], where none was).
+     */
+    fun forEachTile(block: (min: Vec2<NDC>, max: Vec2<NDC>, result: TileResult, evaluated: Vec2<NDC>?) -> Unit) {
+        for (t in 0 until tileCount) {
+            val x0 = tiles[t * 5]
+            val y0 = tiles[t * 5 + 1]
+            val size = tiles[t * 5 + 2]
+            val result = TileResult.entries[tiles[t * 5 + 3]]
+            val k = tiles[t * 5 + 4]
+            val half = size / 2
+            val evaluated = if (k < 0) null
+            else latticeToNdc(x0 + POINT_OFFSETS_X[k] * half, y0 + POINT_OFFSETS_Y[k] * half)
+            block(latticeToNdc(x0, y0), latticeToNdc(x0 + size, y0 + size), result, evaluated)
+        }
+    }
 }
 
 /** Centre first, then the corners, in units of half a tile. */

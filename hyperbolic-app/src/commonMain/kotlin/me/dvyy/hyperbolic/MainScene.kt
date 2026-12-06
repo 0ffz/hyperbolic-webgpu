@@ -15,9 +15,11 @@ import me.dvyy.generated.shaders.*
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.Tools
 import me.dvyy.hyperbolic.model.geometry.Projection
+import me.dvyy.hyperbolic.render.BoundsDebug
 import me.dvyy.hyperbolic.render.ConstructionRenderer
 import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.render.projection
+import me.dvyy.hyperbolic.ui.boundsDebugOverlay
 import me.dvyy.hyperbolic.ui.construction.constructionLabels
 import me.dvyy.hyperbolic.ui.construction.constructionPanel
 import me.dvyy.hyperbolic.ui.tools.toolBar
@@ -58,6 +60,7 @@ fun Scene.hyperbolicGeometryScene() {
         val t = Time.gameTime
         context(viewport, construction) {
             ui.use(windowSize.width, windowSize.height) {
+                constructionRenderer.boundsDebug?.let { boundsDebugOverlay(it, constructionRenderer.screenSamples) }
                 constructionLabels(construction)
                 // Left sidebar
                 row {
@@ -127,6 +130,11 @@ fun Scene.hyperbolicGeometryScene() {
             // undo/redo
             if (press.modifiers.primary && press.key == Key.of('z')) {
                 if (press.modifiers.shift) construction.redo() else construction.undo()
+            }
+            // Toggle the bounding quad search overlay
+            if (press.modifiers.primary && press.key == Key.of('b')) {
+                constructionRenderer.boundsDebug = if (constructionRenderer.boundsDebug == null) BoundsDebug() else null
+                this@hyperbolicGeometryScene.engine.requestRedraw()
             }
             if (press.key == Key.Escape) {
                 tools.cancel()

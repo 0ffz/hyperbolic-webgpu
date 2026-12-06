@@ -63,6 +63,40 @@ class DrawScope(
         }
     }
 
+    /**
+     * A rect at pixel coordinates from the node's top-left corner, from ([left], [top]) to ([right], [bottom]).
+     * Unlike [rect] with [Offsets], the coordinates aren't quantized, so they work anywhere on screen.
+     */
+    fun rectAt(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        color: Color,
+        borderColor: Color = color,
+        borderWidth: Float = 0f,
+        cornerRadius: Float = 0f,
+    ) {
+        append {
+            anchors = Anchors.TopLeft
+            offsets(left, top, right, bottom)
+            this.color = color
+            this.borderColor = borderColor
+            this.borderWidth = borderWidth
+            this.cornerRadius = cornerRadius
+        }
+    }
+
+    /** A circle centred at ([x], [y]) pixels from the node's top-left corner: a square rect, fully rounded. */
+    fun circle(
+        x: Float,
+        y: Float,
+        radius: Float,
+        color: Color,
+        borderColor: Color = color,
+        borderWidth: Float = 0f,
+    ) = rectAt(x - radius, y - radius, x + radius, y + radius, color, borderColor, borderWidth, cornerRadius = radius)
+
     fun textLine(
         text: String,
         font: Font,
