@@ -15,6 +15,7 @@ enum ElementType : uint {
     Circle,
     Geodesic,
     LineSegment,
+    Tiling,
     Background
 };
 
@@ -87,7 +88,9 @@ float shapeDistance(ElementType type, uint offset, HyperbolicPoint p) {
     case ElementType.Geodesic:
         return loadDistance<HypGeodesic>(offset, p);
     case ElementType.LineSegment:
-        return loadDistance<LineSegment>(offset, p);
+        return loadDistance<HypLineSegment>(offset, p);
+    case ElementType.Tiling:
+        return loadDistance<HypTiling>(offset, p);
     default:
         return -1.0;
     }
@@ -109,7 +112,7 @@ struct HypGeodesic : Primitive {
     }
 }
 [HostStruct("packed")]
-struct LineSegment : Primitive {
+struct HypLineSegment : Primitive {
     HyperbolicPoint a;
     HyperbolicPoint b;
     float3 normal;
@@ -126,6 +129,44 @@ struct LineSegment : Primitive {
         } else {
             return -min(p.distanceTo(a), p.distanceTo(b));
         }
+    }
+}
+// TODO this is from https://roy.red/posts/uniting-spherical-and-hyperbolic-tilings/
+[HostStruct("packed")]
+struct HypTiling : Primitive {
+    float p;
+    float q;
+    float r;
+
+    float3 fold(float space, float3 p, in float3 dir, inout int n) {
+        // Reflect if we're outside the fundamental region
+        float dt = dot(p, dir);
+        if (dt < 0.) {
+            n = n + 1;
+            return p - 2 * dt * dir * float3(1, 1, space);
+        }
+        return p;
+    }
+    float distance(HyperbolicPoint point) {
+        float space = float(sign(q * r + p * r + p * q - p * q * r));
+        // Calculate cutting planes
+        float ab = -cospi(1 / p);
+        float bc = -cospi(1 / q);
+        float ac = -cospi(1 / r);
+        float3 a = float3(1, 0, 0);
+        float3 b = float3(ab, sinpi(1 / p), 0.);
+        float c0 = ac;
+        float c1 = (bc - b[0] * c0) / b[1];
+        float3 c = float3(c0, c1, sqrt(abs(1. - c0 * c0 - c1 * c1)));
+        int n = 0;
+        int m = 0;
+        var w = point.position;
+        for (int i = 0; i < 10; i++) {
+            w = fold(space, w, a, m);
+            w = fold(space, w, b, m);
+            w = fold(space, w, c, n);
+        }
+        return dotL(w, a);
     }
 }
 

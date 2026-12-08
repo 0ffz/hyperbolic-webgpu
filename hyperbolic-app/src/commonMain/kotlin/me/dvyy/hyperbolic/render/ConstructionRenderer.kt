@@ -21,7 +21,6 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.*
 import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.LineSegment
 
 class ConstructionRenderer(
     val gui: GUI,
@@ -66,6 +65,7 @@ class ConstructionRenderer(
             ) {
                 if (options.color == Colors.transparent) return
                 val selected = name != null && name in construction.selectedShapes
+                val colored = if (selected) options.color.mix(theme.primary, 0.7) else options.color
                 when (primitive) {
                     is HyperbolicPoint -> {
                         val clip = viewport.viewProjectionMatrix * proj.toWorld(primitive).withW(1.0)
@@ -96,7 +96,6 @@ class ConstructionRenderer(
                             val padded = bounds.inflate(viewport.pxToNdcSize(strokePx))
                             rect(padded.min.x, padded.min.y, padded.width, padded.height)
                             style {
-                                val colored = if (selected) options.color.mix(theme.primary, 0.7) else options.color
                                 fill(colored.copy(a = 0.1))
                                 outline(colored)
                             }
@@ -115,9 +114,10 @@ class ConstructionRenderer(
                                         normal(primitive.a geodesicNormal primitive.b)
                                     }.offset
                                 }
+
                                 is LineSegment -> {
                                     type = ElementType.LineSegment
-                                    dataOffset = primitiveData.append(me.dvyy.generated.shaders.LineSegment) {
+                                    dataOffset = primitiveData.append(HypLineSegment) {
                                         a.position(primitive.a)
                                         b.position(primitive.b)
                                         normal(primitive.a geodesicNormal primitive.b)
@@ -149,6 +149,22 @@ class ConstructionRenderer(
                     }
 
                     is Primitive.Isomorphism -> {}
+                    is Primitive.Tiling -> {
+                        buffer.append {
+                            type = ElementType.Tiling
+                            dataOffset = primitiveData.append(HypTiling) {
+                                p = primitive.p.toFloat()
+                                q = primitive.q.toFloat()
+                                r = primitive.r.toFloat()
+                            }.offset
+                            rect(-1f, -1f, 2f, 2f)
+                            style {
+                                fill(colored.copy(a = 0.1))
+                                outline(colored)
+                            }
+                        }
+
+                    }
 //                    is LorentzMatrix -> {
 //                        val size = 3
 //                        for(i in -size..size) {

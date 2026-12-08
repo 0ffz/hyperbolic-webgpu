@@ -88,6 +88,12 @@ data class EvaluatedConstruction(
                 val b = it[1] as HyperbolicShape
                 intersect(a, b)
             })
+            define("tiling", constructionFunction(4) {
+                val p = it[0] as Double
+                val q = it[1] as Double
+                val r = it[2] as Double
+                Primitive.Tiling(p.toInt(), q.toInt(), r.toInt())
+            })
             define("reflect", constructionFunction(2, { target, index, arguments ->
                 val line = arguments[0] as Geodesic
                 // Reflect matrix, only pass to shape parameter (i.e. line being reflected against should not move)

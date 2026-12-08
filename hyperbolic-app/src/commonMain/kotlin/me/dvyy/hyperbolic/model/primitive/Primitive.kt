@@ -134,6 +134,7 @@ data class Circle(val center: HyperbolicPoint, val radius: Double) : HyperbolicS
 sealed interface Primitive {
     object Background : Primitive
 
+    class Tiling(val p: Int, val q: Int, val r: Int) : Primitive
     data class Isomorphism(val matrix: LorentzMatrix) : Primitive
 }
 
