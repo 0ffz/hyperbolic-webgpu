@@ -5,11 +5,7 @@ import me.dvyy.engine.math.Px
 import me.dvyy.engine.math.Vec2
 import me.dvyy.engine.math.distanceTo
 import me.dvyy.hyperbolic.editor.tools.Tool
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
-import me.dvyy.hyperbolic.model.primitive.Circle
-import me.dvyy.hyperbolic.model.primitive.Geodesic
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
+import me.dvyy.hyperbolic.model.primitive.*
 import me.dvyy.hyperbolic.render.Viewport
 import kotlin.coroutines.*
 import kotlin.math.abs
@@ -77,6 +73,7 @@ class Tools(
         suspend fun pointOrCreate() = pick { findClosest<HyperbolicPoint>(it, 12.0) ?: createPointAt(it) }
         suspend fun line() = pick { findClosest<Geodesic>(it) }
         suspend fun circle() = pick { findClosest<Circle>(it) }
+        suspend fun triangle() = pick { findClosest<Triangle>(it) }
         suspend fun shape(): DisplayedPrimitive<out HyperbolicShape> =
             pick { findClosest<HyperbolicPoint>(it, 14.0) ?: findClosest<HyperbolicShape>(it) }
 
@@ -121,6 +118,12 @@ class Tools(
             construction.update { addCells("${nextShapeName()} = line($a, $b)") }
         }
 
+        Tool.Segment -> tool {
+            val a = pointOrCreate()
+            val b = pointOrCreate()
+            construction.update { addCells("${nextShapeName()} = lineSegment($a, $b)") }
+        }
+
         Tool.Triangle -> tool {
             val a = pointOrCreate()
             val b = pointOrCreate()
@@ -141,6 +144,13 @@ class Tools(
             construction.update {
                 val name = if (target.primitive is HyperbolicPoint) nextPointName() else nextShapeName()
                 addCells("$name = reflect($mirror, $target)")
+            }
+        }
+        Tool.Translate -> tool {
+            val start = point()
+            val end = point()
+            construction.update {
+                addCells("${nextShapeName()} = translate(line($start, $end), dist($start, $end))")
             }
         }
 
@@ -164,12 +174,22 @@ class Tools(
                 }
             }
         }
+
         Tool.Angle -> tool {
             val a = point()
             val b = point()
             val c = point()
             construction.update {
                 addCells("${nextShapeName()} = angle($a, $b, $c)")
+            }
+        }
+
+        Tool.Area -> tool {
+            val a = shape()
+            if (a.primitive is Triangle || a.primitive is Circle) {
+                construction.update {
+                    addCells("${nextShapeName()} = area($a)")
+                }
             }
         }
 

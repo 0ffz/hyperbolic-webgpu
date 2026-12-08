@@ -21,6 +21,7 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.*
 import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.LineSegment
 
 class ConstructionRenderer(
     val gui: GUI,
@@ -114,6 +115,14 @@ class ConstructionRenderer(
                                         normal(primitive.a geodesicNormal primitive.b)
                                     }.offset
                                 }
+                                is LineSegment -> {
+                                    type = ElementType.LineSegment
+                                    dataOffset = primitiveData.append(me.dvyy.generated.shaders.LineSegment) {
+                                        a.position(primitive.a)
+                                        b.position(primitive.b)
+                                        normal(primitive.a geodesicNormal primitive.b)
+                                    }.offset
+                                }
 
                                 is Triangle -> {
                                     type = ElementType.Triangle
@@ -140,6 +149,17 @@ class ConstructionRenderer(
                     }
 
                     is Primitive.Isomorphism -> {}
+//                    is LorentzMatrix -> {
+//                        val size = 3
+//                        for(i in -size..size) {
+//                            for(j in -size..size) {
+//                                val pt = HyperbolicPoint(i.toDouble(), j.toDouble())
+//                                val geo = Geodesic(pt, primitive * pt)
+//
+//                                renderPrimitive(LineSegment(pt, pt.boost(geo, 0.1)), options, null)
+//                            }
+//                        }
+//                    }
                 }
             }
             renderPrimitive(Primitive.Background, DisplayOptions(Tailwind.black), null)

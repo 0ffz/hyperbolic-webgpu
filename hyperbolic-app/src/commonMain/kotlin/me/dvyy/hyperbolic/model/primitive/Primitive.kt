@@ -31,27 +31,66 @@ data class Triangle(val a: HyperbolicPoint, val b: HyperbolicPoint, val c: Hyper
 
     //TODO cut off geodesics so the point is actually on triangle
     override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint {
-        val m1 = Geodesic(a, b).closestPoint(point)
-        val m2 = Geodesic(b, c).closestPoint(point)
-        val m3 = Geodesic(c, a).closestPoint(point)
+        val m1 = LineSegment(a, b).closestPoint(point)
+        val m2 = LineSegment(b, c).closestPoint(point)
+        val m3 = LineSegment(c, a).closestPoint(point)
         return listOf(m1, m2, m3).minBy { it.distanceTo(point) }
     }
 }
 
-//TODO pass normal and optional endpoints instead?
-data class Geodesic(val a: HyperbolicPoint, val b: HyperbolicPoint) : HyperbolicShape {
-    val normal = a geodesicNormal b
-    override fun signedDistance(point: HyperbolicPoint): Double = -abs(distanceToLine(point, normal))
+/**
+ * A shape lying on the geodesic through [a] and [b], i.e. on H² ∩ [normal]^⊥.
+ * Implementations decide how much of that geodesic they cover (all of it, or just a segment).
+ */
+sealed interface Line : HyperbolicShape {
+    val a: HyperbolicPoint
+    val b: HyperbolicPoint
 
-    override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint {
-        return point.boost(perpendicular(point), -distanceToLine(point, normal))
-    }
+    /** Unit space-like normal of the plane (through the origin) that cuts out this line's geodesic. */
+    val normal: Vec3<Lorentz>
+
+    /** Signed distance from [point] to the full geodesic, positive on the side [normal] points to. */
+    fun distanceToGeodesic(point: HyperbolicPoint): Double = distanceToLine(point, normal)
+
+    /** Foot of the perpendicular from [point] onto the full geodesic (ignoring any endpoints). */
+    fun projectToGeodesic(point: HyperbolicPoint): HyperbolicPoint =
+        point.boost(perpendicular(point), -distanceToGeodesic(point))
 
     //TODO llm-generated, review and clean up
+    /** The geodesic through [through] that meets this line at a right angle. */
     fun perpendicular(through: HyperbolicPoint): Geodesic = Geodesic(
         through,
         (through.toVector() crossL normal)
     )
+}
+
+data class LineSegment(override val a: HyperbolicPoint, override val b: HyperbolicPoint) : Line {
+    override val normal = a geodesicNormal b
+
+    /** Whether [point] lies between the perpendiculars to this line through [a] and [b]. */
+    private fun footIsBetweenEndpoints(point: HyperbolicPoint): Boolean {
+        val ab = a dotL b
+        val pa = point dotL a
+        val pb = point dotL b
+        return pb + ab * pa >= 0 && pa + ab * pb >= 0
+    }
+
+    override fun signedDistance(point: HyperbolicPoint): Double =
+        if (footIsBetweenEndpoints(point)) -abs(distanceToGeodesic(point))
+        else -min(a.distanceTo(point), b.distanceTo(point))
+
+    override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint =
+        if (footIsBetweenEndpoints(point)) projectToGeodesic(point)
+        else listOf(a, b).minBy { it.distanceTo(point) }
+}
+
+//TODO pass normal and optional endpoints instead?
+data class Geodesic(override val a: HyperbolicPoint, override val b: HyperbolicPoint) : Line {
+    override val normal = a geodesicNormal b
+
+    override fun signedDistance(point: HyperbolicPoint): Double = -abs(distanceToGeodesic(point))
+
+    override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint = projectToGeodesic(point)
 
     //TODO llm-generated, review and clean up
     companion object {
@@ -108,6 +147,7 @@ inline fun isometry(shape: HyperbolicShape, definition: (HyperbolicPoint) -> Hyp
     is Circle -> Circle(definition(shape.center), shape.radius)
     is Triangle -> Triangle(definition(shape.a), definition(shape.b), definition(shape.c))
     is Geodesic -> Geodesic(definition(shape.a), definition(shape.b))
+    is LineSegment -> LineSegment(definition(shape.a), definition(shape.b))
 }
 
 /**
@@ -121,7 +161,7 @@ inline fun isometry(shape: HyperbolicShape, definition: (HyperbolicPoint) -> Hyp
 val HyperbolicShape.area: Double
     get() = when (this) {
         is HyperbolicPoint -> 0.0
-        is Geodesic -> 0.0
+        is Line -> 0.0
         is Circle -> 2 * PI * (cosh(radius) - 1)
         is Triangle -> PI - (angle(c, a, b) + angle(a, b, c) + angle(b, c, a))
     }

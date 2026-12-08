@@ -1,6 +1,6 @@
 package me.dvyy.hyperbolic.algebra
 
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 
 interface LoxCallable {
     val arity: Int

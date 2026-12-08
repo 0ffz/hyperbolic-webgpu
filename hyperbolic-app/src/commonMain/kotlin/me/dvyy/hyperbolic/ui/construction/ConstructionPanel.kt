@@ -20,9 +20,9 @@ import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
+import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.ui.horizontalDivider

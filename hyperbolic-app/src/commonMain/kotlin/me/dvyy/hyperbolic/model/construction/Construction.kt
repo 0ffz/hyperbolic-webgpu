@@ -4,7 +4,7 @@ import androidx.collection.ObjectList
 import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.ui.theme.Tailwind
 import me.dvyy.hyperbolic.algebra.Expr
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
+import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Primitive
 
 /**

@@ -11,25 +11,27 @@ enum class Tool(val icon: LucideIcon, val label: String) {
     Point(Lucide.CircleDot, "Point"),
     Midpoint(Lucide.CircleDot, "Midpoint"),
     Line(Lucide.Spline, "Line"),
+    Segment(Lucide.Spline, "Segment"),
     Triangle(Lucide.TriangleRight, "Triangle"),
-    Reflect(Lucide.MirrorRectangular, "Reflect"),
-    Transform(Lucide.Move3D, "Transform"),
     Circle(Lucide.Circle, "Circle points"),
+    Reflect(Lucide.MirrorRectangular, "Reflect"),
+    Translate(Lucide.Move3D, "Translate"),
     Intersect(Lucide.SquaresIntersect, "Intersection"),
-    Angle(Lucide.Angle, "Angle");
+    Angle(Lucide.Angle, "Angle"),
+    Area(Lucide.SquareDashed, "Area"),
+    ;
 
     companion object {
         val toolPanel = listOf<Pair<Tool, ObjectList<Tool>>>(
             Move to objectListOf(),
-            Point to objectListOf(),
-            Midpoint to objectListOf(),
-            Line to objectListOf(),
+            Point to objectListOf(Midpoint),
+            Line to objectListOf(Segment),
             Triangle to objectListOf(),
-            Reflect to objectListOf(),
-//            Transform to objectListOf(),
             Circle to objectListOf(),
+            Reflect to objectListOf(),
+            Translate to objectListOf(),
             Intersect to objectListOf(),
-            Angle to objectListOf(),
+            Angle to objectListOf(Area),
         )
     }
 }

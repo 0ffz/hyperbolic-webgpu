@@ -3,8 +3,8 @@ package me.dvyy.hyperbolic.algebra
 import androidx.collection.MutableObjectList
 import me.dvyy.hyperbolic.algebra.TokenType.*
 import me.dvyy.hyperbolic.model.construction.*
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import kotlin.math.PI
 
 /**

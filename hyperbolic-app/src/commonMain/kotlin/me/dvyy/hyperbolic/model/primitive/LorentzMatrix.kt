@@ -1,10 +1,7 @@
-package me.dvyy.hyperbolic.model.geometry
+package me.dvyy.hyperbolic.model.primitive
 
 import me.dvyy.engine.math.Mat3
-import me.dvyy.hyperbolic.model.primitive.Geodesic
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
-import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
-import me.dvyy.hyperbolic.model.primitive.isometry
+import me.dvyy.hyperbolic.model.geometry.*
 import kotlin.jvm.JvmInline
 import kotlin.math.*
 
@@ -12,7 +9,7 @@ import kotlin.math.*
  * Wrapper around a [Mat3] representing a Lorentz transformation that preserves points on the hyperboloid.
  */
 @JvmInline
-value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>) {
+value class LorentzMatrix private constructor(val matrix: Mat3<Lorentz, Lorentz>)/*: Primitive*/ {
     //TODO do we want a check or just prevent construction from a regular matrix?
 //    init{
 //        require() { "$matrix was not a Lorentz matrix"}

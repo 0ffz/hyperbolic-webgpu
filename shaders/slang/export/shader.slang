@@ -14,6 +14,7 @@ enum ElementType : uint {
     Point,
     Circle,
     Geodesic,
+    LineSegment,
     Background
 };
 
@@ -85,6 +86,8 @@ float shapeDistance(ElementType type, uint offset, HyperbolicPoint p) {
         return loadDistance<HypCircle>(offset, p);
     case ElementType.Geodesic:
         return loadDistance<HypGeodesic>(offset, p);
+    case ElementType.LineSegment:
+        return loadDistance<LineSegment>(offset, p);
     default:
         return -1.0;
     }
@@ -105,6 +108,27 @@ struct HypGeodesic : Primitive {
         return -abs(distanceToLine(p, normal));
     }
 }
+[HostStruct("packed")]
+struct LineSegment : Primitive {
+    HyperbolicPoint a;
+    HyperbolicPoint b;
+    float3 normal;
+    bool footIsBetweenEndpoints(HyperbolicPoint point) {
+        float ab = a.dotL(b);
+        float pa = point.dotL(a);
+        float pb = point.dotL(b);
+        return pb + ab * pa >= 0 && pa + ab * pb >= 0;
+    }
+
+    float distance(HyperbolicPoint p) {
+        if (footIsBetweenEndpoints(p)) {
+            return -abs(distanceToLine(p, normal));
+        } else {
+            return -min(p.distanceTo(a), p.distanceTo(b));
+        }
+    }
+}
+
 float distanceToLine(HyperbolicPoint point, float3 normal) {
     return asinh(point.dotL(normal));
 }

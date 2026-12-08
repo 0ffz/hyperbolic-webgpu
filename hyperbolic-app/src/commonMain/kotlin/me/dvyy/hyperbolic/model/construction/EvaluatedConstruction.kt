@@ -5,7 +5,6 @@ import androidx.collection.mutableObjectListOf
 import me.dvyy.engine.math.times
 import me.dvyy.hyperbolic.algebra.Interpreter
 import me.dvyy.hyperbolic.algebra.constructionFunction
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.geometry.asHyperbolic
 import me.dvyy.hyperbolic.model.geometry.crossL
 import me.dvyy.hyperbolic.model.geometry.dotL
@@ -18,7 +17,10 @@ data class EvaluatedConstruction(
     val interpreter = Interpreter().apply {
         globals.apply {
             define("line", constructionFunction(2) {
-                Geodesic((it[0] as HyperbolicPoint), (it[1] as HyperbolicPoint))
+                Geodesic(it[0] as HyperbolicPoint, it[1] as HyperbolicPoint)
+            })
+            define("lineSegment", constructionFunction(2) {
+                LineSegment(it[0] as HyperbolicPoint, it[1] as HyperbolicPoint)
             })
             define("midpoint", constructionFunction(2) {
                 val a = it[0] as HyperbolicPoint

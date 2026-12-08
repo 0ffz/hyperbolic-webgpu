@@ -27,6 +27,18 @@ struct HyperbolicPoint {
         var b = other.position;
         return a.x * b.x + a.y * b.y - a.z * b.z;
     }
+
+    // TODO llm-generated, cleanup
+    //  Hyperbolic distance, cosh d = -<p, q>. Uses the chord form d = 2 asinh(|p - q|_L / 2) instead of
+    //  acosh(-<p, q>), which loses precision for nearby points (acosh is flat near 1 and -<p, q> - 1 cancels).
+    float distanceTo(HyperbolicPoint other) {
+        float3 chord = position - other.position;
+        // Chords between points on the upper sheet are spacelike, clamp float error so sqrt stays real
+        // Spelled out: inside this struct an unqualified dotL(chord) resolves to the member, giving <position, chord>
+        float chordLengthSq = dot(chord.xy, chord.xy) - chord.z * chord.z;
+        float chordLength = sqrt(max(chordLengthSq, 0.0));
+        return 2.0 * asinh(0.5 * chordLength);
+    }
 }
 
 interface Projection {

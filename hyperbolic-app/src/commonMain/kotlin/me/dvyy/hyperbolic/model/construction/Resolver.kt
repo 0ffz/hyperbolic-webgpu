@@ -1,8 +1,8 @@
 package me.dvyy.hyperbolic.model.construction
 
 import me.dvyy.hyperbolic.algebra.*
-import me.dvyy.hyperbolic.model.geometry.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import kotlin.math.abs
 import kotlin.math.max
 
