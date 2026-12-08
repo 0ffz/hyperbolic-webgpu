@@ -43,7 +43,7 @@
 #for font in (
   "STIXTwoText-VariableFont_wght.woff2",
   "STIXTwoText-Italic-VariableFont_wght.woff2",
-  "STIXTwoMath-Regular.woff2",
+  "NewCMMath-Regular.woff2",
   "SourceSans3-VariableFont_wght.woff2",
   "JetBrainsMono-VariableFont_wght.woff2",
   "JetBrainsMono-Italic-VariableFont_wght.woff2",

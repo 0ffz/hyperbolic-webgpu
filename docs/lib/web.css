@@ -42,14 +42,11 @@
 }
 
 /* Math has a single face (italic letters are separate Unicode characters, not a font style).
-   Prefer an installed copy (bundled on macOS, common on Linux) so most visitors skip the download.
-   local() matches the full or PostScript name, not the family name. */
+   New Computer Modern Math is Typst's default math font, so the site matches the PDF. No local():
+   older installed copies lack the U+FE00/U+FE01 variation sequences that tell cal and scr apart. */
 @font-face {
-    font-family: "STIX Two Math";
-    src: local("STIX Two Math Regular"),
-    local("STIXTwoMath-Regular"),
-    local("STIX Two Math"),
-    url("fonts/STIXTwoMath-Regular.woff2") format("woff2");
+    font-family: "New Computer Modern Math";
+    src: url("fonts/NewCMMath-Regular.woff2") format("woff2");
     font-weight: 400;
     font-style: normal;
     font-display: swap;
@@ -70,7 +67,7 @@
         --hyp-red: light-dark(#c62828, #ff7b7b);
         --serif: "STIX Two Text", "New Computer Modern", "Latin Modern Roman", Georgia, serif;
         --sans-serif: "Source Sans", sans-serif;
-        --math: "STIX Two Math", "New Computer Modern Math", "Latin Modern Math", math;
+        --math: "New Computer Modern Math", "Latin Modern Math", math;
         --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 
         /* @link https://utopia.fyi/grid/calculator?c=360,18,1.2,1240,20,1.25,5,2,&s=0.75|0.5|0.25,1.5|2|3|4|6,s-l&g=s,l,xl,12 */
@@ -209,6 +206,7 @@
     /* Math (MathML) */
     math {
         font-family: var(--math), math;
+        font-weight: 600;
     }
 
     math[display="block"] {
@@ -251,7 +249,7 @@
         }
 
         > * + *,
-        :is(.title-page, section, .env) > * + * {
+        :where(.title-page, section, .env) > * + * {
             margin-top: var(--space-s);
         }
 
@@ -351,9 +349,11 @@
         margin: var(--space-s) auto;
         text-align: center;
 
-        svg {
+        svg, img {
             margin: 0 auto;
             max-width: 100%;
+            max-height: 24em;
+            width: auto;
             height: auto;
         }
     }
@@ -597,12 +597,14 @@
             font-style: italic;
         }
 
-        :first-child {
+        /*TODO cleaner way to take care of these to not add extra space to first line?*/
+
+        em, br {
             margin-top: 0;
         }
 
-        :last-child {
-            margin-bottom: 0;
+        :last-child :is(figure) {
+            margin-bottom: var(--space-2xs);
         }
     }
 

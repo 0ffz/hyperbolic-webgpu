@@ -12,7 +12,7 @@ Since performance isn't nearly as much of a concern for us as in 3D applications
 The upper half-plane model with Möbius transformations lets us reframe these problems from the perspective of complex analysis. Needham's _Visual Complex Analysis_ @tristanneedhamVisualComplexAnalysis2023 shows how these elegantly connect to the isometries of the hyperbolic plane.
 
 Ultimately I avoided this model out of fear of floating point precision issues, as points near the $x$-axis approach infinity, and because much more existing work had been done with the hyperboloid.
-After implementing this model, I've come to appreciate it for how closely it maps to existing concepts in computer graphics which often draw from linear algebra.
+After implementing this model, I've come to appreciate it for how closely it maps to existing concepts in computer graphics and linear algebra.
 
 == The hyperboloid
 
@@ -40,13 +40,19 @@ This gives us the Lorentzian norm (length) of _x_: $ norm(x) = lorentz(x, x)^(1/
 
 == Isometries as Lorentz transformations
 
+We can construct a diagonal matrix $J = op("diag")(1, 1, -1)$ such that multiplying it by our points in $RR^3$ gives the Lorentz inner product.
+
 //TODO fill out this section, mostly Ratcliffe's theorem that isometries <=> Lorentz transformations.
 // Also explain a Lorentz boost briefly, perhaps J=diag(-1,1,1) and determinant definition?
+
+#definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[Lorentzian matrix][
+  Let $upright(bold(J)) = op("diag")(1, 1, -1)$, so that $lorentz(x, y) = x^T upright(bold(J)) y$.
+  A real $3 times 3$ matrix $upright(bold(A))$ is _Lorentzian_ iff $ upright(bold(A))^T upright(bold(J)) upright(bold(A)) = upright(bold(J)). $
+]<def:lorentzian-matrix>
 
 == Hyperbolic shapes in Lorentz $n$-space
 
 With this inner product, we get some nice definitions for different shapes in our space which we reference in @reference:hyperbolic-shapes.
-Tying them together is the idea that each shape is really just a plane intersecting with the hyperboloid.
 
 === Lines
 

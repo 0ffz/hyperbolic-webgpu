@@ -15,6 +15,7 @@
   "rectified-klein": diagrams.rectified-klein-src,
   "rectified-poincare": diagrams.rectified-poincare-src,
   "light-cone": diagrams-3d.light-cone-src,
+  "bent-circle": diagrams.bent-circle-src,
   "line-span-euclidean": diagrams-3d.line-span-euclidean,
   "line-span-hyperboloid": diagrams-3d.line-span-hyperboloid,
   ..diagrams-3d.circles-panels.enumerate().map(((i, f)) => ("circles-" + str(i + 1), f)).to-dict(),

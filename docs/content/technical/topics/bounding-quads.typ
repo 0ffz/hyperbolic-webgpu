@@ -31,44 +31,75 @@ Another option is to sample points on each shape's boundary, then project those 
 
 Instead, we should use something we already have in each model: our map from pixels to and from hyperbolic points, and a signed distance function for each shape.
 
-== Tile-based approach
+== Tile-based algorithm
 
-We subdivide the screen into an $8 times 8$ grid of tiles. For each tile we'll classify whether it fully contains the shape, definitely does _not_ contain the shape, or if it's ambiguous. Then, we subdivide each ambiguous tile into four more tiles and classify them again. This process is repeated up to $m$ times, at which point we find a bounding shape for all the tiles which may contain our hyperbolic shape (including ambiguous ones).
+We subdivide the screen into an $8 times 8$ grid of tiles. For each tile we'll classify whether it is _fully inside_ the shape, _fully outside_ the shape, or if it's ambiguous. Then, we subdivide each ambiguous tile into four more tiles and classify them again. This process is repeated up to $m$ times, at which point we find a bounding shape for all the inside or ambiguous tiles.
 This bounding shape can be any polygon, for simplicity we just find the smallest quad which bounds them.
 
-//TODO diagram example of this process.
+#figure(
+  diagrams.tile-subdivisions,
+  caption: [Subdivision process repeated 2 times, starting with a $2 times 2$ grid.],
+)<fig:tile-subdivisions>
 
-We can determine these cases using only our shape's SDF, model projection, and the hyperbolic distances to the four corners of our square. Let's see why more formally:
+=== An SDF defines whether tiles are inside or outside shapes
 
-#theorem[
-  - Let $T$ be a rectangular tile with corners $C={c_1,...,c_4}$ and center $x$
-  - $phi: H^2 -> RR$ be a hyperbolic SDF for a shape $S$. //TODO we mean S in H^2
-  - $rho = max(d_(H)(C))$
-  - $r = phi(x)$
-//TODO need to define our map $m$ and that it maps circles to convex shapes
-  Then $T$ fully contains $S$ when $r > rho$, and definitely does not contain $S$ when $r < -rho$
-]
+We classify each tile using only our shape's SDF, model projection, and the hyperbolic distances to the four corners of our square.
+Let's start with this approach in Euclidean space:
+
+#lemma[
+  - Let $T subset.eq RR^2$ be a rectangular tile with center $x$ and corners ${c_1, ..., c_4}$
+  - $sigma: RR^2 -> RR$ be an SDF for a shape $Omega subset.eq RR^2$.
+  - $rho = d(x, c_i)$, be the distance of the tile center to any corner of $T$
+  - $r = sigma(x)$ be the SDF evaluated at the center
+
+  Then
+  $
+    cases(
+      T subset.eq Omega & "if" r < -rho & "(inside)",
+      T inter Omega = emptyset & "if" r > rho "(outside)",
+    )
+  $
+
+]<lemma:tiles-sdf>
+#figure(diagrams.euclidean-sdf-tiles, caption: [Intuition for @lemma:tiles-sdf])<fig:euclidean-sdf-tiles>
+
 #proof[
-  Let's think first in Euclidean space.
-  - Let $T$ be the set of pixels contained in a tile (a rectangle on screen)
-  - Let $rho$ be the distance from the tile's center to its corner.
-  Then the ball $scr(B)(C, r)$ covers the tile $T$. //TODO Is there a better word from topology than covers?
+  // FIXME: justify why the corners are the furthest points, e.g. distance to x is convex, so its max over a convex polygon is at a vertex.
+  First notice $rho$ gives a ball that completely contains $T$ (the corners of $T$ are the furthest points to the center $x$.)
+  So,
+  // FIXME: corners are exactly rho from x, so they aren't in an open ball of radius rho. Use the closed ball here, then closed ball(x, rho) ⊆ ball(x, |r|) since rho < |r|.
+  $ T subset.eq ball(x, rho) $
 
-  Let $phi$ be our SDF, and $r = phi(x) > 0$. By definition of our SDF tells us all points inside the ball $scr(B)(C, r)$ are inside the shape.
-  Thus $ rho < r => T subset.eq scr(B)(x, rho) subset.eq scr(B)(x, r) $
+  //TODO cite earlier theorem in SDF chapter
 
-  So the tile must fully contain our shape.
+  #case(1): $r > rho$
 
-  A similar argument holds when $r < -rho$,
-  then $ scr(B)(x,abs(r))^c subset.eq scr(B)(x, rho)^c subset.eq T^c $
-  So the tile must not contain the shape.
+  - We have $ball(x, r) subset.eq Omega$ by @lemma:sdf-balls
+  - Moreover, $rho < r$ gives $ball(x, rho) subset.eq ball(x, r)$
+  - Thus $T subset.eq ball(x, rho) subset.eq ball(x, r) subset.eq Omega$ as wanted
 
-  Now, in hyperbolic space our SDF only gives us balls in hyperbolic space, what we're interested in is that these subset relations are conserved after mapping to any given model. That $m(scr(B)(x, rho)) subset.eq m(scr(B)(c, r))$ (and likewise for the complements) follows when $m$ is continuous. //TODO Double check topology definition here
-
-  We need only $T subset.eq m(scr(B)(x, rho))$.
-  Choose $rho$ to be the maximum hyperbolic distance from the center to any edges,
-  then for the above to be true it suffices that hyperbolic balls are mapped to convex sets, where by convex we mean that for $a,b in X$, all points on the line segment from $a$ to $b$ are in $X$.
-
-  Why? Because by choice of $rho$, each corner point is contained in $m(scr(B)(x, rho))$, so when this shape is convex, it contains all points in $T$ because $T$ itself is convex (a rectangle).
-
+  #case(2): $r < -rho$
+  - We have, $ball(x, |r|) inter Omega = emptyset$ by lemma
+  - And again, $rho < |r|$ gives $T subset.eq ball(x, rho) subset.eq ball(x, |r|)$
+  - So $T inter Omega = emptyset$ as wanted
 ]
+
+=== Extending to $H^2$
+
+The hyperbolic case adds a complication because our embedding might curve hyperbolic balls in such a way that they no longer contain all of $T$:
+
+#figure(
+  diagrams.bent-circle,
+  caption: [A ball is embedded in such a way that it contains all four corners of $T$, but misses part of it],
+)<fig:bent-circle>
+
+The main change to make here is a better choice of $rho$. For a continuous map $m: H^2 -> RR^2$ with inverse defined on $T$, choose $rho$ as the maximum hyperbolic distance along the boundary of $T$ mapped back to hyperbolic space: $ rho = max { d_(H)(m^(-1)(x), t) : t in m^(-1)(partial T) } $
+
+Our subset relations from the Euclidean case are preserved under this map trivially by set properties, and $ball(m^(-1)(x), rho)$ must contain $m^(-1)(T)$ because it contains its boundary by choice of $rho$.
+//TODO actually this might require a "star" shape from our circle center (I forget the topology name for it), or follow by some maximum theorem but it seems not as trivial as I state.
+
+=== Practical note
+
+In practice with the embeddings we use these errors are usually only a few pixels and only when a camera is really close to a curved surface, so we can approximate taking the maximum along the boundary by just evaluating the distances to the four tile corners.
+
+There's also a caveat when our map $m$ does not have an inverse defined on all of $T$ (i.e. the pixel misses our embedding). In this case we just skip the distance calculation for that corner, and subdivide if any of the corners landed on the surface.

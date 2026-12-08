@@ -162,6 +162,7 @@
 // A note's frame without the "Note." label, for summaries like a model's properties.
 // A plain block like `proof`, so it isn't numbered, referenced or restated.
 #let plain-note(body) = render-fn(kind: "note", full-title: none, body)
+#let case(number) = underline(emph[Case #number])
 
 // "Future plans" frames behind #todo in lib/template.typ: unnumbered, in the link colour
 // with a stronger tint so they stand out.

@@ -11,30 +11,15 @@ This application makes heavy use of GPU shaders for rendering hyperbolic shapes 
   A _vertex inputs/outputs_ are a named list of attributes in $RR^n$ or $ZZ^n$ (called _vertex attributes_).
   Vertex outputs must always contain at least a homogeneous coordinate $mono("position") in RR^4$.
 ]
-#example[Let $V_a$ have $(mono("color") in RR^4, mono("position") in RR^2)$.]
+#example[Let $V_"in"$ have $(mono("color") in RR^4, mono("position") in RR^2)$.]
 
 #definition[
-  A _vertex shader_ is a function $f: V_a -> V_b$ that maps vertex inputs to vertex outputs.
+  A _vertex shader_ is a function $f: V_"in" -> V_"out"$ that maps vertex inputs to vertex outputs.
 ]
 
 #definition[
-  A _fragment shader_ is a function $f: V -> RR^4$ that takes interpolated vertex outputs at a pixel and outputs the color at that pixel.
-]
-
-== Interpolation
-
-The GPU interpolates vertices in triangles for each pixel on screen using an affine
-transformation.
-
-
-#example[
-  Let $V$ have $"pos" in RR^2$, $u in RR$.
-
-  #figure(
-    diagrams.interpolation,
-    caption: [Fragment samples are taken along the plane of the shaded region.],
-  )<fig:interpolation>
-]
+  A _fragment shader_ is a function $f: V_"out" -> RR^4$ that takes interpolated vertex outputs at a pixel and outputs the color at that pixel.
+] //TODO note that at this point the position attribute has been normalized into NDC
 
 == Normalized Device Coordinates (NDC)
 
@@ -44,6 +29,19 @@ Positions are passed into the fragment shader in NDC, arranged as $[-1, 1]^2$ li
   diagrams.screen-space,
   caption: [The fragment shader is evaluated at each pixel inside the shaded region.],
 )<fig:screen-space>
+
+== Interpolation
+
+The GPU interpolates vertices in triangles for each pixel on screen using an affine
+transformation.
+
+#example[
+  Let $V$ have $"pos" in RR^2$, $u in RR$.
+  #figure(
+    diagrams.interpolation,
+    caption: [Fragment samples are taken along the plane of the shaded region.],
+  )<fig:interpolation>
+]
 
 == Polygon triangulation and meshes <def:triangulation>
 

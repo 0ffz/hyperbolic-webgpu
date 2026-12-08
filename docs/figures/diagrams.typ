@@ -1,6 +1,6 @@
 // CeTZ redraws of the hand-drawn sketches.
 #import "@preview/cetz:0.5.2": canvas, draw
-#import "/lib/template.typ": accent, hyp-green, hyp-red, lorentz
+#import "/lib/template.typ": accent, ball, hyp-green, hyp-red, lorentz
 #import "/figures/prerendered.typ": prerendered
 
 // Interpolating an attribute u over a triangle with positions in R^2.
@@ -561,7 +561,7 @@
 
 // Signed distance field of a rotated rectangle, drawn as bands of equal distance:
 // rounded rectangles outside (red), shrunken rectangles inside (blue), clipped to a
-// frame, with a colour strip underneath showing the sign of the distance.
+// frame, with a colour strip underneath showing the sign of the distance (positive inside).
 // Original reference from https://numbersmithy.com/signed-distance-function-to-oriented-2d-boxes/
 #let sdf-rectangle = {
   let hw = 1.7 // half extents of the rectangle
@@ -598,13 +598,13 @@
     import draw: *
     let w = 8 / 11
     let n = in-n + 1 + out-n
-    // Bands from the deepest inside (left) to the farthest outside (right).
+    // Bands from the farthest outside (left, negative) to the deepest inside (right, positive).
     for j in range(n) {
-      let col = if j <= in-n { in-col(in-n - j) } else { out-col(j - in-n) }
+      let col = if j < out-n { out-col(out-n - j) } else { in-col(j - out-n) }
       rect((j * w, 0), ((j + 1) * w, 0.35), fill: col, stroke: none)
     }
     rect((0, 0), (n * w, 0.35), stroke: 0.5pt)
-    let zero = (in-n + 1) * w
+    let zero = out-n * w
     line((zero, 0), (zero, -0.12), stroke: 0.5pt)
     content((zero, -0.15), $0$, anchor: "north")
     content((0, -0.15), $d < 0$, anchor: "north-west")
@@ -1212,3 +1212,213 @@
   bezier((2.7, 1.3), (4.5, 1.3), (3.6, 1.8), mark: (end: ">", fill: black))
   content((3.6, 1.8), [inverse projection matrix], anchor: "south", padding: 0.08)
 })
+
+// Small right-angle mark at p between the unit directions u and v.
+#let right-angle(p, u, v, s: 0.12, stroke: 0.5pt) = draw.line(
+  (p.at(0) + s * u.at(0), p.at(1) + s * u.at(1)),
+  (p.at(0) + s * (u.at(0) + v.at(0)), p.at(1) + s * (u.at(1) + v.at(1))),
+  (p.at(0) + s * v.at(0), p.at(1) + s * v.at(1)),
+  stroke: stroke,
+)
+
+// Colours of the tile classes in the bounding-quad subdivision.
+#let tile-amber = rgb("#f0b100")
+
+// Bounding-quad tiles: a 2x2 grid, each ambiguous tile subdivided up to twice more.
+// Generated, not drawn: tiles are classified with the Euclidean SDF of a large disk
+// (inside, bottom right), using the r > rho / r < -rho test from the text.
+#let tile-subdivisions = canvas(length: 0.9cm, {
+  import draw: *
+  // Disk whose boundary runs from (1, 0) to (4, 2.7), like her curve.
+  let (cx, cy, R) = (5.85, -2.37, 5.40)
+  let sdf(x, y) = calc.sqrt(calc.pow(x - cx, 2) + calc.pow(y - cy, 2)) - R
+  let tiles = ()
+  let todo = ((0, 0, 2, 0), (2, 0, 2, 0), (0, 2, 2, 0), (2, 2, 2, 0))
+  while todo.len() > 0 {
+    let (x, y, s, depth) = todo.pop()
+    let d = sdf(x + s / 2, y + s / 2)
+    let rho = s / calc.sqrt(2)
+    if d < -rho { tiles.push((x, y, s, accent)) } else if d > rho { tiles.push((x, y, s, hyp-red)) } else if (
+      depth == 2
+    ) { tiles.push((x, y, s, tile-amber)) } else {
+      let h = s / 2
+      for (i, j) in ((0, 0), (1, 0), (0, 1), (1, 1)) {
+        todo.push((x + i * h, y + j * h, h, depth + 1))
+      }
+    }
+  }
+  for (x, y, s, col) in tiles {
+    rect((x, y), (x + s, y + s), fill: col.lighten(60%), stroke: 0.7pt)
+  }
+  // The shape's boundary, running a little past the grid.
+  let (a0, a1) = (106deg, 160deg)
+  arc((cx + R * calc.cos(a0), cy + R * calc.sin(a0)), start: a0, stop: a1, radius: R, stroke: 1pt)
+
+  // Legend.
+  for (k, (col, label)) in ((hyp-red, [Outside]), (tile-amber, [Ambiguous]), (accent, [Inside])).enumerate() {
+    let y = 3.2 - 0.6 * k
+    rect((4.9, y - 0.18), (5.26, y + 0.18), fill: col.lighten(60%), stroke: 0.5pt)
+    content((5.4, y), label, anchor: "west")
+  }
+})
+
+// One tile classified with a Euclidean SDF, in both decisive cases: on the left x is inside
+// the shape with r < -rho, on the right outside with r > rho. Either way B(x, rho), and with it
+// the tile, lies in B(x, |r|) and so entirely on one side of the boundary.
+#let euclidean-sdf-tiles = canvas(length: 1cm, {
+  import draw: *
+  set-style(stroke: 0.7pt)
+  let dot(p, r: 0.05) = circle(p, radius: r, fill: black, stroke: none)
+  // The shape's boundary is a circle of radius R, closest to x at (d, 0), |r| = d.
+  let (R, d) = (5.0, 1.9)
+  let panel(dx, inside) = group({
+    translate((dx, 0))
+    // Centre and arc of the shape's boundary; the shape lies to the left when inside.
+    let (cx, a0, a1, edge) = if inside { (d - R, -28deg, 28deg, -2.4) } else { (d + R, 152deg, 208deg, 2.9) }
+    let p0 = (cx + R * calc.cos(a0), R * calc.sin(a0))
+    let p1 = (cx + R * calc.cos(a1), R * calc.sin(a1))
+    let col = if inside { hyp-green } else { hyp-red }
+    // Shade the shape, between its boundary and a vertical line.
+    merge-path(close: true, fill: gray.lighten(75%), stroke: none, {
+      arc(p0, start: a0, stop: a1, radius: R)
+      line(p1, (edge, p1.at(1)), (edge, p0.at(1)), p0)
+    })
+    arc(p0, start: a0, stop: a1, radius: R, stroke: 1.1pt)
+    for v in (-1, 1) {
+      line((v, -1.5), (v, 1.5))
+      line((-1.5, v), (1.5, v))
+    }
+    circle((0, 0), radius: d, stroke: col + 0.8pt)
+    let lbl = if inside { $ball(x, -r)$ } else { $ball(x, r)$ }
+    content((0, d), text(fill: col, lbl), anchor: "south", padding: 0.05)
+    line((0, 0), (d, 0), stroke: col + 0.8pt)
+    right-angle((d, 0), (-1, 0), (0, 1), s: 0.1, stroke: col + 0.5pt)
+    circle((0, 0), radius: calc.sqrt(2), stroke: accent + 0.9pt)
+    content((0, calc.sqrt(2)), text(fill: accent, size: 0.7em, $ball(x, rho)$), anchor: "south", padding: 0.04)
+    line((0, 0), (-1, -1), stroke: accent + 0.8pt)
+    content((-0.5, -0.5), text(fill: accent, $rho$), anchor: "south-east", padding: 0.05)
+    dot((-1, -1))
+    dot((0, 0))
+    content((0, 0), $x$, anchor: "south-east", padding: 0.06)
+    content((0, -2.55), if inside [Inside: $r < -rho$] else [Outside: $r > rho$], anchor: "north")
+  })
+  panel(0, true)
+  panel(6.2, false)
+})
+
+// The hyperboloid counterexample, exaggerated: a flat disk bent onto a trough (a half-pipe running away from the
+// camera), seen from just above the trough's floor. The disk is B(x, rho); the tile T is the largest screen square
+// centred on x with its corners in the disk. The disk's sides climb the walls and show up above its far edge, so the
+// middle of T's top edge lies outside the disk (red). Pre-rendered (~800 shaded patches).
+#let bent-circle-src() = canvas(length: 5cm, {
+  import draw: *
+  // Trough of radius `big-r` along z; the disk has radius `r` around (0, `vc`) in unrolled (u, v) coordinates.
+  // Camera at (0, `hc`, 0) looking along +z, tilted down by `tilt` radians.
+  let (big-r, hc, tilt, vc, r) = (1.0, 0.35, 0.2, 2.8, 2.0)
+  let (ca, sa) = (calc.cos(tilt), calc.sin(tilt))
+  let surf(u, v) = (big-r * calc.sin(u / big-r), big-r * (1 - calc.cos(u / big-r)), v)
+  let proj(p) = {
+    let (dx, dy, dz) = (p.at(0), p.at(1) - hc, p.at(2))
+    let z = -dy * sa + dz * ca
+    (dx / z, (dy * ca + dz * sa) / z)
+  }
+  // Screen point -> unrolled (u, v): where its ray leaves the trough (the camera is inside the cylinder).
+  let unproj(sx, sy) = {
+    let (dx, dy, dz) = (sx, sy * ca - sa, sy * sa + ca)
+    let a = dx * dx + dy * dy
+    let b = 2 * dy * (hc - big-r)
+    let c = calc.pow(hc - big-r, 2) - big-r * big-r
+    let t = (-b + calc.sqrt(b * b - 4 * a * c)) / (2 * a)
+    let (x, y, z) = (t * dx, hc + t * dy, t * dz)
+    (big-r * calc.atan2(big-r - y, x).rad(), z)
+  }
+  let in-disk(sx, sy) = {
+    let (u, v) = unproj(sx, sy)
+    calc.sqrt(u * u + calc.pow(v - vc, 2)) <= r
+  }
+  // The tile: centred on x, as large as possible with all four corners in the disk.
+  let (cx, cy) = proj(surf(0, vc))
+  let (lo, hi) = (0.0, 1.0)
+  for _ in range(40) {
+    let s = (lo + hi) / 2
+    let ok = ((-1, -1), (1, -1), (1, 1), (-1, 1)).all(((i, j)) => in-disk(cx + i * s, cy + j * s))
+    if ok { lo = s } else { hi = s }
+  }
+  let s = lo
+
+  // Lambert shading: the trough's normal at u points at its axis.
+  let light = (-0.35, 0.85, -0.4)
+  let light-len = calc.sqrt(light.map(a => a * a).sum())
+  let shade(u) = {
+    let n = (-calc.sin(u / big-r), calc.cos(u / big-r), 0)
+    0.45 + 0.55 * calc.max(0, n.zip(light).map(((a, b)) => a * b).sum() / light-len)
+  }
+  // Clip polygons to the visible window (Sutherland-Hodgman), since walls near the camera project far off.
+  let (x0, x1, y0, y1) = (-1.0, 1.0, -0.32, 0.9)
+  let clip-poly(pts) = {
+    let pts = pts
+    for (ax, bound, sign) in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)) {
+      if pts.len() == 0 { break }
+      let out = ()
+      for i in range(pts.len()) {
+        let (p, q) = (pts.at(i), pts.at(calc.rem(i + 1, pts.len())))
+        let (dp, dq) = (sign * (p.at(ax) - bound), sign * (q.at(ax) - bound))
+        if dp >= 0 { out.push(p) }
+        if (dp >= 0) != (dq >= 0) {
+          let t = dp / (dp - dq)
+          out.push((p.at(0) + t * (q.at(0) - p.at(0)), p.at(1) + t * (q.at(1) - p.at(1))))
+        }
+      }
+      pts = out
+    }
+    pts
+  }
+  let patch(pts, fill) = {
+    let pts = clip-poly(pts)
+    if pts.len() >= 3 { line(..pts, close: true, fill: fill, stroke: fill + 0.3pt) }
+  }
+
+  // The trough, with a faint grid so it reads as a curved surface.
+  let (nu, nv, u-max, v0, v1) = (26, 20, 130 / 180 * calc.pi, 0.6, 6.0)
+  for i in range(nu) {
+    for j in range(nv) {
+      let (ua, ub) = (-u-max + 2 * u-max * i / nu, -u-max + 2 * u-max * (i + 1) / nu)
+      let (va, vb) = (v0 + (v1 - v0) * j / nv, v0 + (v1 - v0) * (j + 1) / nv)
+      let corners = ((ua, va), (ub, va), (ub, vb), (ua, vb)).map(((u, v)) => proj(surf(u, v)))
+      let g = luma(int(255 * (0.5 + 0.45 * shade((ua + ub) / 2))))
+      let pts = clip-poly(corners)
+      if pts.len() >= 3 { line(..pts, close: true, fill: g, stroke: luma(150) + 0.25pt) }
+    }
+  }
+  // Red under the disk: only the part of the tile outside the disk stays visible.
+  patch(((cx - s, cy - s), (cx + s, cy - s), (cx + s, cy + s), (cx - s, cy + s)), hyp-red.lighten(30%))
+  // The disk, shaded like the surface it lies on.
+  let (rings, sectors) = (8, 96)
+  let disk-pt(k, i) = {
+    let (rad, th) = (r * k / rings, 2 * calc.pi * i / sectors)
+    proj(surf(rad * calc.cos(th), vc + rad * calc.sin(th)))
+  }
+  for k in range(rings) {
+    for i in range(sectors) {
+      let u-mid = r * (k + 0.5) / rings * calc.cos(2 * calc.pi * (i + 0.5) / sectors)
+      let tone = shade(u-mid)
+      patch((disk-pt(k, i), disk-pt(k + 1, i), disk-pt(k + 1, i + 1), disk-pt(k, i + 1)), accent.lighten(
+        25% + 60% * tone,
+      ))
+    }
+  }
+  line(..range(sectors).map(i => disk-pt(rings, i)), close: true, stroke: accent + 1pt)
+  // The tile and its points.
+  rect((cx - s, cy - s), (cx + s, cy + s), stroke: 0.9pt)
+  for (i, j) in ((-1, -1), (1, -1), (1, 1), (-1, 1)) {
+    circle((cx + i * s, cy + j * s), radius: 0.012, fill: black, stroke: none)
+  }
+  circle((cx, cy), radius: 0.012, fill: black, stroke: none)
+  content((cx, cy), $x$, anchor: "north-west", padding: 0.015)
+  content((cx - s, cy - s), $T$, anchor: "north-east", padding: 0.02)
+  content((-0.62, -0.17), text(fill: accent, $ball(x, rho)$), anchor: "east")
+  content((cx, y1 - 0.06), [$T subset.eq.not ball(x, rho)$], anchor: "north")
+  line((cx, y1 - 0.15), (cx, cy + 0.6 * s), mark: (end: ">", fill: black), stroke: 0.6pt)
+  rect((x0, y0), (x1, y1), stroke: luma(120) + 0.5pt)
+})
+#let bent-circle = prerendered("bent-circle")

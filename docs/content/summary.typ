@@ -47,7 +47,7 @@
     heading-numbering: "1.1",
     files: (
       "content/technical/topics/methods.typ",
-      "content/technical/topics/bg-gpu-rendering.typ",
+      // "content/technical/topics/bg-gpu-rendering.typ",
       "content/technical/topics/hyperboloid-model.typ",
       "content/technical/topics/pixel-coordinates.typ",
       "content/technical/topics/signed-distances.typ",
