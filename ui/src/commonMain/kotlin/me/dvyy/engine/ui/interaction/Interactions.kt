@@ -17,6 +17,11 @@ class Interactions(val layout: Layout) {
         private set
     internal var hoveredId: Long = -1
         private set
+
+    /** Node under the cursor on the frame the left button was let go, -1 otherwise. */
+    internal var releasedId: Long = -1
+        private set
+    private var wasHeld = false
     internal var focusedId: Long = -1
     internal var localClickPosition: IntOffset = IntOffset(0, 0)
     var clickedNodeSize: IntSize = IntSize(0, 0)
@@ -78,7 +83,8 @@ class Interactions(val layout: Layout) {
 
     //TODO we should really rework to a state machine where we're aware of click start pos/start node and click only goes through after letting go, drag only after some size
     fun updateState(
-        position: IntOffset,
+        /** Cursor position, null if not known yet (nothing is hovered then). */
+        position: IntOffset?,
         clicked: Boolean,
         dragging: Boolean,
         keyboardEvents: KeyboardEvents,
@@ -86,13 +92,12 @@ class Interactions(val layout: Layout) {
         var lastIndex = -1
         var lastLayer = 0
         var interactionId = -1L
-        val (x, y) = position
-        keyToNodeMap.forEachValue { bits ->
+        if (position != null) keyToNodeMap.forEachValue { bits ->
             val key = NodeReference(bits)
             val id = key.nodeId
             val layer = key.layer
             val node = layout.layers[layer][id]
-            if ((lastLayer < layer || (lastLayer == layer && lastIndex < id)) && x - node.x in 0..<node.width && y - node.y in 0..<node.height) {
+            if ((lastLayer < layer || (lastLayer == layer && lastIndex < id)) && position.x - node.x in 0..<node.width && position.y - node.y in 0..<node.height) {
                 lastIndex = id
                 lastLayer = layer
                 interactionId = node.interactionId
@@ -101,9 +106,11 @@ class Interactions(val layout: Layout) {
         this.keyboardEvents.setFrom(keyboardEvents)
         clickedId = if (clicked) interactionId else -1
         draggedId = if (dragging) interactionId else -1
+        releasedId = if (wasHeld && !dragging) interactionId else -1
+        wasHeld = dragging
         hoveredId = interactionId
         if (clicked && clickedId == -1L) focusedId = -1L
-        if (lastIndex != -1/*(clicked && clickedId != -1L) || (dragging && draggedId != -1L)*/) {
+        if (position != null && lastIndex != -1/*(clicked && clickedId != -1L) || (dragging && draggedId != -1L)*/) {
             val node = layout.layers[lastLayer][lastIndex]
             localClickPosition = position - IntOffset(node.x, node.y)
             clickedNodeSize = IntSize(node.width, node.height)

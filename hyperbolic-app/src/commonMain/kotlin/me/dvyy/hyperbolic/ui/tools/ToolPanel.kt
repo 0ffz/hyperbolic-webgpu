@@ -15,6 +15,7 @@ import me.dvyy.hyperbolic.editor.tools.Tool
 
 fun GUI.toolBar(currentTool: Tool, onChangeTool: (Tool) -> Unit) {
     surface(padding = 4.dp, color = theme.surfaceContainerHigh) {
+        blockPointer()
         withContentColor(theme.onSurface) {
             column(gap = 4.dp) {
                 for ((tool, subtools) in Tool.toolPanel) {
@@ -44,6 +45,7 @@ private inline fun GUI.toolTile(
         if (source.focused && selected && subtools.isNotEmpty()) {
             toolPopup {
                 surface(padding = 4.dp, color = theme.surfaceContainerLow, borderColor = theme.outlineVariant, borderPx = 1.5f) {
+                    blockPointer(clearFocus = false)
                     column(gap = 4.dp) {
                         // Include the main tool so we can switch back to it once a subtool is picked.
                         subtoolOption(tool, currentTool, source, onChangeTool)

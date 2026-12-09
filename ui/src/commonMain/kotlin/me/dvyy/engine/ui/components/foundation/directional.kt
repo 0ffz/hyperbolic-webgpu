@@ -24,11 +24,13 @@ inline fun GUI.box(
     forEachChild { child ->
         val offsetX = when (alignX) {
             Align.Start -> 0
+            Align.Stretch -> 0.also { child.width = width }
             Align.End -> width - child.width
             Align.Center -> (width - child.width) / 2
         }
         val offsetY = when (alignY) {
             Align.Start -> 0
+            Align.Stretch -> 0.also { child.height = height }
             Align.End -> height - child.height
             Align.Center -> (height - child.height) / 2
         }
@@ -96,6 +98,7 @@ inline fun GUI.directional(
 
         val offset = when (align) {
             Align.Start -> 0
+            Align.Stretch -> 0.also { if (horizontal) child.height = crossSize else child.width = crossSize }
             Align.End -> crossSize - childCross
             Align.Center -> (crossSize - childCross) / 2
         }

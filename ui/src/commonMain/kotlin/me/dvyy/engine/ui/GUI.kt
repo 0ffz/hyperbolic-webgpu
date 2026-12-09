@@ -57,7 +57,7 @@ class GUI(
         resolve()
         dragDrop.endFrame(leftHeld = input.isLeftClick)
         interactions.updateState(
-            position = IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()),
+            position = if (input.hasCursorPos) IntOffset(input.cursorPos.x.toInt(), input.cursorPos.y.toInt()) else null,
             clicked = input.leftPressPos != null,
             dragging = input.isLeftClick,
             keyboardEvents = input.keyboardEvents,

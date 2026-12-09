@@ -48,6 +48,7 @@ fun GUI.surfacePopup(
         borderPx = 1.5f,
         padding = 4.dp
     ) {
+        blockPointer(clearFocus = false)
         content()
     }
 }

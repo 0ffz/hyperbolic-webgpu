@@ -68,6 +68,7 @@ fun Scene.hyperbolicGeometryScene() {
                     // Left sidebar
                     row {
                         surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
+                            blockPointer()
                             constructionPanel(coroutineScope)
                         }
                         // Bottom toolbar

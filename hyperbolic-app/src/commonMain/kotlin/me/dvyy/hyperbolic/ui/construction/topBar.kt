@@ -16,6 +16,7 @@ import me.dvyy.hyperbolic.render.Viewport
 context(construction: Construction, viewport: Viewport)
 fun GUI.topBar(scope: CoroutineScope) {
     surface(color = theme.surfaceContainerHigh) {
+        blockPointer()
         row(gap = 4.dp, width = Fill) {
             submenu("File") {
                 menuButton("Save") { construction.saveToFile(scope) }
@@ -34,9 +35,17 @@ fun GUI.topBar(scope: CoroutineScope) {
     }
 }
 
+//TODO shortcut label
+/**
+ * An item inside a [submenu]. Besides a normal click, it also triggers when the mouse is released over it, so you can
+ * press a submenu's button, drag onto an item and let go. Selecting closes the menu (clears focus).
+ */
 fun GUI.menuButton(text: String, toggled: Boolean = false, onClick: () -> Unit) {
     val colors = if (toggled) theme.primarySurfaceButton else theme.iconButton
-    button(onClick = { interactions.clearFocus(); onClick(); }, colors = colors) {
+    button(onClick = { interactions.clearFocus(); onClick() }, colors = colors) {
+        if (interactions.source().released) {
+            interactions.clearFocus(); onClick()
+        }
         text(text)
     }
 }
@@ -44,10 +53,14 @@ fun GUI.menuButton(text: String, toggled: Boolean = false, onClick: () -> Unit) 
 fun GUI.submenu(text: String, children: () -> Unit) = box {
     // Wrap in a box so the popup anchors to it (same size as the button) rather than the enclosing row
     val view = interactions.source()
-    menuButton(text, onClick = { view.focused = !view.focused })
+    // Opens on press (not release), so holding and dragging into the popup works. Not a menuButton: releasing over
+    // the submenu's own button after a normal click must not close it again.
+    button(onClick = { view.focused = !view.focused }, colors = theme.iconButton) {
+        text(text)
+    }
     if (view.focused) popup(inheritConstraints = false) {
-        surfacePopup(width = Wrap.atLeast(120.dp)) {
-            column(gap = 2.dp) {
+        surfacePopup {
+            column(gap = 2.dp, width = Wrap.atLeast(150.dp), align = Align.Stretch) {
                 children()
             }
         }

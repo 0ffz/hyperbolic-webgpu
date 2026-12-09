@@ -6,7 +6,14 @@ import me.dvyy.engine.math.Vec2
 
 abstract class InputState {
     var cursorPos: Vec2<Px> = Vec2()
-        protected set
+        protected set(value) {
+            field = value
+            hasCursorPos = true
+        }
+
+    /** False until the platform reports a cursor position, before that [cursorPos] is a placeholder (0, 0). */
+    var hasCursorPos: Boolean = false
+        private set
 
     /** Movement of the latest move event. Several can arrive per frame, per-frame code wants [frameCursorDelta]. */
     var cursorDelta: Vec2<Px> = Vec2()

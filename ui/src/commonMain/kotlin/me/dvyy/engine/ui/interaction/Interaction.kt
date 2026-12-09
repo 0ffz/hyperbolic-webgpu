@@ -13,6 +13,10 @@ value class Interaction(val id: Long) {
     context(gui: GUI)
     val dragged: Boolean get() = gui.interactions.draggedId == id
 
+    /** The left button was let go over this node (wherever it was pressed), e.g. to pick a menu item after dragging onto it. */
+    context(gui: GUI)
+    val released: Boolean get() = gui.interactions.releasedId == id
+
     context(gui: GUI)
     val hovered: Boolean get() = gui.interactions.hoveredId == id
 

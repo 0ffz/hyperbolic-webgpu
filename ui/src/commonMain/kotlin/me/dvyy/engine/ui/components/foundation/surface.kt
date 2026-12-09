@@ -2,9 +2,9 @@ package me.dvyy.engine.ui.components.foundation
 
 import androidx.compose.ui.unit.Constraints
 import io.ygdrasil.webgpu.Color
-import me.dvyy.engine.ui.theme.Colors
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.layout.*
+import me.dvyy.engine.ui.theme.Colors
 import kotlin.math.max
 
 @PublishedApi
@@ -43,4 +43,18 @@ inline fun GUI.surface(
     drawBehind {
         rect(color, borderColor, cornerRadius = cornerRadius, borderWidth = borderPx)
     }
+}
+
+/**
+ * Makes the current node take pointer input on its whole area, even where it has no interactive children, so clicks
+ * and hovers on empty space count as handled by the GUI (`unhandledClick`, `wantsMouse`) rather than reaching the scene.
+ * Call it inside the node, e.g. `surface { blockPointer(); ... }`. Children are declared later, so they still win the
+ * hit test.
+ *
+ * @param clearFocus clear focus when the empty area is clicked, as clicking outside the GUI does (e.g. to close a menu
+ * or leave a text field). Pass false inside popups, which close once focus moves away from their owner.
+ */
+fun GUI.blockPointer(clearFocus: Boolean = true) {
+    val source = interactions.source()
+    if (clearFocus && source.clicked) interactions.clearFocus()
 }
