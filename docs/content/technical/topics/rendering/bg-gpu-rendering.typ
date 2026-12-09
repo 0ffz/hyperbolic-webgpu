@@ -3,7 +3,7 @@
 
 // Explanation, goal is to help someone get a bit of background on why we need the GPU in the first place, how it works, and how the project uses it.
 
-= Background on GPU rendering <topic:gpu-rendering>
+= 🚧 Background on GPU rendering <topic:gpu-rendering>
 
 This application makes heavy use of GPU shaders for rendering hyperbolic shapes in real-time. We can calculate the signed distance to a hyperbolic shape at any pixel and use this information to draw the shape when we're inside it. We explain how to derive such SDFs in @topic:sdfs, but to do this efficiently for each pixel _every frame_, we need to use the GPU.
 

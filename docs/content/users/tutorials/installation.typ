@@ -1,3 +1,3 @@
 #import "/lib/template.typ": *
 
-= Installation <howto:install>
+= 🚧 Installation <howto:install>

@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-= Why learn about hyperbolic space
+= 🚧 Why learn about hyperbolic space
 
 == Further reading
 

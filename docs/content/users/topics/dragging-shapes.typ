@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-= Hyperbolic translations and dragging shapes
+= 🚧 Hyperbolic translations and dragging shapes <topics:dragging-shapes>
 
 You might be surprised by how long the reference page for the @ref:tool-move tool is.
 The complexity comes in part from accounting for shapes defined in terms of other shapes, but more interesting are the problems introduced by hyperbolic space.

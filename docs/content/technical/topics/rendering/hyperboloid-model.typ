@@ -40,19 +40,24 @@ This gives us the Lorentzian norm (length) of _x_: $ norm(x) = lorentz(x, x)^(1/
 
 == Isometries as Lorentz transformations
 
-We can construct a diagonal matrix $J = op("diag")(1, 1, -1)$ such that multiplying it by our points in $RR^3$ gives the Lorentz inner product.
+Lorentz transformations are functions that preserve the inner product above. We can represent them as matrix multiplications by noticing our inner product can be written in terms of a diagonal matrix:
 
 //TODO fill out this section, mostly Ratcliffe's theorem that isometries <=> Lorentz transformations.
 // Also explain a Lorentz boost briefly, perhaps J=diag(-1,1,1) and determinant definition?
-
 #definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[Lorentzian matrix][
-  Let $upright(bold(J)) = op("diag")(1, 1, -1)$, so that $lorentz(x, y) = x^T upright(bold(J)) y$.
-  A real $3 times 3$ matrix $upright(bold(A))$ is _Lorentzian_ iff $ upright(bold(A))^T upright(bold(J)) upright(bold(A)) = upright(bold(J)). $
+  Let $matrix(J) = op("diag")(1, 1, -1)$, so that $lorentz(x, y) = x^T matrix(J) y$.
+  A real $3 times 3$ matrix $matrix(A))$ is _Lorentzian_ (i.e. $A(x) = matrix(A) x$ preserves the inner product) iff $ matrix(A)^T matrix(J) matrix(A) = matrix(J). $
 ]<def:lorentzian-matrix>
+
+We say Lorentz transformation is _positive_ if it maps positive time-like vectors to positive time-like vectors.
+Ratcliffe does work to show every positive Lorentz transformation gives an isometry of $H^n$ and every isometry gives a unique positive Lorentz transformation.
+Thus, we can describe all the isometries of hyperbolic space using these matrices.
+
+We write out specific matrices in @ref:lorentz-matrices, for the rest of the rendering section we'll only concern ourselves with the _Lorentz boost_, which lets us apply a hyperbolic translation by distance $d$ along an oriented geodesic. These show up again when we build constructions (e.g. in @topics:dragging-shapes we describe dragging shapes in terms of such Lorentz boosts.)
 
 == Hyperbolic shapes in Lorentz $n$-space
 
-With this inner product, we get some nice definitions for different shapes in our space which we reference in @reference:hyperbolic-shapes.
+With these definitions laid out, we get some nice definitions for different shapes in our space which we reference in @reference:hyperbolic-shapes.
 
 === Lines
 

@@ -3,7 +3,7 @@
 
 //TODO currently this is looking more like reference, what parts would be most interesting written out as a topic?
 // Perhaps isomorphism between this and mobius transformations?
-= Isometries as Lorentz matrices
+= 🚧 Isometries as Lorentz matrices <ref:lorentz-matrices>
 
 We implement isometries throughout the project (e.g. for dragging shapes) as Lorentz transformations applied to points on the hyperboloid.
 This page acts as a reference for what these look like as matrices, as well as useful properties they have.

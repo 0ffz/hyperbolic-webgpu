@@ -1,7 +1,7 @@
 #import "/lib/template.typ": *
 #import "/figures/diagrams-3d.typ"
 
-= Coordinate spaces <ref:coord-spaces>
+= 🚧 Coordinate spaces <ref:coord-spaces>
 
 This application often converts between different spaces. This reference provides info about each space, how to visually think of them, and how the implementation tries to prevent errors caused by working in the wrong space.
 

@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-= A programming language for constructions
+= 🚧 A programming language for constructions
 
 This application originally started with a simple construction system which could take shapes along predefined functions which could output new shapes.
 Very quickly, I found myself running into design problems regarding how to display and configure _the transformations themselves_, as well as _their outputs_.

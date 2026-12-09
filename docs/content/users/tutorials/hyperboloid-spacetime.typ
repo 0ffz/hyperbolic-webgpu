@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-= The hyperboloid & spacetime
+= 🚧 The hyperboloid & spacetime
 
 As it turns out, the coordinates this application uses to store all of its points, as well as the transformations applied to them, are exactly those used in the spacetime of special relativity!
 In this tutorial we'll explore what these transformations look like as matrices, and physically when applied to different shapes.

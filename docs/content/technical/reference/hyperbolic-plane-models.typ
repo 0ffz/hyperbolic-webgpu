@@ -24,7 +24,7 @@
 
 // Reference
 
-= Models of the hyperbolic plane <reference:plane-models>
+= 🚧 Models of the hyperbolic plane <reference:plane-models>
 
 We refer to embeddings of the hyperbolic plane as "models" throughout the application, with three currently implemented: the Poincaré disk, upper-half plane, and hyperboloid models. The application stores all points in the hyperboloid model embedded in $RR^3$. To get other models, we use various projections described below.
 

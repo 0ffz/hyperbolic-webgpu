@@ -1,6 +1,6 @@
 #import "/lib/template.typ": *
 
-= Algebra
+= 🚧 Algebra
 
 Similar to Desmos or GeoGebra, this application lets you define shapes, transformations, and much more using custom expressions. Any tool use actually creates a new entry under the hood, but writing these yourself enables much more powerful visualizations.
 

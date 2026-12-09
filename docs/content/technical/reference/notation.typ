@@ -13,13 +13,13 @@
   table.hline(stroke: 0.4pt),
   [Points], [capital italic], [$A, B, C, P, T$],
   [The same point in another model], [prime, only when both models appear together],
-    [$A$ on the hyperboloid, $A'$ in the disk],
+  [$A$ on the hyperboloid, $A'$ in the disk],
   [Directions and normals], [lowercase with an arrow], [$arrow(n)_1, arrow(m)_2$],
   [Differences of points], [written out], [$A - P$],
   [Scalars and parameters], [lowercase italic], [$r, t, s, x_A, y_A$],
   [Lines], [$ell$ with a subscript], [$ell_1 (t) = arrow(m)_1 t + A$],
   [Homogeneous coordinates], [same letter as the point or line], [$A = (x_A, y_A, 1)$, $ell = (a, b, c)$],
-  [Matrices], [bold upright capital], [$upright(bold(Q))$, $upright(bold(Q))^*$ (adjugate)],
+  [Matrices], [bold upright capital], [$matrix(Q)$, $matrix(Q)^*$ (adjugate)],
   table.hline(stroke: 0.6pt),
 )
 

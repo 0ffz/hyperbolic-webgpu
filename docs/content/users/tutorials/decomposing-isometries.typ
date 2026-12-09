@@ -1,3 +1,3 @@
 #import "/lib/template.typ": *
 
-= Decomposing isometries
+= 🚧 Decomposing isometries
