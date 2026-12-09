@@ -1,3 +1,3 @@
 #import "/lib/template.typ": *
 
-= Build the app
+= #emoji.construction Build the app

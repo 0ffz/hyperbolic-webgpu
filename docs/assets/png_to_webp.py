@@ -15,7 +15,7 @@ from pathlib import Path
 # --- Settings -----------------------------------------------------------------
 
 # Which encodings to try: "both" keeps the smaller of the two, "lossless" or "lossy" forces one.
-MODE = "lossless"
+MODE = "both"
 
 # Lossy encoding
 QUALITY = 90            # 0-100, lower = smaller files and more visible artifacts.

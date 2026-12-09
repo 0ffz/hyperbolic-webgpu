@@ -4,7 +4,7 @@
 
 = From pixels to hyperbolic points <topic:mapping-pixels>
 
-In @topics:hyperboloid, I argued that Lorentz-$n$ space gives us a good language for working with shapes and transformations in $H^2$. We can project these coordinates to other models as described in @reference:plane-models.
+In @topics:hyperboloid, I argued that Lorentz-$n$ space gives us a good language for working with shapes and transformations in $H^2$. We can project these coordinates to other models as described in @ref:plane-models.
 The main step left for rendering is converting _pixel positions_ to a points in $H^2$.
 
 // We'll be working in a lot of different spaces and projecting between them throughout this page. The next section gives a quick introduction, with more visuals in @ref:coord-spaces for reference.

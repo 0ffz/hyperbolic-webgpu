@@ -63,7 +63,7 @@
       "content/technical/topics/construction/interpreter.typ",
     ),
   ),
-  reference: (
+  ref: (
     title: "Reference guides",
     tab: "technical",
     heading-numbering: "1.1",

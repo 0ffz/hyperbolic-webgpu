@@ -2,7 +2,7 @@
 #import "/figures/diagrams-3d.typ"
 
 // Reference, expect someone to read this when they want to look up info about shapes for proofs and the like
-= 🚧 Hyperbolic shapes <reference:hyperbolic-shapes>
+= 🚧 Hyperbolic shapes <ref:hyperbolic-shapes>
 
 // Lays the implicit form and parameterization of a shape side by side instead of as separate paragraphs.
 #let forms(implicit, parameterization) = table(

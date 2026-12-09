@@ -24,13 +24,13 @@
 
 // Reference
 
-= 🚧 Models of the hyperbolic plane <reference:plane-models>
+= 🚧 Models of the hyperbolic plane <ref:plane-models>
 
 We refer to embeddings of the hyperbolic plane as "models" throughout the application, with three currently implemented: the Poincaré disk, upper-half plane, and hyperboloid models. The application stores all points in the hyperboloid model embedded in $RR^3$. To get other models, we use various projections described below.
 
 == The hyperboloid
 
-A vector space with Lorentz inner product, and hyperbolic distance metric definitions. @topics:hyperboloid provides background. Points live on the plane $H^2$. @reference:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Below are definitions mainly from Ratcliffe's textbook @ratcliffeFoundationsHyperbolicManifolds2006 for this model.
+A vector space with Lorentz inner product, and hyperbolic distance metric definitions. @topics:hyperboloid provides background. Points live on the plane $H^2$. @ref:hyperbolic-shapes describes how various shapes can be seen as planes intersecting with this surface. Below are definitions mainly from Ratcliffe's textbook @ratcliffeFoundationsHyperbolicManifolds2006 for this model.
 
 
 #model-properties(
@@ -54,7 +54,7 @@ A vector space with Lorentz inner product, and hyperbolic distance metric defini
 
 //TODO is it worth defining in terms of norm, maybe just saying lorentz(x, x) = -1 is fine, is the length intuition worth it?
 #definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.2]])[Hyperboloid model $H^n$][
-  Let $ F^n = {x ∈ RR^(n+1) : norm(x)^2 = −1} $
+  Let $ F^n = {x ∈ RR^(n+1) : lorentz(x, x) = -1} $
 
   Then the _hyperboloid model_ $H^n$ is defined as the positive sheet of $F^n$.
 ]<def:hyperboloid-model>

@@ -27,7 +27,7 @@ This seemed unnecessary for the small number of shapes we need, but we adapt thi
 == Exact solutions
 
 For some models, lines always look a certain way (e.g. arcs of a circle.) We can use facts like this to determine exact bounds quite nicely, but this requires us to consider each model separately and would make adding new models complicated.
-Another option is to sample points on each shape's boundary, then project those for each model and bound the projected points. Unfortunately for bounded models like the disk, hyperbolic distances get distorted so much near the edges that the gaps between sampled points cause us to miss certain pixels inside the shape.
+Another option is to sample points on each shape's boundary, then project those for each model and bound the projected points. Unfortunately for bounded models like the disk, hyperbolic distances get distorted so much near the edges that the gaps between sampled points cause us to miss pixels inside the shape.
 
 Instead, we should use something we already have in each model: our map from pixels to and from hyperbolic points, and a signed distance function for each shape.
 
@@ -69,8 +69,6 @@ Let's start with this approach in Euclidean space:
   So,
   // FIXME: corners are exactly rho from x, so they aren't in an open ball of radius rho. Use the closed ball here, then closed ball(x, rho) ⊆ ball(x, |r|) since rho < |r|.
   $ T subset.eq ball(x, rho) $
-
-  //TODO cite earlier theorem in SDF chapter
 
   #case(1): $r > rho$
 

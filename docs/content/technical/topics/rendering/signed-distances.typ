@@ -30,11 +30,11 @@ We can think of these more formally as the minimum distance to the boundary of a
 ]<def:sdf>
 
 #lemma[Ball form][
-  In $RR^2$ and $H^2$,
+  In $RR^2$ and $H^2$, $sigma$ gives the largest ball centered at $x$ that does not intersect the boundary:
   $
     sigma(x) = cases(
       sup {r >= 0 : ball(x, r) subset.eq Omega} & "if" x in Omega,
-      -sup {r >= 0 : ball(x, r) inter Omega = emptyset} & "otherwise",
+      -sup {r >= 0 : ball(x, r) inter Omega = emptyset} & "if" x in.not Omega,
     )
   $
   where $ball(x, r) = {y in X : d(x, y) < r}$ is the open ball centered at $x$ of radius $r$.
@@ -46,7 +46,7 @@ For now, all that's left to do is derive SDFs for our shapes.
 == Deriving distances
 
 For each shape we give a closed form for the SDF, then give a quick justification that it's indeed the right SDF.
-@reference:hyperbolic-shapes can be useful to reference definitions of various shapes on the hyperboloid model.
+@ref:hyperbolic-shapes can be useful to reference definitions of various shapes on the hyperboloid model.
 
 === Distance between two points
 
