@@ -67,6 +67,9 @@ class Interactions(val layout: Layout) {
         return Interaction(key)
     }
 
+    fun clearFocus() {
+        focusedId = -1
+    }
     fun source(named: String): Interaction {
         val source = source()
         nameToId[hashKey(named)] = source.id

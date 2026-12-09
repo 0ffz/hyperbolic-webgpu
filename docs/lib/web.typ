@@ -12,6 +12,8 @@
 // is listed indented under the `=` page before it (e.g. each tool under "Tools").
 
 #import "template.typ": *
+// #import "@preview/typhoon:0.2.0": *
+#import "@preview/use-tabler-icons:0.20.0": *
 
 #let site-title = "Hyperbolic Rendering"
 #let site-author = "Danielle Voznyy"
@@ -19,9 +21,20 @@
 // The part of the previous page, to restart the heading counter when a new part begins.
 #let current-part = state("web-part", none)
 
+// A Tabler icon by name (https://tabler.io/icons). On the site it's a <span class="ti"> with
+// the icon's codepoint, styled by the webfont in lib/web.css, so Typst never looks up the
+// "tabler-icons" font (no "unknown font family" warning). The PDF needs the font installed.
+#let icon(name, ..args) = context if target() == "html" {
+  html.span(class: "ti", aria-hidden: true, tabler-icon-map.at(name))
+} else {
+  tabler-icon(name, tabler-icon-map: tabler-icon-map, ..args)
+}
+
 // HTML path of a source file, mirroring its path under content/:
 // "content/technical/topics/hyperboloid-model.typ" becomes "technical/topics/hyperboloid-model.html".
-#let page-path(file) = file.replace(regex("^content/"), "").replace(regex("(^|/)\d+-"), "$1").replace(regex("\.typ$"), ".html")
+#let page-path(file) = (
+  file.replace(regex("^content/"), "").replace(regex("(^|/)\d+-"), "$1").replace(regex("\.typ$"), ".html")
+)
 
 // Typst rewrites label links relative to the current page, but plain string hrefs are
 // emitted as-is, so make those relative to `from` by hand.
@@ -106,7 +119,19 @@
   let current = all.find(p => p.path == path)
   let current-tab = page-tab(current)
   html.div(class: "sidebar-head", {
-    html.a(href: href("index.html", path), class: "site-title", site-title)
+    // On small screens the rest of the sidebar is hidden until this checkbox is ticked (see web.css).
+    html.div(class: "site-title-row", {
+      html.a(href: href("index.html", path), class: "site-title", site-title)
+      html.label(class: "nav-toggle", {
+        html.elem("input", attrs: (type: "checkbox", aria-label: "Menu"))
+        icon("menu-2")
+      })
+    })
+
+    html.div(class: "sidebar-links", {
+      html.a(href: "/app", [#icon("external-link") Run app])
+      html.a(href: "https://github.com/0ffz/hyperbolic-webgpu", [#icon("brand-github") Source])
+    })
     tab-bar(path, current-tab)
   })
   for (id, part) in parts {
@@ -135,34 +160,34 @@
       html.title(if p.heading == none { site-title } else { plain(p.heading.body) + " · " + site-title })
     }
     html.link(rel: "stylesheet", href: href("style.css", path))
+    // context { html.style(tailwind-css()) }
   })
   // The home page shows the first tab's sidebar (see page-tab).
-  html.body(
-    {
-      page-start(part: part, tab: tab, path: path)
-      html.nav(class: "sidebar noPrint", sidebar(path))
-      html.main(class: "sheet", {
-        html.header(class: "running-head", {
-          html.span(site-title)
-          html.span(if part != none { parts.at(part).title } else if tab != none { tabs.at(tab).title } else {
-            site-author
-          })
-        })
-        html.article({
-          set heading(numbering: if part == none { none } else { parts.at(part).heading-numbering })
-          context if current-part.get() != part { counter(heading).update(0) }
-          current-part.update(part)
-          body
-        })
-        html.footer(class: "running-foot", context {
-          let all = pages()
-          let i = all.position(p => p.path == path)
-          html.div(class: "pager noPrint", {
-            if i > 0 { page-link(all.at(i - 1), "prev", path) }
-            if i + 1 < all.len() { page-link(all.at(i + 1), "next", path) }
-          })
+  html.body({
+    // show std.html.elem: update-elem
+    page-start(part: part, tab: tab, path: path)
+    html.nav(class: "sidebar noPrint", sidebar(path))
+    html.main(class: "sheet", {
+      html.header(class: "running-head", {
+        html.span(site-title)
+        html.span(if part != none { parts.at(part).title } else if tab != none { tabs.at(tab).title } else {
+          site-author
         })
       })
-    },
-  )
+      html.article({
+        set heading(numbering: if part == none { none } else { parts.at(part).heading-numbering })
+        context if current-part.get() != part { counter(heading).update(0) }
+        current-part.update(part)
+        body
+      })
+      html.footer(class: "running-foot", context {
+        let all = pages()
+        let i = all.position(p => p.path == path)
+        html.div(class: "pager noPrint", {
+          if i > 0 { page-link(all.at(i - 1), "prev", path) }
+          if i + 1 < all.len() { page-link(all.at(i + 1), "next", path) }
+        })
+      })
+    })
+  })
 }))

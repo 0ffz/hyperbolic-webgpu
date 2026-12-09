@@ -22,6 +22,7 @@ import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.boundsDebugOverlay
 import me.dvyy.hyperbolic.ui.construction.constructionLabels
 import me.dvyy.hyperbolic.ui.construction.constructionPanel
+import me.dvyy.hyperbolic.ui.construction.topBar
 import me.dvyy.hyperbolic.ui.tools.toolBar
 
 fun Scene.hyperbolicGeometryScene() {
@@ -62,16 +63,19 @@ fun Scene.hyperbolicGeometryScene() {
             ui.use(windowSize.width, windowSize.height) {
                 constructionRenderer.boundsDebug?.let { boundsDebugOverlay(it, constructionRenderer.screenSamples) }
                 constructionLabels(construction)
-                // Left sidebar
-                row {
-                    surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
-                        constructionPanel(coroutineScope)
-                    }
-                    // Bottom toolbar
-                    // TODO box layout to place this more nicely
-                    spacer(width = 4.dp)
-                    box(width = Fill, height = Fill, alignX = Align.Start, alignY = Align.Center) {
-                        toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
+                column {
+                    topBar(coroutineScope)
+                    // Left sidebar
+                    row {
+                        surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
+                            constructionPanel(coroutineScope)
+                        }
+                        // Bottom toolbar
+                        // TODO box layout to place this more nicely
+                        spacer(width = 4.dp)
+                        box(width = Fill, height = Fill, alignX = Align.Start, alignY = Align.Center) {
+                            toolBar(tools.currentTool, onChangeTool = { tools.currentTool = it; construction.deselectAll() })
+                        }
                     }
                 }
 //                box(Fill, Fill, alignX = Align.End, alignY = Align.End) {

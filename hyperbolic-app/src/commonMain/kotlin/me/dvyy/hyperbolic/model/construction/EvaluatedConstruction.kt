@@ -140,6 +140,7 @@ data class EvaluatedConstruction(
 }
 
 
+//TODO all our main shapes can be thought of as planes cutting through the hyperboloid, we should be able to simplify this to one general approach finding the plane intersection
 fun intersect(a: HyperbolicShape, b: HyperbolicShape): Any {
     return when {
         a is Geodesic && b is Geodesic -> {
@@ -163,6 +164,28 @@ fun intersect(a: HyperbolicShape, b: HyperbolicShape): Any {
             val point1 = lambda(-t).asHyperbolic()
             val point2 = lambda(t).asHyperbolic()
             listOf(point1, point2)
+        }
+        //TODO llm generated, remove once we implement plane intersection method
+        a is Circle && b is Circle -> {
+            // Temporary approach via the triangle (centerA, centerB, p) for an intersection point p:
+            // its sides are rA, rB and d = dist(centerA, centerB), so the hyperbolic law of cosines gives
+            // the angle θ at centerA between the direction to centerB and the direction to p.
+            val cA = a.center.toVector()
+            val rA = a.radius
+            val rB = b.radius
+            val d = a.center.distanceTo(b.center)
+            val cosTheta = (cosh(rA) * cosh(d) - cosh(rB)) / (sinh(rA) * sinh(d))
+            // NaN when the circles don't meet (|cosTheta| > 1), like the geodesic/circle case
+            val theta = acos(cosTheta)
+
+            // Orthonormal tangent basis at centerA: u points toward centerB, w is perpendicular to it
+            val u = (b.center.toVector() - cosh(d) * cA) / sinh(d)
+            val w = cA crossL u
+
+            // Walk distance rA from centerA along the directions rotated ±θ from u
+            fun pointAt(angle: Double) =
+                (cosh(rA) * cA + sinh(rA) * (cos(angle) * u + sin(angle) * w)).asHyperbolic()
+            listOf(pointAt(-theta), pointAt(theta))
         }
 
         b is Geodesic -> intersect(b, a)

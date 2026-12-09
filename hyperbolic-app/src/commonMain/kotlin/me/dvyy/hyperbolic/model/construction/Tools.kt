@@ -166,9 +166,9 @@ class Tools(
             val shapes = runCatching { intersect(a.primitive, b.primitive) }.getOrNull()
             if (shapes != null) {
                 construction.update {
-                    if (shapes is HyperbolicPoint) addCells("${nextShapeName()} = intersect($a, $b)")
+                    if (shapes is HyperbolicPoint) addCells("${nextPointName()} = intersect($a, $b)")
                     if (shapes is List<*>) {
-                        val names = nextShapeNames(shapes.size)
+                        val names = nextPointNames(shapes.size)
                         addCells("${names.joinToString()} = intersect($a, $b)")
                     }
                 }

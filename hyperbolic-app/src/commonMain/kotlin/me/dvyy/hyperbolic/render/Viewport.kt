@@ -38,7 +38,7 @@ class Viewport {
     fun pxToNdcSize(px: Double) = Vec2<NDC>(2 * px / width, 2 * px / height)
 
     val projections = listOf(Projection.PoincareDisk, Projection.UpperHalfPlane, Projection.Klein, Projection.Gans, Projection.Band, Projection.Hyperboloid, Projection.Hemisphere)
-    val projectionNames = projections.map { it.name }
+    val modelNames = projections.map { it.name }
 
     fun setProjection(projection: Projection) {
         this.projection = projection

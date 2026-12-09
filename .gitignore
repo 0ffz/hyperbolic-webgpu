@@ -53,3 +53,5 @@ references-extra.bib
 
 # Only use these locally, anything committed to the repo should be actual human-written docs
 AGENTS.md
+
+profiling

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
 import me.dvyy.engine.ui.components.system.button
+import me.dvyy.engine.ui.components.system.comboBox
 import me.dvyy.engine.ui.components.system.intSlider
 import me.dvyy.engine.ui.layout.Fill
 import me.dvyy.engine.ui.layout.dp
@@ -26,7 +27,6 @@ import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Primitive
 import me.dvyy.hyperbolic.render.Viewport
 import me.dvyy.hyperbolic.ui.horizontalDivider
-import me.dvyy.hyperbolic.ui.viewControls
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -36,15 +36,14 @@ context(construction: Construction, viewport: Viewport)
 fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
     surface(color = Colors.transparent, padding = 4.dp) {
         column(gap = 4.dp) {
-//            text("Construction") //TODO bold/title style
-            viewControls(viewport)
+            val models = viewport.projections
+            text("Model")
+            comboBox(viewport.modelNames, models.indexOf(viewport.projection), onSelected = { viewport.setProjection(models[it]) })
+
             row(gap = 4.dp) {
                 button(onClick = { construction.undo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Undo} Undo") }
-                button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) {
-                    text("${Lucide.Redo} Redo")
-                }
-                button(onClick = { construction.saveToFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.Save} Save") }
-                button(onClick = { construction.loadFromFile(scope) }, colors = theme.secondaryContainerButton) { text("${Lucide.FolderOpen} Load") }
+                button(onClick = { construction.redo() }, colors = theme.secondaryContainerButton) { text("${Lucide.Redo} Redo") }
+                button(onClick = { construction.clear() }, colors = theme.secondaryContainerButton) { text("${Lucide.Trash} Clear") }
             }
         }
     }

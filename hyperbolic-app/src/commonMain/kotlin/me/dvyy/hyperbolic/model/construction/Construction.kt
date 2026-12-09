@@ -90,6 +90,12 @@ class Construction {
         redoStack.clear()
     }
 
+    fun clear() {
+        update {
+            state = ConstructionState()
+        }
+    }
+
     fun undo() {
         commit()
         val previous = undoStack.removeLastOrNull() ?: return

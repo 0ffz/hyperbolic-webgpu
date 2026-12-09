@@ -47,6 +47,7 @@
   "SourceSans3-VariableFont_wght.woff2",
   "JetBrainsMono-VariableFont_wght.woff2",
   "JetBrainsMono-Italic-VariableFont_wght.woff2",
+  "tabler-icons.woff2",
 ) {
   asset("fonts/" + font, read("assets/fonts/" + font, encoding: none))
 }

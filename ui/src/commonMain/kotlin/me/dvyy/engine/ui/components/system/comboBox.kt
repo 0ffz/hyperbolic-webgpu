@@ -36,6 +36,22 @@ fun GUI.comboBox(
     }
 }
 
+fun GUI.surfacePopup(
+    width: Length = Wrap,
+    content: () -> Unit,
+) {
+    //TODO popup should be able to know parent's measured width once we implement multiple passes
+    surface(
+        width = width,
+        color = theme.surfaceContainerLow,
+        borderColor = theme.outlineVariant,
+        borderPx = 1.5f,
+        padding = 4.dp
+    ) {
+        content()
+    }
+}
+
 /**
  * A column of [options] as buttons, highlighting the one at [selected], as shown in a [comboBox]'s dropdown or a
  * text field's suggestions. Clicking an option calls [onSelected] with its index.
@@ -47,13 +63,7 @@ fun GUI.optionList(
     width: Length = Wrap,
 ) {
     //TODO popup should be able to know parent's measured width once we implement multiple passes
-    surface(
-        width = width,
-        color = theme.surfaceContainerLow,
-        borderColor = theme.outlineVariant,
-        borderPx = 1.5f,
-        padding = 4.dp
-    ) {
+    surfacePopup(width) {
         withContentColor(theme.onSurface) {
             column(gap = 4.dp) {
                 options.forEachIndexed { index, string ->

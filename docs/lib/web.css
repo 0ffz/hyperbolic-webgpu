@@ -52,6 +52,25 @@
     font-display: swap;
 }
 
+/* Tabler Icons webfont (v3.41.0, matching the codepoints in @preview/use-tabler-icons:0.20.0).
+   `icon()` in lib/template.typ emits <span class="ti"> holding the icon's private-use codepoint. */
+@font-face {
+    font-family: "tabler-icons";
+    src: url("fonts/tabler-icons.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+}
+
+.ti {
+    font-family: "tabler-icons" !important;
+    font-style: normal;
+    font-weight: normal;
+    line-height: 1;
+    speak: never;
+    -webkit-font-smoothing: antialiased;
+}
+
 @layer tokens {
     :root {
         --desk: light-dark(#f4f4f5, #27272a);
@@ -257,7 +276,7 @@
             margin-top: var(--space-2xs);
         }
 
-        p + ol, p + ul, p + ul > li {
+        * + ol, * + ul, * + ul > li {
             margin-top: var(--space-3xs);
             margin-bottom: var(--space-3xs);
         }
@@ -484,9 +503,69 @@
             border-bottom: 1px solid var(--rule);
         }
 
+        .sidebar-links {
+            display: flex;
+            flex-direction: row;
+            gap: var(--space-2xs);
+
+            > :first-child {
+                color: var(--link);
+            }
+
+            a {
+                color: var(--text-variant);
+            }
+
+            margin-bottom: var(--space-3xs);
+        }
+
+        .site-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Hamburger: only shown on small screens, the checkbox inside is visually hidden. */
+
+        .nav-toggle {
+            display: none;
+            cursor: pointer;
+            font-size: var(--step-2);
+            color: var(--text);
+
+            input {
+                position: absolute;
+                opacity: 0;
+                pointer-events: none;
+            }
+
+            &:has(:focus-visible) {
+                outline: 2px solid var(--link);
+            }
+        }
+
+        @media (width < 60rem) {
+            .nav-toggle {
+                display: block;
+            }
+
+            &:not(:has(.nav-toggle :checked)) {
+                padding-bottom: 0;
+
+                > :not(.sidebar-head),
+                .sidebar-head > :not(.site-title-row) {
+                    display: none;
+                }
+
+                .sidebar-head {
+                    padding-bottom: var(--space-xs);
+                }
+            }
+        }
+
         .site-title {
             display: block;
-            margin-bottom: var(--space-xs);
+            margin-bottom: 0;
             font-size: var(--step-1);
             color: var(--text);
             font-weight: bold;
