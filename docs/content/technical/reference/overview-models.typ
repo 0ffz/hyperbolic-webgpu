@@ -24,7 +24,7 @@
 
 // Reference
 
-= 🚧 Models of the hyperbolic plane <ref:plane-models>
+= 🚧 Overview of hyperbolic plane models <ref:plane-models>
 
 We refer to embeddings of the hyperbolic plane as "models" throughout the application, with three currently implemented: the Poincaré disk, upper-half plane, and hyperboloid models. The application stores all points in the hyperboloid model embedded in $RR^3$. To get other models, we use various projections described below.
 
@@ -42,7 +42,7 @@ A vector space with Lorentz inner product, and hyperbolic distance metric defini
 
 #figure(
   diagrams-3d.light-cone(),
-  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $t > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
+  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $w > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
 )<fig:light-cone>
 
 #definition(source: [@ratcliffeFoundationsHyperbolicManifolds2006[§3.1]])[Lorentzian inner product][
@@ -73,7 +73,7 @@ A vector space with Lorentz inner product, and hyperbolic distance metric defini
   geodesics: [Branches of hyperbolas, or lines through the origin],
 )
 
-Projection of the hyperboloid model down to the plane at $t=0$
+Projection of the hyperboloid model down to the plane at $w=0$
 
 // The same plane drawn in different ways: switch the projection in the View panel and
 // watch one construction change shape. What is preserved (angles in the disk and
@@ -88,7 +88,7 @@ Projection of the hyperboloid model down to the plane at $t=0$
 )
 #keep-colors[#figure(
   diagrams.rectified-poincare,
-  caption: [Poincaré disk.], //TODO specify what tiling this is
+  caption: [#link("https://en.wikipedia.org/wiki/Triheptagonal_tiling")[Triheptagonal tiling] in the Poincaré disk. Original by #link("https://commons.wikimedia.org/wiki/User:Parcly_Taxel")[Parcly Taxel]], //TODO specify what tiling this is
 )<fig:rectified-poincare>]
 == Upper half-plane
 
@@ -108,15 +108,16 @@ Projection of the hyperboloid model down to the plane at $t=0$
   geodesics: [S-shaped curves, or vertical lines],
 )
 
-== Klein
+== Beltrami–Klein
 
 #model-properties(conformal: false, chart: true, bounded: true, geodesics: [Straight chords of the boundary circle])
 
 #keep-colors[#figure(
   diagrams.rectified-klein,
-  caption: [Klein model.],
+  caption: [The same tiling in the Klein model.],
 )<fig:rectified-klein>]
 
+- #link("https://en.wikipedia.org/wiki/Beltrami%E2%80%93Klein_model")[Wikipedia]
 == Hemisphere
 
 #model-properties(

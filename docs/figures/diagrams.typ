@@ -162,14 +162,14 @@
 })
 
 // Hyperboloid model: two points A, B and the geodesic segment between them, projected
-// through (0, 0, -1) onto the Poincaré disk at t = 0. Everything is computed from the
+// through (0, 0, -1) onto the Poincaré disk at w = 0. Everything is computed from the
 // actual geometry and drawn with an orthographic view tilted slightly from above.
 #let hyperboloid = canvas(length: 1.3cm, {
   import draw: *
   set-style(stroke: 0.6pt)
   let s = 0.42 // sine of the view tilt
   let c = calc.sqrt(1 - s * s)
-  let P(p) = (p.at(0), p.at(2) * c + p.at(1) * s) // (x, y, t) -> canvas
+  let P(p) = (p.at(0), p.at(2) * c + p.at(1) * s) // (x, y, w) -> canvas
   let lift(x, y) = (x, y, calc.sqrt(1 + x * x + y * y))
   let proj(p) = (p.at(0) / (1 + p.at(2)), p.at(1) / (1 + p.at(2)), 0)
   let samples(n, a, b) = range(n + 1).map(i => a + (b - a) * i / n)
@@ -179,14 +179,14 @@
   let S = (0, 0, -1)
   let O = (0, 0, 0)
 
-  // Asymptotic cone t = r (its two silhouette generators) and the t axis.
+  // Asymptotic cone w = r (its two silhouette generators) and the w axis.
   let sn = -s / c
   for cs in (1, -1).map(k => k * calc.sqrt(1 - sn * sn)) {
     line(P(O), P((2.5 * cs, 2.5 * sn, 2.5)), stroke: 0.4pt + luma(130))
   }
   let top = (0, c * tR + s * R + 0.25) // just above the far rim
   line(P(S), top, stroke: 0.4pt + luma(90))
-  content(top, $t$, anchor: "south", padding: 0.06)
+  content(top, $w$, anchor: "south", padding: 0.06)
 
   // Upper sheet: lower silhouette (or the near rim, where the silhouette passes it)
   // closed off by the far half of the rim.
@@ -749,9 +749,9 @@
 }
 
 // These two are pre-rendered (figures/render.typ): `*-src` draws them, the plain names embed the SVG.
-// Klein model: (x, y, t) -> (x / t, y / t). Geodesics are straight.
+// Klein model: (x, y, w) -> (x / w, y / w). Geodesics are straight.
 #let rectified-klein-src() = draw-rectified(u => (u.at(0) / u.at(2), u.at(1) / u.at(2)), 1)
-// Poincaré disk: (x, y, t) -> (x, y) / (1 + t). Geodesics are circular arcs.
+// Poincaré disk: (x, y, w) -> (x, y) / (1 + w). Geodesics are circular arcs.
 #let rectified-poincare-src() = draw-rectified(u => (u.at(0) / (1 + u.at(2)), u.at(1) / (1 + u.at(2))), 8)
 #let rectified-klein = prerendered("rectified-klein")
 #let rectified-poincare = prerendered("rectified-poincare")
@@ -900,8 +900,8 @@
   }
 })
 
-// Distance to a geodesic, on the hyperboloid seen from above: each point (x, y, t) of the
-// sheet is drawn at (x, y), with t pointing out of the page. The geodesic is the x-axis
+// Distance to a geodesic, on the hyperboloid seen from above: each point (x, y, w) of the
+// sheet is drawn at (x, y), with w pointing out of the page. The geodesic is the x-axis
 // (plane normal n = (0, 1, 0)) and p sits above it at distance d, so at y = sinh d. Every
 // point at distance d has ⟨p, n⟩ = y = sinh d, so the equidistant curve is the straight
 // (dashed) line y = sinh d in this view.
@@ -1128,7 +1128,7 @@
 #let camera-ray = canvas(length: 1cm, {
   import draw: *
   set-style(stroke: 0.7pt)
-  // Hyperboloid profile t = sqrt(1 + x^2), centred under the ray.
+  // Hyperboloid profile w = sqrt(1 + x^2), centred under the ray.
   let cx = 1.6
   line(
     ..range(41).map(i => {

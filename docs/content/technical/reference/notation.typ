@@ -27,6 +27,6 @@ A point stands for its position vector, so $A - P$ and $arrow(m) t + A$ make sen
 without extra marks. Points in the upper half-plane are complex numbers, still written as
 capitals: $A = x_A + i y_A$, with conjugate $overline(A)$. For two vectors in $RR^2$,
 $arrow(u) times arrow(v)$ is the scalar $u_x v_y - u_y v_x$. $H^2$ denotes the upper half of
-the hyperboloid, $H^2 = { p in RR^(2,1) | lorentz(p, p) = -1, t > 0 }$.
+the hyperboloid, $H^2 = { p in RR^(2,1) | lorentz(p, p) = -1, w > 0 }$.
 
 #pagebreak()

@@ -23,7 +23,7 @@ value class HyperbolicPoint private constructor(
 
     val x: Double get() = lorentz.x
     val y: Double get() = lorentz.y
-    val t: Double get() = lorentz.z
+    val t: Double get() = lorentz.z //TODO probably change to w for consistency with docs
 
     override fun signedDistance(point: HyperbolicPoint): Double = -distanceTo(point)
     override fun closestPoint(point: HyperbolicPoint): HyperbolicPoint = this

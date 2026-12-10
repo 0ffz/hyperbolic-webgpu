@@ -18,7 +18,7 @@
 // Style: mesh grid lines take the colour of their mesh's fill (`stroke: auto` in `sheet`),
 // so the grid stays faint and covers the seams between quads. Don't use white grid lines.
 //
-// All coordinates are hyperboloid coordinates (x, y, t), with t pointing up on the page.
+// All coordinates are hyperboloid coordinates (x, y, w), with w pointing up on the page.
 //
 // To add a figure: copy `plane-cut` below, keep the helpers, and change the scene.
 #import "@preview/cetz:0.5.2": canvas, draw
@@ -46,7 +46,7 @@
 // The point of the upper sheet above (x, y).
 #let lift(x, y) = (x, y, calc.sqrt(1 + x * x + y * y))
 
-// Projection through (0, 0, -1) onto the Poincaré disk at t = 0.
+// Projection through (0, 0, -1) onto the Poincaré disk at w = 0.
 #let to-disk(p) = (p.at(0) / (1 + p.at(2)), p.at(1) / (1 + p.at(2)), 0)
 
 // The geodesic through A and B, parametrised by arc length: γ(0) = A, γ(d) = B.
@@ -70,13 +70,13 @@
   (u => add(scale(calc.cosh(u), M), scale(calc.sinh(u), W)), M, W)
 }
 
-// Whether p lies inside the cylinder of radius R about the t axis (i.e. within the rim).
+// Whether p lies inside the cylinder of radius R about the w axis (i.e. within the rim).
 #let within(R) = p => p.at(0) * p.at(0) + p.at(1) * p.at(1) <= R * R
 
 // ---- Clipping ------------------------------------------------------------------------
 // A region is a list of affine functions f, and p is inside when f(p) <= 0 for all of them.
 
-// The solid cylinder r <= R, t0 <= t <= t1 (its side approximated by a k-gon).
+// The solid cylinder r <= R, w0 <= w <= w1 (its side approximated by a k-gon).
 #let cylinder(R, t0, t1, k: 64) = (
   p => t0 - p.at(2),
   p => p.at(2) - t1,
@@ -105,13 +105,13 @@
 
 // ---- Drawing -------------------------------------------------------------------------
 
-// Hyperboloid (x, y, t) -> CeTZ (x, t, y), so t is "up" in the default ortho camera.
+// Hyperboloid (x, y, w) -> CeTZ (x, w, y), so w is "up" in the default ortho camera.
 #let V(p) = (p.at(0), p.at(2), p.at(1))
 
 // The camera every figure in this file shares. Pass `sorted: false` for an overlay.
 #let view(sorted: true, x: 20deg, y: 30deg, body) = draw.ortho(x: x, y: y, sorted: sorted, body)
 
-// The direction from the scene towards the camera of `view(x: x, y: y)`, in (x, y, t).
+// The direction from the scene towards the camera of `view(x: x, y: y)`, in (x, y, w).
 // (`ortho` rotates by x, then y, and draws larger view-space z on top.)
 #let toward-camera(x: 20deg, y: 30deg) = (
   calc.cos(x) * calc.sin(y),
@@ -127,7 +127,7 @@
   (far: (f,), near: (p => -f(p),))
 }
 
-// Upper sheet t = sqrt(1 + r^2) for r <= R, as a polar mesh. `clip` (a region, see
+// Upper sheet w = sqrt(1 + r^2) for r <= R, as a polar mesh. `clip` (a region, see
 // Clipping) keeps only part of it, cutting quads exactly along the region's planes.
 #let sheet(
   R: 2,
@@ -196,7 +196,7 @@
 // points upwards, so `plane-patch(e1, e2, us: (0, h), ...)` gives a patch rising from O.
 #let plane-basis(A, B) = basis(cross(A, B))
 
-// The Poincaré disk at t = 0.
+// The Poincaré disk at w = 0.
 #let disk(fill: luma(225).transparentize(25%), stroke: 0.6pt + black) = {
   draw.line(
     ..lin(64, 0, 2 * calc.pi).map(a => V((calc.cos(a), calc.sin(a), 0))),
@@ -234,8 +234,8 @@
   let thin = hyp-red.lighten(40%) + 0.7pt
   let bold = hyp-red + 1.4pt
 
-  // Seen from above, the disk at t = 0 is behind everything else. The sheet is split along
-  // the plane through O, A, B (normal A × B) and drawn around it, and so is the t axis.
+  // Seen from above, the disk at w = 0 is behind everything else. The sheet is split along
+  // the plane through O, A, B (normal A × B) and drawn around it, and so is the w axis.
   let (far, near) = sides(cross(A, B))
   let tR = calc.sqrt(1 + R * R)
   let axis(half) = curve3d(lin(30, 0, 2.9).map(t => (0, 0, t)).filter(p => half.all(f => f(p) <= 0)), stroke: 0.5pt)
@@ -259,7 +259,7 @@
     curve3d(lin(200, -8, 8 + d).map(u => to-disk(geo(u))), stroke: thin)
     curve3d(lin(30, 0, d).map(u => to-disk(geo(u))), stroke: bold)
 
-    content(V((0, 0, 3)), $t$, anchor: "south", padding: 0.06)
+    content(V((0, 0, 3)), $w$, anchor: "south", padding: 0.06)
     point3d((0, 0, 0), $O$, anchor: "north-west")
     point3d(A, $A$, anchor: "north-west")
     point3d(B, $B$, anchor: "east")
@@ -284,16 +284,16 @@
   let P = (-a / c, -b / c, 0)
   let (geo, M, W) = geodesic-of(n)
   let (I1, I2) = (add(M, W), add(M, scale(-1, W))).map(d => scale(1 / d.at(2), d))
-  let (I1, I2) = (add(S, I1), add(S, I2)) // S + (M ± W) / t_M lands at t = 0
+  let (I1, I2) = (add(S, I1), add(S, I2)) // S + (M ± W) / w_M lands at w = 0
   let (e1, e2) = basis(n)
   let cam = (x: x, y: y)
   let line-col = hyp-red
   let rays = (I1, I2).map(I => (S, add(S, scale(1.8, add(I, scale(-1, S))))))
   import draw: *
 
-  // Seen from above, whatever lies below t = 0 is behind the disk, so draw in three layers
+  // Seen from above, whatever lies below w = 0 is behind the disk, so draw in three layers
   // (below, disk, above) and leave only the sorting within a layer to `ortho`. Each plane
-  // is split at t = 0 for this.
+  // is split at w = 0 for this.
   let planes(half) = {
     let patch = (us: (-4, 4), vs: (-4, 4), n: 28, clip: (..region, half))
     plane-patch(e1, e2, ..patch, fill: luma(130).transparentize(72%))
@@ -301,7 +301,7 @@
   }
   view(..cam, planes(p => p.at(2)))
   view(..cam, disk())
-  // Above t = 0 the sheet passes through both planes, so it is cut into three slabs along
+  // Above w = 0 the sheet passes through both planes, so it is cut into three slabs along
   // them and drawn back to front with the planes in between. The two planes are parallel
   // (n . X = 0 through O, n . X = n . S through S), so one of them is the farther one.
   let up = p => -p.at(2)
@@ -335,7 +335,7 @@
     for (from, to) in rays {
       line(V(from), V(to), stroke: (paint: accent, thickness: 0.5pt, dash: "dashed"))
     }
-    // The trace of the red plane in t = 0, and the radii from P to the ideal points.
+    // The trace of the red plane in w = 0, and the radii from P to the ideal points.
     line(V(I1), V(I2), stroke: accent + 1pt)
     for I in (I1, I2) { line(V(P), V(I), stroke: (paint: accent, thickness: 0.5pt, dash: "dotted")) }
 
@@ -347,7 +347,7 @@
     line(V((0, 0, 0)), V(n), stroke: 0.9pt, mark: (end: ">", fill: black))
     content(V(n), $arrow(n)$, anchor: "south-west", padding: 0.05)
 
-    content(V((0, 0, 2.4)), $t$, anchor: "south", padding: 0.06)
+    content(V((0, 0, 2.4)), $w$, anchor: "south", padding: 0.06)
     point3d((0, 0, 0), $O$, anchor: "north-east")
     point3d(S, $S$, anchor: "north-west")
     point3d(P, $P$, anchor: "north")
@@ -442,7 +442,7 @@
   let depth(p) = dot(p, toward)
 
   let h = 2 // height of the cone
-  let R = calc.sqrt(h * h - 1) // the sheet reaches the rim at t = h
+  let R = calc.sqrt(h * h - 1) // the sheet reaches the rim at w = h
   let rim(t, a) = (t * calc.cos(a), t * calc.sin(a), t)
   let sheet-pt(r, a) = (r * calc.cos(a), r * calc.sin(a), calc.sqrt(1 + r * r))
   let s = calc.acos(calc.tan(elevation)) // silhouettes at azimuth ± s
@@ -460,7 +460,7 @@
   line(P((-L, 0, 0)), P((L, 0, 0)), stroke: axis)
   line(P((0, -L, 0)), P((0, L, 0)), stroke: axis)
 
-  // ---- The sheet t = sqrt(1 + r^2), as a polar mesh sorted back to front.
+  // ---- The sheet w = sqrt(1 + r^2), as a polar mesh sorted back to front.
   let quads = ()
   let (rings, sectors) = (8, 32)
   let rs = lin(rings, 0, R)
@@ -482,7 +482,7 @@
   for a in (azimuth - s, azimuth + s) { line((0, 0), P(rim(h, a)), stroke: cone) }
 
   // ---- Labels.
-  content(P((0, 0, T)), $t$, anchor: "south", padding: 0.05)
+  content(P((0, 0, T)), $w$, anchor: "south", padding: 0.05)
   content(P((0, L, 0)), $x$, anchor: "west", padding: 0.08)
   content(P((L, 0, 0)), $y$, anchor: "north-east", padding: 0.05)
   let (r, a) = (0.9, azimuth + 40deg)
@@ -510,7 +510,7 @@
 // A line from a point and a direction, in the plane and on the hyperboloid (redrawn from the
 // last page of the notebook). In both, P (blue) is a point on the line and v (green) its
 // direction / tangent at P. Copying v to the origin shows that P and v span the plane
-// through O (shaded) that cuts out the line: the plane t = 1 for homogeneous coordinates
+// through O (shaded) that cuts out the line: the plane w = 1 for homogeneous coordinates
 // (left), the sheet for H^2 (right). Both panels use the same plane n . X = 0.
 #let line-span-n = (-1, -0.35, 0.55)
 #let line-span-cam = (x: 15deg, y: 45deg)
@@ -534,12 +534,12 @@
   let n = line-span-n
   let (a, b, c) = n
   let (e1, e2) = basis(n)
-  // The line a x + b y + c = 0 in t = 1, from its point P closest to the t axis.
+  // The line a x + b y + c = 0 in w = 1, from its point P closest to the w axis.
   let d = normalize((-b, a, 0))
   let P0 = (-a * c / (a * a + b * b), -b * c / (a * a + b * b), 1)
   let P = add(P0, scale(-0, d))
   let v = scale(0.8, d)
-  let L = 1.6 // half-width of the drawn patch of t = 1
+  let L = 1.6 // half-width of the drawn patch of w = 1
   let box = (p => calc.abs(p.at(0)) - L, p => calc.abs(p.at(1)) - L)
   let (far, near) = sides(n, ..line-span-cam)
   let col = luma(200).transparentize(35%)
@@ -561,7 +561,7 @@
   view(..line-span-cam, sorted: false, {
     let pts = lin(60, -4, 4).map(s => add(P0, scale(s, d))).filter(p => box.all(f => f(p) <= 0))
     curve3d(pts, stroke: hyp-red + 1.2pt)
-    content(V((L, -L, 1)), text(size: 8pt)[$t = 1$], anchor: "north-west", padding: 0.05)
+    content(V((L, -L, 1)), text(size: 8pt)[$w = 1$], anchor: "north-west", padding: 0.05)
     line-span-labels(P, v, hyp-red)
   })
 })
@@ -638,7 +638,7 @@
   circle-panel(C, -calc.cosh(r), pts, $C$)
 }
 
-// The horocycle <X, L> = -1, L = a (-1, 0, 1): x + t = 1 / a and t - x = a (1 + y^2).
+// The horocycle <X, L> = -1, L = a (-1, 0, 1): x + w = 1 / a and w - x = a (1 + y^2).
 #let horocycle(a) = {
   let pts = lin(120, -3, 3).map(y => {
     let (p, m) = (1 / a, a * (1 + y * y))

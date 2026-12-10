@@ -1,7 +1,7 @@
 #import "/lib/template.typ": *
 #import "/figures/diagrams.typ"
 
-= Signed distance fields <topic:sdfs>
+= Signed distance functions <topic:sdfs>
 
 In @topic:mapping-pixels we showed how to map pixels to hyperbolic points. Now, suppose we have a shape defined by a closed set $Omega subset H^2$.
 To render it, all we would need to do is check if each mapped pixel is in $Omega$, and draw it when it is.
@@ -12,7 +12,7 @@ This idea is well-studied in computer graphics under the name of the _signed dis
 
 #figure(
   diagrams.sdf-rectangle,
-  caption: [The SDF of a rectangle, drawn as bands of equal distance: blue inside (positive), red outside (negative).],
+  caption: [The SDF of a rectangle, drawn as bands of equal distance: blue inside (positive), red outside (negative). Original visual from #link("https://numbersmithy.com/signed-distance-function-to-oriented-2d-boxes/")[this blog post]],
 )<fig:sdf-rectangle>
 
 We can think of these more formally as the minimum distance to the boundary of a shape. The following is adapted from #link("https://en.wikipedia.org/wiki/Signed_distance_function")[Wikipedia's definition] as well as @coulonRaymarchingThurstonGeometries2022.

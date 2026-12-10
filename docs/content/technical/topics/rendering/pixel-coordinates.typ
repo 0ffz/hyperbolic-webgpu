@@ -36,7 +36,7 @@ Then we are looking for $t$ such that $r(t)$ lands on our 3D surface. Note that 
   We just want $lorentz(p + t d, p + t d) = -1$, by definition of the hyperboloid. Expand using inner product properties to:
   $ lorentz(d, d)t^2+2 lorentz(p, d)t + lorentz(p, p) + 1 = 0 $
 
-  Solve for $t$ as a quadratic. We also do additional checks to make sure $r(t)$ has $z$ component above 0 and that only the closer solution $t$ is returned.
+  Solve for $t$ as a quadratic. We also do additional checks to make sure $r(t)$ has $w$ component above 0 and that only the closer solution $t$ is returned.
 ]
 
 == Putting it together

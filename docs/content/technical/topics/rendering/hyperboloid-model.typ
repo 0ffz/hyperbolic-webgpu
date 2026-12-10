@@ -16,7 +16,7 @@ After implementing this model, I've come to appreciate it for how closely it map
 
 == The hyperboloid
 
-Let's get a visual feel for this space: we can think of the hyperbolic plane as a surface in $RR^3$ satisfying, $ {(x, y, t) : t^2 - x^2 - y^2 = 1, quad t > 0}. $
+Let's get a visual feel for this space: we can think of the hyperbolic plane as a surface in $RR^3$ satisfying, $ {(x, y, w) : w^2 - x^2 - y^2 = 1, quad w > 0}. $
 Lines can be thought of as planes intersecting with this surface, and other models can be defined as projections onto planes as shown below.
 This definition, however, doesn't give much insight into _why_ these projections work or why lines should be defined in this way at all.
 For the things we'll be implementing, we need a little more machinery!
@@ -24,7 +24,7 @@ For the things we'll be implementing, we need a little more machinery!
 
 #figure(
   diagrams.hyperboloid,
-  caption: [The hyperboloid with a line segment projected onto the Poincaré disk from $(0,0,-1)$ onto the plane $t=0$.],
+  caption: [The hyperboloid with a line segment projected onto the Poincaré disk from $(0,0,-1)$ onto the plane $w=0$.],
 )<fig:hyperboloid>
 
 == Lorentz $n$-space
@@ -38,7 +38,7 @@ For brevity we use the terms time-like, space-like, and light-like to describe t
 
 #figure(
   diagrams-3d.light-cone(),
-  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $t > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
+  caption: [The upper half of the light cone $lorentz(X, X) = 0$ in $RR^(2,1)$, with the hyperboloid $H^2$ ($lorentz(X, X) = -1$, $w > 0$) inside it. Vectors inside the cone are time-like, vectors outside it are space-like, and vectors on it are light-like.],
 )<fig:light-cone>
 
 == Isometries as Lorentz transformations
@@ -62,11 +62,11 @@ With these definitions laid out, we get some nice definitions for different shap
 
 === Lines
 
-For the Euclidean plane, we can think of lines as a 2-dimensional vector subspace of $RR^3$ intersecting with the plane at $z=1$.
+For the Euclidean plane, we can think of lines as a 2-dimensional vector subspace of $RR^3$ intersecting with the plane at $w=1$.
 This is exactly the idea behind _homogeneous coordinates_ we mentioned in @topics:hyperbolic-rendering-methods.
 Likewise, it can be shown that indeed the geodesics of $H^n$ are $2$-dimensional time-like vector subspaces of $RR^(n+1)$ intersected with $H^n$. @ratcliffeFoundationsHyperbolicManifolds2006[§3.2]
 
-A good intuition is that a geodesic can be parameterized in terms of (Lorentz) orthonormal vectors (namely a point on the geodesic, and the vector tangent to that point), like we can parameterize a line in terms of a point and direction vector. Then, these vectors define exactly the plane we want for our 2-dimensional subspace. This also means we can represent lines with just one vector, the (Lorentzian) plane normal.
+A good intuition is that a geodesic can be parameterized in terms of (Lorentz) orthonormal vectors (namely a point on the geodesic, and the vector tangent to that point), like we can parameterize a line in terms of a point and direction vector. Then, these vectors define exactly the plane we want for our 2-dimensional subspace. This also means we can represent lines with just one vector, the plane normal given by the Lorentzian cross product $arrow(n) = P crossL arrow(v)$.
 
 #figure(
   diagrams-3d.line-span,
@@ -74,7 +74,7 @@ A good intuition is that a geodesic can be parameterized in terms of (Lorentz) o
 )<fig:line-span>
 
 #remark[
-  This also explains why the Klein model was a projection through the origin: since lines are planes slicing through the hyperboloid, projecting onto $t=1$ through the origin stays on this plane, which gives a straight line in the image.
+  This also explains why the Klein model was a projection through the origin: since lines are planes slicing through the hyperboloid, projecting onto $w=1$ through the origin stays on this plane, which gives a straight line in the image.
 ]
 
 === Circles and horocycles

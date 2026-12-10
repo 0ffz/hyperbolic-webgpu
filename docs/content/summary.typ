@@ -69,7 +69,7 @@
     heading-numbering: "1.1",
     files: (
       // "content/technical/reference/notation.typ",
-      "content/technical/reference/hyperbolic-plane-models.typ",
+      "content/technical/reference/overview-models.typ",
       "content/technical/reference/hyperbolic-shapes.typ",
       "content/technical/reference/spaces.typ",
       "content/technical/reference/shaders.typ",
