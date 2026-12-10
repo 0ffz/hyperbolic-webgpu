@@ -22,7 +22,6 @@ import me.dvyy.hyperbolic.render.projection
 import me.dvyy.hyperbolic.ui.boundsDebugOverlay
 import me.dvyy.hyperbolic.ui.construction.constructionLabels
 import me.dvyy.hyperbolic.ui.construction.constructionPanel
-import me.dvyy.hyperbolic.ui.construction.topBar
 import me.dvyy.hyperbolic.ui.tools.toolBar
 
 fun Scene.hyperbolicGeometryScene() {
@@ -64,7 +63,6 @@ fun Scene.hyperbolicGeometryScene() {
                 constructionRenderer.boundsDebug?.let { boundsDebugOverlay(it, constructionRenderer.screenSamples) }
                 constructionLabels(construction)
                 column {
-                    topBar(coroutineScope)
                     // Left sidebar
                     row {
                         surface(width = 400.dp, height = Fill, color = theme.surfaceContainer, cornerRadius = 0f) {
@@ -96,7 +94,7 @@ fun Scene.hyperbolicGeometryScene() {
             }
             if (dragOwner == DragOwner.Camera || input.isRightClick) viewport.rotate3D(input.frameCursorDelta)
             if (!input.isLeftClick) dragOwner = null
-            tools.update()
+            tools.update(canHover = !ui.interactions.wantsMouse)
             if (!ui.interactions.wantsMouse) viewport.zoom(-input.frameScroll.y)
 
             // When drag released, commit construction so users can undo. Don't commit every frame.

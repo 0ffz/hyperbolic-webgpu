@@ -30,6 +30,10 @@ class Construction {
     val selectedShapes: ObjectList<String>
         field = mutableObjectListOf<String>()
 
+    /** The shape currently being hovered. Pressing left click would select this shape if it's not already selected. */
+    var hoveredShape: DisplayedPrimitive<*>? = null
+        private set
+
     @PublishedApi
     internal val updateContext = UpdateContext() // Single instance of object so we avoid alloc
 
@@ -66,6 +70,15 @@ class Construction {
     }
 
     fun deselectAll() = selectedShapes.clear()
+
+    /** Sets [hoveredShape], returns whether it changed (by name, since re-evaluating creates new instances). */
+    fun hover(shape: DisplayedPrimitive<*>?): Boolean {
+        val changed = shape?.name != hoveredShape?.name
+        hoveredShape = shape
+        return changed
+    }
+
+    fun isHovered(name: String) = hoveredShape?.name == name
 
     /** Loop over all visible primitives of type [T]. */
     inline fun <reified T : Primitive> forEach(block: (DisplayedPrimitive<T>) -> Unit) {
@@ -178,6 +191,4 @@ class Construction {
             state = state.copy(cells = state.cells.remove(cell.id))
         }
     }
-
 }
-

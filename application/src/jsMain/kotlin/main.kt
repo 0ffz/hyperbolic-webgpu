@@ -12,6 +12,7 @@ import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.MouseEvent
 import org.w3c.dom.events.WheelEvent
+import org.w3c.dom.pointerevents.PointerEvent
 import kotlin.math.roundToInt
 
 /**
@@ -56,6 +57,31 @@ private class DomInputState(private val canvas: HTMLCanvasElement) : InputState(
         }
         cursorScroll = Vec2(-e.deltaX * scale, -e.deltaY * scale)
         receiveEvent(InputEvent.SCROLL)
+    }
+
+    /**
+     * Touch/pen input, treated as a left mouse button: pressing jumps the cursor to the touch point without a move
+     * delta, so a drag only moves things by how far the finger travels afterwards.
+     * Only the primary pointer (the first finger down) is tracked, later fingers are ignored.
+     */
+    fun onTouchDown(e: PointerEvent) {
+        if (!e.isPrimary) return
+        cursorPos = canvasPos(e)
+        isLeftClick = true
+        receiveEvent(InputEvent.MOUSE_BUTTON)
+    }
+
+    fun onTouchMove(e: PointerEvent) {
+        if (!e.isPrimary) return
+        onMouseMove(e)
+    }
+
+    /** Also used for `pointercancel` (e.g. the OS takes over the gesture), which never gets a matching `pointerup`. */
+    fun onTouchUp(e: PointerEvent) {
+        if (!e.isPrimary) return
+        cursorPos = canvasPos(e)
+        isLeftClick = false
+        receiveEvent(InputEvent.MOUSE_BUTTON)
     }
 
     /** Returns whether the browser's default action should be suppressed. */
@@ -169,6 +195,22 @@ fun main() {
         })
         window.addEventListener("mouseup", { e -> input.onMouseButton(e as MouseEvent, pressed = false) })
         window.addEventListener("mousemove", { e -> input.onMouseMove(e as MouseEvent) })
+        // Touch and pen go through pointer events: the emulated mouse events browsers send for them only cover taps
+        // (mousedown/mouseup/click all at once when the finger lifts), never a drag. The mouse keeps the handlers above
+        // since pointer events report a second button pressed during a drag as a move rather than a press.
+        fun PointerEvent.isMouse() = pointerType == "mouse"
+        canvas.addEventListener("pointerdown", { e ->
+            val p = e as PointerEvent
+            if (p.isMouse()) return@addEventListener
+            canvas.focus()
+            p.preventDefault() // Stops the emulated mouse events, which would press a second time
+            input.onTouchDown(p)
+        })
+        // A touch pointer is implicitly captured by the element it started on, so its moves keep arriving here
+        // (and bubbling to window) after the finger leaves the canvas
+        window.addEventListener("pointermove", { e -> (e as PointerEvent).let { if (!it.isMouse()) input.onTouchMove(it) } })
+        window.addEventListener("pointerup", { e -> (e as PointerEvent).let { if (!it.isMouse()) input.onTouchUp(it) } })
+        window.addEventListener("pointercancel", { e -> (e as PointerEvent).let { if (!it.isMouse()) input.onTouchUp(it) } })
         canvas.addEventListener("contextmenu", { e -> e.preventDefault() }) // Right-drag rotates
         // Non-passive so preventDefault can stop page scroll / Ctrl+wheel browser zoom
         canvas.addEventListener("wheel", { e ->

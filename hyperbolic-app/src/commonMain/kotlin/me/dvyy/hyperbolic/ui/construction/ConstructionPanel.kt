@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
 /** Sidebar docked to the left of the screen, with view settings on top and the construction's expressions below. */
 context(construction: Construction, viewport: Viewport)
 fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
+    topBar(scope)
     surface(color = Colors.transparent, padding = 4.dp) {
         column(gap = 4.dp) {
             val models = viewport.projections

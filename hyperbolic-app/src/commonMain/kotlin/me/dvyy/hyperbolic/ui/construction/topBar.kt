@@ -15,7 +15,7 @@ import me.dvyy.hyperbolic.render.Viewport
 
 context(construction: Construction, viewport: Viewport)
 fun GUI.topBar(scope: CoroutineScope) {
-    surface(color = theme.surfaceContainerHigh) {
+    surface(color = theme.surfaceContainerHigh, cornerRadius = 0f) {
         blockPointer()
         row(gap = 4.dp, width = Fill) {
             submenu("File") {

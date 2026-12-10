@@ -65,7 +65,12 @@ class ConstructionRenderer(
             ) {
                 if (options.color == Colors.transparent) return
                 val selected = name != null && name in construction.selectedShapes
-                val colored = if (selected) options.color.mix(theme.primary, 0.7) else options.color
+                val hovered = !selected && name != null && construction.isHovered(name)
+                val colored = when {
+                    selected -> options.color.mix(theme.primary, 0.7)
+                    hovered -> options.color.mix(theme.primary, 0.3)
+                    else -> options.color
+                }
                 when (primitive) {
                     is HyperbolicPoint -> {
                         val clip = viewport.viewProjectionMatrix * proj.toWorld(primitive).withW(1.0)
@@ -82,7 +87,13 @@ class ConstructionRenderer(
                             val sizeNDC = bottomRight - topLeft
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
-                                fill(if (selected) theme.primary else theme.surfaceContainer)
+                                fill(
+                                    when {
+                                        selected -> theme.primary
+                                        hovered -> theme.surfaceContainer.mix(theme.primary, 0.3)
+                                        else -> theme.surfaceContainer
+                                    }
+                                )
                                 outline(if (selected) theme.primary else theme.onSurface)
                             }
                         }

@@ -28,12 +28,16 @@ class Tools(
     /** Counts successful picks, so [onPress] can tell whether a click went to the running tool or hit nothing. */
     private var pickCount = 0
 
+    /** What the parked tool's next pick would accept under the cursor, used to show [Construction.hoveredShape]. */
+    private var pendingFind: ((Vec2<Px>) -> DisplayedPrimitive<*>?)? = null
+
     /** Point being dragged on the canvas, from mouse press until release. */
     var dragCallback: ((HyperbolicPoint) -> Unit)? = null
 
     fun cancel() {
         if (waiting != null || picked.isNotEmpty()) construction.deselectAll()
         waiting = null
+        pendingFind = null
         picked.clear()
     }
 
@@ -57,10 +61,19 @@ class Tools(
     inner class PickScope {
         private suspend fun awaitClick(): Vec2<Px> = suspendCoroutine { waiting = it }
 
-        /** Keep taking clicks until [find] returns something not already picked, then select it. */
-        private suspend inline fun <T : HyperbolicShape> pick(find: (Vec2<Px>) -> DisplayedPrimitive<T>?): DisplayedPrimitive<T> {
+        /**
+         * Keep taking clicks until [find] (or [create] when it finds nothing) returns something not already picked,
+         * then select it. Only [find] is used for hovering, so [create] can have side effects.
+         */
+        private suspend fun <T : HyperbolicShape> pick(
+            create: ((Vec2<Px>) -> DisplayedPrimitive<T>?)? = null,
+            find: (Vec2<Px>) -> DisplayedPrimitive<T>?,
+        ): DisplayedPrimitive<T> {
             while (true) {
-                val found = find(awaitClick()) ?: continue
+                pendingFind = find
+                val click = awaitClick()
+                pendingFind = null
+                val found = find(click) ?: create?.invoke(click) ?: continue
                 if (found.name in picked) continue // clicking a selected point again: ignore, don't duplicate
                 picked += found.name
                 pickCount++
@@ -70,7 +83,7 @@ class Tools(
         }
 
         suspend fun point() = pick { findClosest<HyperbolicPoint>(it, 12.0) }
-        suspend fun pointOrCreate() = pick { findClosest<HyperbolicPoint>(it, 12.0) ?: createPointAt(it) }
+        suspend fun pointOrCreate() = pick(create = ::createPointAt) { findClosest<HyperbolicPoint>(it, 12.0) }
         suspend fun line() = pick { findClosest<Geodesic>(it) }
         suspend fun circle() = pick { findClosest<Circle>(it) }
         suspend fun triangle() = pick { findClosest<Triangle>(it) }
@@ -197,6 +210,12 @@ class Tools(
     }
 
     /** Passes [click] to the running coroutine tool (starting one if needed), returns whether it picked something. */
+    /** The shape a press at [cursor] would use with the current tool, without changing anything. */
+    private fun findHovered(cursor: Vec2<Px>): DisplayedPrimitive<*>? = when (currentTool) {
+        Tool.Move -> findClosest<HyperbolicPoint>(cursor, 14.0) ?: findClosest<HyperbolicShape>(cursor)
+        else -> pendingFind?.invoke(cursor)
+    }
+
     private fun resumeTool(click: Vec2<Px>): Boolean {
         if (waiting == null) start(bodyFor(currentTool) ?: return false) // nothing was waiting, start a new tool
         val cont = waiting ?: return false //body finished without suspending
@@ -242,11 +261,18 @@ class Tools(
         }
     }
 
-    /** Per-frame work: drops a stale tool run and moves the dragged shape, if any. */
+    /**
+     * Per-frame work: drops a stale tool run, moves the dragged shape, if any, and updates the hovered shape.
+     * [canHover] should be false while the cursor is over the GUI.
+     */
     context(scene: Scene)
-    fun update() {
+    fun update(canHover: Boolean) {
         if (waiting != null && !selectionMatches()) cancel()
+        // Park the tool at its first pick right away, so we know what it accepts before the first click
+        if (waiting == null) bodyFor(currentTool)?.let { start(it) }
         val input = scene.engine.inputState
+        val hovered = if (canHover && dragCallback == null) findHovered(input.cursorPos) else null
+        if (construction.hover(hovered)) scene.engine.requestRedraw()
         dragCallback?.let {
             val currPos = viewport.pxToHyperbolic(input.cursorPos) ?: return@let
             it(currPos)
