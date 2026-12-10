@@ -209,14 +209,16 @@ private inline fun GUI.colorSelector(focused: Boolean, color: Color, crossinline
                             button(onClick = { onChangeColor(it.tone(tone)) }, width = 40.dp, height = 40.dp, colors = theme.primaryButton.copy(containerColor = it.tone(tone))) { }
                         }
                     }
-                    row(gap = 4.dp) {
-                        text("Tone $tone")
-                        // TODO should update current color if it's equal to a tailwind one, need to know the current color's pallet!
-                        intSlider(tone, min = 3, max = 7, onValueChange = { tone = it })
-                    }
-                    row(gap = 4.dp) {
-                        text("Opacity")
-                        intSlider(100, min = 0, max = 100, onValueChange = { })
+                    provideTextStyle(TextStyle(font = fonts.default, fontSize = defaultFontSize)) {
+                        row(gap = 4.dp) {
+                            text("Tone $tone")
+                            // TODO should update current color if it's equal to a tailwind one, need to know the current color's pallet!
+                            intSlider(tone, min = 3, max = 7, onValueChange = { tone = it })
+                        }
+//                        row(gap = 4.dp) {
+//                            text("Opacity")
+//                            intSlider(100, min = 0, max = 100, onValueChange = { })
+//                        }
                     }
                 }
             }
