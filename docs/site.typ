@@ -39,7 +39,23 @@
 
 // === Assets ===
 
-#asset("style.css", read("lib/web.css"))
+// The sidebar logo's mask is inlined into the stylesheet as a data URI: a separate url(logo.svg)
+// loads after first paint, so the logo flickered in on every page (notably in Firefox).
+// Percent-encode the characters that would break a url("...") string ("%" first).
+#let svg-data-uri(svg) = {
+  let encoded = svg
+    .replace("%", "%25")
+    .replace("#", "%23")
+    .replace("<", "%3C")
+    .replace(">", "%3E")
+    .replace("\"", "'")
+    .replace(regex("\\s+"), " ")
+  "url(\"data:image/svg+xml," + encoded + "\")"
+}
+#let logo = read("assets/logo.svg")
+#asset("style.css", read("lib/web.css").replace("url(logo.svg)", svg-data-uri(logo)))
+// Still served on its own for the favicon.
+#asset("logo.svg", logo)
 #for font in (
   "STIXTwoText-VariableFont_wght.woff2",
   "STIXTwoText-Italic-VariableFont_wght.woff2",

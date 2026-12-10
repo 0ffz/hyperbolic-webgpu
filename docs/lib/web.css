@@ -520,6 +520,23 @@
         }
 
         .site-title-row {
+            a {
+                display: flex;
+                gap: var(--space-3xs);
+                align-items: center;
+            }
+
+            /* logo.svg as a mask, so it takes the link colour (and follows the colour scheme).
+               site.typ replaces url(logo.svg) with the SVG inlined as a data URI, so the mask is
+               ready at first paint instead of loading (and flickering in) afterwards. */
+
+            .site-logo {
+                flex: none;
+                height: var(--step-2);
+                width: var(--step-2);
+                background-color: var(--link);
+                mask: url(logo.svg) center / contain no-repeat;
+            }
             display: flex;
             justify-content: space-between;
             align-items: center;

@@ -121,7 +121,11 @@
   html.div(class: "sidebar-head", {
     // On small screens the rest of the sidebar is hidden until this checkbox is ticked (see web.css).
     html.div(class: "site-title-row", {
-      html.a(href: href("index.html", path), class: "site-title", site-title)
+      // Content block in code form: a space between the two would become its own flex item.
+      html.a(href: href("index.html", path), class: "site-title", {
+        html.span(class: "site-logo", aria-hidden: true)
+        site-title
+      })
       html.label(class: "nav-toggle", {
         html.elem("input", attrs: (type: "checkbox", aria-label: "Menu"))
         icon("menu-2")
@@ -159,6 +163,7 @@
       let p = pages().find(p => p.path == path)
       html.title(if p.heading == none { site-title } else { plain(p.heading.body) + " · " + site-title })
     }
+    html.link(rel: "icon", type: "image/svg+xml", href: href("logo.svg", path))
     html.link(rel: "stylesheet", href: href("style.css", path))
     // context { html.style(tailwind-css()) }
   })
