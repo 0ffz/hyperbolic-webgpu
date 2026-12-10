@@ -54,10 +54,10 @@ data class EvaluatedConstruction(
                 val dist = it[0] as Double
                 LorentzMatrix.yAxisTranslation(dist)
             })
-            //TODO when using * operator this doesn't correctly stop drags for a line with a boosted point
+            // Drag behaviour is mirrored for `M * shape` and `M(shape)` in Resolver
             define("mul", constructionFunction(2, { target, index, arguments ->
                 val m = arguments[0] as LorentzMatrix
-                if (index == 1) m.inverse() * target * m else null
+                if (index == 1) transformThrough(m, target) else null
             }) {
                 val transform = it[0] as LorentzMatrix
                 val shape = it[1] as HyperbolicShape

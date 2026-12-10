@@ -25,6 +25,8 @@ fun GUI.constructionLabels(construction: Construction) {
                     is HyperbolicPoint -> {
                         val clip = viewport.viewProjectionMatrix * viewport.projection.toWorld(constructed).withW(1.0)
                         if (clip.w <= 0.0) return@forEach
+                        // Hide labels along with their points when the 3D surface covers them
+                        if (viewport.isOccluded(constructed)) return@forEach
                         val pos = viewport.projection.toWorld(constructed).ndc.px + Vec2(5f, 5f)
                         if (pos.x.isFinite() && pos.y.isFinite())
                             textLine(name, fonts.math, 24f, theme.onSurface, x = pos.x.toFloat(), y = pos.y.toFloat())

@@ -4,6 +4,7 @@ import androidx.collection.MutableObjectList
 import me.dvyy.hyperbolic.algebra.TokenType.*
 import me.dvyy.hyperbolic.model.construction.*
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import kotlin.math.PI
 
@@ -148,7 +149,8 @@ class Interpreter {
                     when (val point = arguments[0]) {
                         is HyperbolicPoint -> callee * point
                         is LorentzMatrix -> callee * point
-                        else -> throw RuntimeError(expr.paren, "Matrix must be multiplied by vector or other matrix")
+                        is HyperbolicShape -> callee * point
+                        else -> throw RuntimeError(expr.paren, "Matrix must be multiplied by a shape or other matrix")
                     }
                 }
 
@@ -214,7 +216,7 @@ class Interpreter {
             STAR -> when {
                 left is Double && right is Double -> left * right
                 left is LorentzMatrix && right is LorentzMatrix -> left * right
-                left is LorentzMatrix && right is HyperbolicPoint -> left * right
+                left is LorentzMatrix && right is HyperbolicShape -> left * right
                 else -> throw RuntimeError(expr.operator, "Operands must be multipliable.")
             }
 

@@ -44,9 +44,20 @@ class Resolver(val interpreter: Interpreter) {
                 }
 
                 is Expr.Unary -> collect(target, cell, expr.right)
+                is Expr.Grouping -> collect(target, cell, expr.expression)
+
+                // `M * shape`, same as mul(M, shape)
+                is Expr.Binary if expr.operator.type == TokenType.STAR ->
+                    collectTransformed(target, cell, expr.left, expr.right)
 
                 is Expr.Call -> {
-                    val function = interpreter.evaluate(expr.callee) as? ConstructionCallable ?: return
+                    val callee = interpreter.evaluate(expr.callee)
+                    // `M(shape)`, same as mul(M, shape)
+                    if (callee is LorentzMatrix) {
+                        collectTransformed(target, cell, expr.callee, expr.arguments.singleOrNull() ?: return)
+                        return
+                    }
+                    val function = callee as? ConstructionCallable ?: return
                     val arguments = expr.arguments.map { interpreter.evaluate(it) }
                     expr.arguments.forEachIndexed { index, argument ->
                         // Only shapes move with the result, other values (numbers, matrices) are left unchanged by isometries
@@ -62,6 +73,16 @@ class Resolver(val interpreter: Interpreter) {
 
                 else -> {}
             }
+        }
+
+        /**
+         * Walks [shape] in `matrix * shape`. The matrix itself is treated as fixed: only the shape moves, by the
+         * conjugated target. Products of two matrices are left fixed too, as with mul.
+         */
+        private fun collectTransformed(target: LorentzMatrix, cell: Cell, matrix: Expr, shape: Expr) {
+            val m = interpreter.evaluate(matrix) as? LorentzMatrix ?: return
+            if (interpreter.evaluate(shape) is LorentzMatrix) return
+            collect(transformThrough(m, target), cell, shape)
         }
 
         fun collect(
@@ -95,6 +116,11 @@ class Resolver(val interpreter: Interpreter) {
         }
     }
 }
+
+/**
+ * For `M x` to move by [target] (`G M x`), `x` has to move by `M⁻¹ G M`, since `M (M⁻¹ G M x) = G M x`.
+ */
+fun transformThrough(matrix: LorentzMatrix, target: LorentzMatrix): LorentzMatrix = matrix.inverse() * target * matrix
 
 /** Max difference between matrix entries, relative to their size, for two paths to count as the same move. */
 private const val AGREEMENT_EPSILON = 1e-9

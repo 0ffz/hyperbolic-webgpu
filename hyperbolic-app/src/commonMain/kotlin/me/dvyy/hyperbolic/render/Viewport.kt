@@ -42,6 +42,7 @@ class Viewport {
 
     fun setProjection(projection: Projection) {
         this.projection = projection
+        dist = 1.0
     }
 
     fun update(windowSize: Size.Fixed) {
@@ -96,7 +97,26 @@ class Viewport {
 
     fun worldSpaceToNDC(vec: Vec3<World>): Vec2<NDC> = (viewProjectionMatrix * vec.withW(1.0)).perspectiveDivide().xy
 
-    var dist = 5.0
+    //TODO llm generated to prevent points from being rendered when behind surface. In the future, replace with writing to the depth buffer and culling automatically from there.
+    // This also lets text/points be partially rendered instead of immediately disappearing
+    /**
+     * Whether [point] sits behind the 3D embedding's surface from the camera's point of view. Casts a ray from the
+     * camera's near plane towards the point: [Projection.intersect] returns the nearest surface hit along it, and if that
+     * hit is closer than the point itself, the surface covers it. Flat models are a single plane, so nothing is hidden.
+     */
+    fun isOccluded(point: HyperbolicPoint): Boolean {
+        if (projection is FlatProjection) return false
+        val world = projection.toWorld(point)
+        val ndc = worldSpaceToNDC(world)
+        val from = (viewProjectionInverse * Vec4(ndc.x, ndc.y, 0.0, 1.0)).perspectiveDivide()
+        val pointDist = from.distanceTo(world)
+        val hit = projection.intersect(Ray3(from, (world - from).normalized())) ?: return false
+        val hitDist = from.distanceTo(projection.toWorld(hit))
+        // Relative tolerance: the point lies on the surface itself, so its own hit is ~equal to pointDist
+        return hitDist < pointDist * (1 - 1e-3)
+    }
+
+    var dist = 1.0
     var yaw = 0.0
     var pitch = PI / 4
 
@@ -114,7 +134,7 @@ class Viewport {
     private fun aspectCorrection(): Mat4<View, NDC> {
         val scaleX = if (aspect >= 1.0) 1.0 / aspect else 1.0
         val scaleY = if (aspect >= 1.0) 1.0 else aspect
-        return Mat4.identityBetween<View, NDC>() * Mat4.scale(scaleX, scaleY, 1.0)
+        return Mat4.identityBetween<View, NDC>() * Mat4.scale(scaleX / dist, scaleY / dist, 1.0)
     }
 }
 

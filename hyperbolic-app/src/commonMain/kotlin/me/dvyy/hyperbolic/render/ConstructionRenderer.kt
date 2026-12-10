@@ -76,6 +76,8 @@ class ConstructionRenderer(
                         val clip = viewport.viewProjectionMatrix * proj.toWorld(primitive).withW(1.0)
                         // Behind the camera the perspective divide flips the point to the opposite side of the screen
                         if (clip.w <= 0.0) return
+                        // Points are drawn as an overlay without depth, so hide the ones the surface covers ourselves
+                        if (viewport.isOccluded(primitive)) return
                         buffer.append {
                             type = ElementType.Point
                             dataOffset = 0
