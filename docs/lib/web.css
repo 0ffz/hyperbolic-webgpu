@@ -364,18 +364,27 @@
     }
 
     /* Figures are center-aligned. In the future might extend outwards in grid */
+    svg, img {
+        margin: 0 auto;
+        max-width: 100%;
+        max-height: 24em;
+        width: auto;
+        height: auto;
+    }
+
+    * + img {
+        margin-top: var(--space-s);
+    }
+
     figure {
         margin: var(--space-s) auto;
         text-align: center;
 
         svg, img {
             margin: 0 auto;
-            max-width: 100%;
-            max-height: 24em;
-            width: auto;
-            height: auto;
         }
     }
+
 
     .sidebar {
         grid-column: nav;

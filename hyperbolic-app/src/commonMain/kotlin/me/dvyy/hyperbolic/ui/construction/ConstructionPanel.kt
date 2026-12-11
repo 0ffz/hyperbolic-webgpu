@@ -21,7 +21,6 @@ import me.dvyy.hyperbolic.model.construction.CellResult
 import me.dvyy.hyperbolic.model.construction.Construction
 import me.dvyy.hyperbolic.model.construction.DisplayOptions
 import me.dvyy.hyperbolic.model.construction.EvaluatedCell
-import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
 import me.dvyy.hyperbolic.model.primitive.HyperbolicShape
 import me.dvyy.hyperbolic.model.primitive.LorentzMatrix
 import me.dvyy.hyperbolic.model.primitive.Primitive
@@ -67,13 +66,14 @@ fun GUI.constructionPanel(scope: CoroutineScope) = column(gap = 4.dp) {
                             val source = interactions.source()
                             //TODO stay open if any child is focused
                             if (source.clicked) source.focused = !source.focused //TODO reuse this kind of popup element
-                            if (result is CellResult.Assignments && result.assignments.any { it.value is Primitive && it.value !is HyperbolicPoint }) {
+                            if (result is CellResult.Assignments && result.assignments.any { it.value is Primitive }) {
                                 box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) {
                                     colorSelector(
                                         focused = source.focused,
                                         color = line.render.color,
                                         onChangeColor = {
                                             construction.update { updateCell(line.id, render = DisplayOptions(it)) }
+                                            source.focused = false
                                         }
                                     )
                                 }
@@ -201,11 +201,16 @@ private val colors = objectListOf(
 )
 
 private inline fun GUI.colorSelector(focused: Boolean, color: Color, crossinline onChangeColor: (Color) -> Unit) {
-    surface(color = color, width = 40.dp, height = 40.dp) {
+    surface(color = if (color == Colors.transparent) Colors.transparent else color, width = 40.dp, height = 40.dp) {
+        if (color == Colors.transparent) noColorSlash()
         if (focused) popup(inheritConstraints = false) {
             surface(color = theme.surfaceContainer, borderColor = theme.outlineVariant, borderPx = 1.5f, padding = 4.dp) {
                 column(gap = 4.dp) {
                     row(gap = 4.dp) {
+                        // Transparent hides the shape, which also excludes it from picking (see Construction.forEach)
+                        button(onClick = { onChangeColor(Colors.transparent) }, width = 40.dp, height = 40.dp, colors = theme.secondaryButton.copy(containerColor = theme.surfaceContainerHighest)) {
+                            noColorSlash()
+                        }
                         colors.forEach {
                             button(onClick = { onChangeColor(it.tone(tone)) }, width = 40.dp, height = 40.dp, colors = theme.primaryButton.copy(containerColor = it.tone(tone))) { }
                         }
@@ -223,6 +228,17 @@ private inline fun GUI.colorSelector(focused: Boolean, color: Color, crossinline
                     }
                 }
             }
+        }
+    }
+}
+
+/** Photoshop-style "no colour" marker: a red diagonal over the (white) parent, drawn with a Lucide icon. */
+private fun GUI.noColorSlash() {
+    box(Fill, Fill, alignX = Align.Center, alignY = Align.Center) {
+        // Text nodes are lineHeight (1.2em) tall but get clamped to their constraints while the glyph is still drawn
+        // from the top, so keep 1.2 * fontSize within the button's 32dp content area or the icon shifts down.
+        provideTextStyle(TextStyle(font = fonts.default, fontSize = 26f)) {
+            text(Lucide.Slash.toString(), color = Tailwind.red.s500)
         }
     }
 }

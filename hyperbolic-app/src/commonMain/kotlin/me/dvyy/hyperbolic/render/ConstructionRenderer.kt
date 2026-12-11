@@ -66,11 +66,15 @@ class ConstructionRenderer(
                 if (options.color == Colors.transparent) return
                 val selected = name != null && name in construction.selectedShapes
                 val hovered = !selected && name != null && construction.isHovered(name)
-                val colored = when {
-                    selected -> options.color.mix(theme.primary, 0.7)
-                    hovered -> options.color.mix(theme.primary, 0.3)
-                    else -> options.color
+
+                // Same approach as button hover: tint towards the content colour (lighter in dark theme, darker in light)
+                fun Color.highlighted(): Color = when {
+                    selected -> mix(theme.onSurface, 0.55)
+                    hovered -> mix(theme.onSurface, 0.3)
+                    else -> this
                 }
+
+                val colored = options.color.highlighted()
                 when (primitive) {
                     is HyperbolicPoint -> {
                         val clip = viewport.viewProjectionMatrix * proj.toWorld(primitive).withW(1.0)
@@ -89,14 +93,8 @@ class ConstructionRenderer(
                             val sizeNDC = bottomRight - topLeft
                             rect(topLeft.x, topLeft.y, sizeNDC.x, sizeNDC.y)
                             style {
-                                fill(
-                                    when {
-                                        selected -> theme.primary
-                                        hovered -> theme.surfaceContainer.mix(theme.primary, 0.3)
-                                        else -> theme.surfaceContainer
-                                    }
-                                )
-                                outline(if (selected) theme.primary else theme.onSurface)
+                                fill(theme.surfaceContainer.highlighted())
+                                outline(theme.onSurface)
                             }
                         }
                     }
