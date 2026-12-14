@@ -1,6 +1,5 @@
 package me.dvyy.slang.codegen
 
-import me.dvyy.slang.codegen.specs.EnumCaseSpec
 import me.dvyy.slang.codegen.specs.StructSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,10 +8,10 @@ import kotlin.test.assertTrue
 /** Checks generated layouts for the project's shaders against the previously hand-written structs. */
 class ShaderLayoutTests {
     private val specs = TestSlang.specs(
-        TestSlang.shader("uniforms.slang"),
-        TestSlang.shader("hyperbolic.slang"),
-        TestSlang.shader("export/shader.slang"),
-        TestSlang.shader("export/ui.slang"),
+        TestSlang.shader("lib/uniforms.slang"),
+        TestSlang.shader("lib/hyperbolic.slang"),
+        TestSlang.shader("shader.slang"),
+        TestSlang.shader("ui.slang"),
     )
 
     private fun struct(name: String) = specs.structSpecs.single { it.name == name }

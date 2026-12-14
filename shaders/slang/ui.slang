@@ -1,6 +1,6 @@
-import "../host";
-import "../uniforms";
-import "../vertexHelpers";
+import host;
+import uniforms;
+import vertexHelpers;
 
 [HostStruct("storage")]
 struct UiQuad {

@@ -8,7 +8,7 @@ import kotlin.io.path.toPath
 object TestSlang {
     val native by lazy { SlangNative(Path(System.getProperty("slang.lib"))) }
     val shaders: Path = Path(System.getProperty("slang.shaders"))
-    val parser by lazy { SlangReflectionParser(native, listOf(shaders)) }
+    val parser by lazy { SlangReflectionParser(native, listOf(shaders.resolve("lib"))) }
 
     const val PACKAGE = "me.dvyy.test"
 

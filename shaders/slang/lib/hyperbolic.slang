@@ -1,5 +1,5 @@
-import "uniforms";
-import "host";
+import uniforms;
+import host;
 
 [HostStruct("packed")]
 struct HyperbolicPoint {

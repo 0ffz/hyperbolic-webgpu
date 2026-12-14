@@ -1,0 +1,18 @@
+# Kotlin must match every build this is included in (the Kotlin Gradle plugin can only be loaded once per composite).
+[versions]
+kotlin = "2.4.21"
+wgpu4k = "0.1.1"
+korge = "6.0.0"
+coroutines = "1.10.2"
+compose = "1.11.1"
+
+[libraries]
+wgpu4k = { module = "io.ygdrasil:wgpu4k-toolkit", version.ref = "wgpu4k" }
+korge-image = { module = "com.soywiz:korlibs-image", version.ref = "korge" }
+coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
+androidx-collection = "androidx.collection:collection:1.7.0"
+
+# Gradle plugins, as dependencies of build-logic
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+compose-compiler-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }

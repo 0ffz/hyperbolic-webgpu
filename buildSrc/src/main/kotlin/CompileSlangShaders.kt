@@ -5,7 +5,6 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
@@ -18,7 +17,7 @@ import java.io.File
 import javax.inject.Inject
 
 /**
- * Compiles every `.slang` module in [entryPointDir] to WGSL with `slangc`, and wraps the result in a Kotlin object
+ * Compiles every `.slang` module in [sources] that declares an entry point (a `[shader("...")]` function) to WGSL with `slangc`, and wraps the result in a Kotlin object
  * (`shader.slang` -> `Shader`, `ui.slang` -> `UiShader`) holding the code as a string constant.
  *
  * Both stages are compiled in one invocation so imported modules are only parsed once. WGSL allows several entry
@@ -28,15 +27,18 @@ import javax.inject.Inject
 abstract class CompileSlangShaders @Inject constructor(
     private val exec: ExecOperations,
 ) : DefaultTask() {
-    /** Every shader file. Entry points import helper modules from the parent folder, so tracking [entryPointDir] alone isn't enough. */
+    /**
+     * Every shader file. Those declaring a `[shader("...")]` entry point get one generated class each, the rest are
+     * only tracked since entry points import them.
+     */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sources: ConfigurableFileCollection
 
-    /** Folder of entry-point modules, one generated class per `.slang` file directly inside it. */
-    @get:InputDirectory
+    /** Folders searched by `import` (passed to slangc as `-I`). */
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val entryPointDir: DirectoryProperty
+    abstract val includeDirs: ConfigurableFileCollection
 
     /** Output of `slangc -v`. Not read by the task, it only invalidates the cache when slangc is upgraded since its output changes too. */
     @get:Input
@@ -59,10 +61,13 @@ abstract class CompileSlangShaders @Inject constructor(
         targetDir.deleteRecursively()
         targetDir.mkdirs()
 
-        val entryPoints = entryPointDir.get().asFile
-            .listFiles { file -> file.extension == "slang" }
-            .orEmpty()
+        val entryPoints = sources.files
+            .filter { it.extension == "slang" && entryPointAttribute.containsMatchIn(it.readText()) }
             .sortedBy { it.name }
+        // Classes are named after the file, so entry points in different folders can't share a name
+        entryPoints.groupBy { it.name }.values.firstOrNull { it.size > 1 }?.let {
+            throw GradleException("Shader entry point modules must have unique file names: $it")
+        }
 
         for (slangFile in entryPoints) {
             val wgsl = compileToWgsl(slangFile)
@@ -78,6 +83,7 @@ abstract class CompileSlangShaders @Inject constructor(
             executable = slangc.get()
             args(
                 slangFile.absolutePath,
+                *includeDirs.files.flatMap { listOf("-I", it.absolutePath) }.toTypedArray(),
                 "-target", "wgsl",
                 "-entry", "vertexMain", "-stage", "vertex",
                 "-entry", "fragmentMain", "-stage", "fragment",
@@ -91,6 +97,11 @@ abstract class CompileSlangShaders @Inject constructor(
             throw GradleException("Failed to compile shader $slangFile:\n$errors")
         }
         return wgslFile.readText()
+    }
+
+    private companion object {
+        /** Slang's own marker for an entry point, e.g. `[shader("vertex")]`. */
+        val entryPointAttribute = Regex("""\[\s*shader\s*\(""")
     }
 
     private fun className(baseName: String): String =

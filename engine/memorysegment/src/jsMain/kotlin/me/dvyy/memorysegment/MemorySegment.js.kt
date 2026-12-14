@@ -1,13 +1,6 @@
 package me.dvyy.memorysegment
 
-import org.khronos.webgl.ArrayBuffer
-import org.khronos.webgl.DataView
-import org.khronos.webgl.Float32Array
-import org.khronos.webgl.Int16Array
-import org.khronos.webgl.Int32Array
-import org.khronos.webgl.Int8Array
-import org.khronos.webgl.get
-import org.khronos.webgl.set
+import org.khronos.webgl.*
 
 /**
  * A region of an [ArrayBuffer], accessed through typed array views that all alias the same bytes,

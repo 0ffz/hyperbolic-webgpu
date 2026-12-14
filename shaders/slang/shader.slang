@@ -1,7 +1,7 @@
-import "../host";
-import "../hyperbolic";
-import "../uniforms";
-import "../vertexHelpers";
+import host;
+import hyperbolic;
+import uniforms;
+import vertexHelpers;
 
 // TODO switch to [SpecializationConstant]
 static const bool DEBUG_VISUALS = false;

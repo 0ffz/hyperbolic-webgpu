@@ -1,6 +1,6 @@
 # slang-codegen
 
-Generates Kotlin `Struct`/`Ref` mirrors (see `engine/src/commonMain/kotlin/me/dvyy/engine/structs/Struct.kt`)
+Generates Kotlin `Struct`/`Ref` mirrors (see `engine/core/src/commonMain/kotlin/me/dvyy/engine/structs/Struct.kt`)
 and enums from slang shaders, so host-side buffer layouts can't drift from the shaders. It reads layouts
 through libslang's reflection API with Java FFM; nothing is parsed by hand.
 

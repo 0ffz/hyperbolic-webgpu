@@ -1,5 +1,5 @@
 
-import "host";
+import host;
 
 [HostStruct("uniform")]
 struct Camera {

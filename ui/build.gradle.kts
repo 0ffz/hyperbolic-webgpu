@@ -7,7 +7,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(projects.engine)
+                api(libs.engine.core)
                 api(projects.shaders)
                 implementation(miaLibs.kotlinx.serialization.json)
 //                implementation(libs.compose.runtime) // required on the classpath by the compose compiler plugin

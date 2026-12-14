@@ -2,15 +2,17 @@ plugins {
     id("kmp-library")
 }
 
-// All Slang sources live in this module, in slang/. Entry points are in slang/export/, everything else is imported by them.
+// All Slang sources live in this module, in slang/. Files declaring a [shader("...")] entry point get a generated
+// Kotlin class, shared modules live in slang/lib/ and are imported by name (`import host;`).
 val slangDir = layout.projectDirectory.dir("slang")
+val slangLibDir = slangDir.dir("lib")
 val slangSources = fileTree(slangDir) { include("**/*.slang") }
 
 val compileSlangShaders = tasks.register<CompileSlangShaders>("compileSlangShaders") {
     description = "Compiles slang shaders into Kotlin classes with generated WGSL code"
     group = "build"
     sources.from(slangSources)
-    entryPointDir = slangDir.dir("export")
+    includeDirs.from(slangLibDir)
     slangcVersion = providers.exec { commandLine("slangc", "-v") }.standardOutput.asText
     outputDir = layout.buildDirectory.dir("generated/source/shaders/kotlin")
 }
@@ -32,7 +34,7 @@ val generateShaderStructs = tasks.register<JavaExec>("generateShaderStructs") {
     val outputDir = layout.buildDirectory.dir("generated/source/shaderStructs/kotlin")
     val slangLibrary = slangLibrary
     // Locals, so the argument provider doesn't capture the script object (not allowed by the configuration cache)
-    val slangDir = slangDir
+    val slangLibDir = slangLibDir
     val slangSources = slangSources
 
     inputs.files(slangSources).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("slangSources")
@@ -46,7 +48,7 @@ val generateShaderStructs = tasks.register<JavaExec>("generateShaderStructs") {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     argumentProviders.add(CommandLineArgumentProvider {
-        listOf(outputDir.get().asFile.path, "me.dvyy.generated.shaders", slangLibrary.get(), slangDir.asFile.path) +
+        listOf(outputDir.get().asFile.path, "me.dvyy.generated.shaders", slangLibrary.get(), slangLibDir.asFile.path) +
                 slangSources.files.map { it.path }.sorted()
     })
 }
@@ -59,7 +61,7 @@ kotlin {
             kotlin.srcDir(generateShaderStructs)
             dependencies {
                 // The generated structs implement the engine's Struct.
-                api(projects.engine)
+                api(libs.engine.core)
             }
         }
     }

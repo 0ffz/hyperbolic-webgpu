@@ -7,7 +7,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(projects.engine)
+                api(libs.engine.core)
                 api(projects.ui)
                 implementation(projects.shaders)
                 implementation(miaLibs.kotlinx.serialization.json)
