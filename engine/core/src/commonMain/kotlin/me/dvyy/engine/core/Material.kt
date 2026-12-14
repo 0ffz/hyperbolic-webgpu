@@ -8,7 +8,7 @@ import me.dvyy.engine.core.resources.Handle
 import me.dvyy.engine.core.resources.SamplerHandle
 import me.dvyy.engine.core.resources.ShaderDefinition
 import me.dvyy.engine.core.resources.TextureHandle
-import me.dvyy.engine.structs.Struct
+import me.dvyy.slang.structs.Struct
 
 abstract class MaterialDefinition(
     val vertexShader: ShaderDefinition,

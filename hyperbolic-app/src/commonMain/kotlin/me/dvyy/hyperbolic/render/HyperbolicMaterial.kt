@@ -7,13 +7,13 @@ import io.ygdrasil.webgpu.GPUPrimitiveTopology
 import io.ygdrasil.webgpu.PrimitiveState
 import me.dvyy.engine.core.MaterialDefinition
 import me.dvyy.engine.core.resources.ShaderDefinition
-import me.dvyy.engine.structs.Ref
-import me.dvyy.engine.structs.Struct
 import me.dvyy.generated.shaders.Camera
 import me.dvyy.generated.shaders.HypQuad
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.getInt
 import me.dvyy.memorysegment.setInt
+import me.dvyy.slang.structs.Ref
+import me.dvyy.slang.structs.Struct
 
 object HyperbolicMaterial : MaterialDefinition(
     vertexShader = ShaderDefinition(Shader.vertexCode, Shader.vertexEntryPoint),

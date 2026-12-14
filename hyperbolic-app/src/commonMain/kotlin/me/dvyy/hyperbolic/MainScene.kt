@@ -3,7 +3,6 @@ package me.dvyy.hyperbolic
 import me.dvyy.engine.Time
 import me.dvyy.engine.core.Key
 import me.dvyy.engine.core.Scene
-import me.dvyy.engine.structs.invoke
 import me.dvyy.engine.structs.write
 import me.dvyy.engine.ui.GUI
 import me.dvyy.engine.ui.components.foundation.*
@@ -23,6 +22,7 @@ import me.dvyy.hyperbolic.ui.boundsDebugOverlay
 import me.dvyy.hyperbolic.ui.construction.constructionLabels
 import me.dvyy.hyperbolic.ui.construction.constructionPanel
 import me.dvyy.hyperbolic.ui.tools.toolBar
+import me.dvyy.slang.structs.invoke
 
 fun Scene.hyperbolicGeometryScene() {
     val viewport = Viewport()

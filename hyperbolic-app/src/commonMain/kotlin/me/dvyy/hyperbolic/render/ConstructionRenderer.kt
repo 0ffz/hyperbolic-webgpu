@@ -21,6 +21,7 @@ import me.dvyy.hyperbolic.model.geometry.Projection
 import me.dvyy.hyperbolic.model.primitive.*
 import me.dvyy.hyperbolic.model.primitive.Circle
 import me.dvyy.hyperbolic.model.primitive.HyperbolicPoint
+import me.dvyy.slang.structs.invoke
 
 class ConstructionRenderer(
     val gui: GUI,

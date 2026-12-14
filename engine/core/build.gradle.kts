@@ -7,7 +7,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                api(projects.memorysegment)
+                api(libs.slang.runtime)
                 api(libs.wgpu4k)
 //                api(libs.korge.foundation)
                 implementation(libs.korge.image)

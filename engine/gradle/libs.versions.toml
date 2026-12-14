@@ -7,6 +7,8 @@ coroutines = "1.10.2"
 compose = "1.11.1"
 
 [libraries]
+# Always substituted by the included slang build
+slang-runtime = { module = "me.dvyy.slang:runtime" }
 wgpu4k = { module = "io.ygdrasil:wgpu4k-toolkit", version.ref = "wgpu4k" }
 korge-image = { module = "com.soywiz:korlibs-image", version.ref = "korge" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

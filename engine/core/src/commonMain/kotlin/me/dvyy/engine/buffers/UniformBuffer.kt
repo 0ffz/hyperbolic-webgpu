@@ -4,11 +4,11 @@ import asArrayBuffer
 import me.dvyy.engine.core.RenderStage
 import me.dvyy.engine.core.resources.BufferHandle
 import me.dvyy.engine.core.resources.GPUResourceManager
-import me.dvyy.engine.structs.Ref
-import me.dvyy.engine.structs.Struct
 import me.dvyy.memorysegment.MemorySegment
 import me.dvyy.memorysegment.byteSize
 import me.dvyy.memorysegment.memorySegmentOf
+import me.dvyy.slang.structs.Ref
+import me.dvyy.slang.structs.Struct
 
 interface Uploading {
     context(render: RenderStage, resources: GPUResourceManager)

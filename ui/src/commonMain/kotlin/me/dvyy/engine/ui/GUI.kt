@@ -20,6 +20,7 @@ import me.dvyy.engine.ui.text.Fonts
 import me.dvyy.engine.ui.text.TextStyle
 import me.dvyy.engine.ui.theme.Themes
 import me.dvyy.generated.shaders.*
+import me.dvyy.slang.structs.invoke
 
 class GUI(
     val input: InputState,

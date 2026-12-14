@@ -3,6 +3,8 @@ rootProject.name = "webgpu-application"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
+    // The slang plugin (shader codegen), part of the engine build
+    includeBuild("engine/slang")
     repositories {
         gradlePluginPortal()
         google()
@@ -36,7 +38,7 @@ plugins {
 
 val useAndroid: String by settings
 
-include("shaders", "ui", "hyperbolic-app", "application", "slang-codegen")
+include("shaders", "ui", "hyperbolic-app", "application")
 
 // The engine is its own build (moving to a separate repo later), me.dvyy.engine:* dependencies resolve to its projects
 includeBuild("engine")

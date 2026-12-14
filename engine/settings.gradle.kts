@@ -4,6 +4,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     includeBuild("build-logic")
+    includeBuild("slang")
     repositories {
         gradlePluginPortal()
         mavenCentral()
@@ -21,4 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-include("core", "memorysegment")
+// Also a library build, so me.dvyy.slang:* dependencies (runtime, codegen) resolve to its projects
+includeBuild("slang")
+
+include("core")

@@ -11,11 +11,11 @@ import me.dvyy.engine.buffers.StorageBuffer
 import me.dvyy.engine.buffers.UniformBuffer
 import me.dvyy.engine.core.AppDispatchers
 import me.dvyy.engine.helpers.createAndWriteBuffer
-import me.dvyy.engine.structs.Struct
 import me.dvyy.memorysegment.SegmentWrapper
 import me.dvyy.memorysegment.asMemorySegment
 import me.dvyy.memorysegment.memorySegmentOf
 import me.dvyy.memorysegment.wrap
+import me.dvyy.slang.structs.Struct
 
 /**
  * Helper class most GPU-related things are allocated by, ensures a resource is always
