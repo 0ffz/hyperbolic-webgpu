@@ -38,7 +38,7 @@ plugins {
 
 val useAndroid: String by settings
 
-include("shaders", "ui", "hyperbolic-app", "application")
+include("hyperbolic-app", "application")
 
 // The engine is its own build (moving to a separate repo later), me.dvyy.engine:* dependencies resolve to its projects
 includeBuild("engine")

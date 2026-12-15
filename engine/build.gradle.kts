@@ -3,4 +3,6 @@
 plugins {
     id("kmp-library") apply false
     id("kotlin-compose") apply false
+    id("kotlinx-serialization") apply false
+    id("me.dvyy.slang") apply false
 }

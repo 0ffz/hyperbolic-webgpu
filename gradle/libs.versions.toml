@@ -10,6 +10,7 @@ filekit = "0.17.1"
 
 [libraries]
 engine-core = { module = "me.dvyy.engine:core" }
+engine-ui = { module = "me.dvyy.engine:ui" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-collection = "androidx.collection:collection:1.7.0"
 wgpu4k = { module = "io.ygdrasil:wgpu4k-toolkit", version.ref = "wgpu4k" }

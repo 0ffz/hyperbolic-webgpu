@@ -5,6 +5,8 @@ wgpu4k = "0.1.1"
 korge = "6.0.0"
 coroutines = "1.10.2"
 compose = "1.11.1"
+kotlinx-serialization = "1.11.0"
+kotest = "6.1.11"
 
 [libraries]
 # Always substituted by the included slang build
@@ -14,7 +16,11 @@ korge-image = { module = "com.soywiz:korlibs-image", version.ref = "korge" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 androidx-collection = "androidx.collection:collection:1.7.0"
+compose-ui-unit = { module = "org.jetbrains.compose.ui:ui-unit", version.ref = "compose" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 
 # Gradle plugins, as dependencies of build-logic
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 compose-compiler-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
+kotlin-serialization-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }

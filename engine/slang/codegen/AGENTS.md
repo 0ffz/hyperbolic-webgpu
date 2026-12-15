@@ -33,7 +33,8 @@ Typical requests:
 This is the `codegen` project of the `engine/slang` build. Gradle wiring lives in the `gradle-plugin` project
 (`SlangPlugin.kt`, plugin id `me.dvyy.slang`): `generateShaderStructs` is a `JavaExec` on a `slangCodegen` configuration
 holding `me.dvyy.slang:codegen` at the plugin's version (substituted with this project in composite builds). The project
-applying it sets the output package in `slang { packageName = ... }` (`me.dvyy.generated.shaders` in `shaders/`).
+applying it sets the output package in `slang { packageName = ... }` (`me.dvyy.generated.shaders` in `hyperbolic-app`,
+`me.dvyy.engine.ui.shaders` in `engine/ui`).
 Generated code uses the `runtime` project (`me.dvyy.slang.structs`), which the plugin adds as an `api` dependency.
 libslang is located by the plugin's `SlangLibrary.kt`: the `slang.lib` property, otherwise
 `<slangc>/../lib/libslang-compiler.so`
@@ -41,7 +42,9 @@ from the PATH. Slang comes from nix, so that path includes the version and also 
 
 ## Slang side
 
-`shaders/slang/host.slang` defines the attribute. Modules import it with `import "host";` (or `"../host"`).
+Each project has its own copy of `lib/host.slang` defining the attribute (e.g. `engine/ui/shaders/lib/host.slang`;
+projects don't import each other's slang, and reflection matches the attribute by name). Modules import it with
+`import "host";` (or `"../host"`).
 Imports aren't transitive, so each module that uses the attribute needs its own import.
 
 | Attribute | Use when the shader reads it via | Rules |

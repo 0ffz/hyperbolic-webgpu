@@ -25,4 +25,4 @@ dependencyResolutionManagement {
 // Also a library build, so me.dvyy.slang:* dependencies (runtime, codegen) resolve to its projects
 includeBuild("slang")
 
-include("core")
+include("core", "ui")

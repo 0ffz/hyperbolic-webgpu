@@ -26,7 +26,7 @@ kotlin {
         }
         jsMain {
             // Served next to index.html so the ui module's readResource can fetch them (the JVM reads them from the classpath)
-            resources.srcDir(rootDir.resolve("ui/src/commonMain/resources"))
+            resources.srcDir(rootDir.resolve("engine/ui/src/commonMain/resources"))
         }
     }
 
